@@ -15,9 +15,9 @@
 		"@conform-to/react": "^1.21.3",
 		"@conform-to/zod": "^1.21.3",
 		"@internationalized/date": "^3.12.2",
-		"react": "^19.2.7",
+		"react": "^19.3.1",
 		"react-aria-components": "1.19.0",
-		"react-dom": "^19.2.7",
+		"react-dom": "^19.3.1",
 		"zod": "^4.6.6"
 	},
 	"devDependencies": {
