@@ -16,8 +16,8 @@
 		"@conform-to/zod": "^1.21.3",
 		"@headlessui/react": "^2.2.10",
 		"@heroicons/react": "^2.2.0",
-		"react": "^19.2.7",
-		"react-dom": "^19.2.7",
+		"react": "^19.3.1",
+		"react-dom": "^19.3.1",
 		"zod": "^4.6.6"
 	},
 	"dependenciesMeta": {
