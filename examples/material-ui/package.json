@@ -16,9 +16,9 @@
 		"@conform-to/react": "^1.21.3",
 		"@conform-to/zod": "^1.21.3",
 		"@emotion/react": "^11.14.0",
-		"@emotion/styled": "^11.14.0",
-		"@mui/icons-material": "^9.2.0",
-		"@mui/material": "^9.2.0",
+		"@emotion/styled": "^11.14.1",
+		"@mui/icons-material": "^9.6.0",
+		"@mui/material": "^9.6.0",
 		"react": "^19.3.1",
 		"react-dom": "^19.3.1",
 		"zod": "^4.6.7"
