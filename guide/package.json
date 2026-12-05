@@ -10,26 +10,26 @@
 		"typecheck": "cf workers types && react-router typegen && tsc"
 	},
 	"dependencies": {
-		"@markdoc/markdoc": "^0.5.11",
+		"@markdoc/markdoc": "^0.6.0",
 		"react": "^19.3.1",
 		"react-dom": "^19.3.1",
 		"react-router": "8.5.3",
-		"react-syntax-highlighter": "^15.5.0"
+		"react-syntax-highlighter": "^15.6.6"
 	},
 	"devDependencies": {
 		"@cloudflare/vite-plugin": "2.0.0-rc.6",
-		"@octokit/types": "^12.4.0",
+		"@octokit/types": "^12.6.0",
 		"@react-router/dev": "8.5.3",
-		"@tailwindcss/forms": "^0.5.7",
-		"@tailwindcss/typography": "^0.5.10",
-		"@types/node": "^24",
-		"@types/react": "^19.2.17",
-		"@types/react-dom": "^19.2.3",
-		"@types/react-syntax-highlighter": "^15.5.11",
+		"@tailwindcss/forms": "^0.5.11",
+		"@tailwindcss/typography": "^0.5.20",
+		"@types/node": "^24.19.4",
+		"@types/react": "^19.3.3",
+		"@types/react-dom": "^19.3.0",
+		"@types/react-syntax-highlighter": "^15.5.13",
 		"cf": "1.0.0-rc.6",
-		"tailwindcss": "^3.4.0",
+		"tailwindcss": "^3.4.19",
 		"typescript": "^5.9.3",
-		"vite": "^8.3.4"
+		"vite": "^8.4.1"
 	},
 	"engines": {
 		"node": ">=24.22.0"
