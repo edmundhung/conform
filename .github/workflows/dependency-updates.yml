@@ -71,7 +71,7 @@ jobs:
       github.event.pull_request.user.login == 'github-actions[bot]' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       startsWith(github.event.pull_request.head.ref, 'renovate/') &&
-      github.actor == 'conform-renovate[bot]'
+      github.actor == 'conform-bot[bot]'
     runs-on: ubuntu-latest
     steps:
       - name: Create approval token

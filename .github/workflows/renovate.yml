@@ -27,13 +27,13 @@ jobs:
     if: >-
       github.event_name != 'issues' ||
       (github.event.issue.title == 'Dependency Dashboard' &&
-      github.event.issue.user.login == 'conform-renovate[bot]' &&
+      github.event.issue.user.login == 'conform-bot[bot]' &&
       contains(github.event.issue.body, '- [x] '))
     runs-on: ubuntu-latest
     permissions:
       pull-requests: write
     steps:
-      # A token for the conform-renovate app, which expires after an hour.
+      # A token for the conform-bot app, which expires after an hour.
       # Its workflow permission lets Renovate update GitHub Actions too.
       - name: Create app token
         id: app-token
