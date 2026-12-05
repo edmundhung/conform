@@ -3,6 +3,10 @@ name: Dependency updates
 on:
   pull_request:
     types: [auto_merge_enabled]
+  workflow_run:
+    workflows: [Tests, Preview, Conform Guide]
+    branches: ['renovate/**']
+    types: [completed]
   schedule:
     - cron: "0 8 * * *"
   workflow_dispatch:
@@ -10,22 +14,76 @@ on:
 permissions: {}
 
 jobs:
+  approve-workflows:
+    name: Approve Renovate CI
+    # GITHUB_TOKEN PRs finish their initial CI runs with action_required.
+    # workflow_run uses this file from main, without running PR code.
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'action_required' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.actor.login == 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Create CI approval token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RENOVATE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}
+          # The app installation also needs Actions read and write access.
+          permission-actions: write
+          permission-pull-requests: read
+      - name: Approve blocked CI
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          pull_requests="$(
+            gh api --paginate --slurp --method GET "repos/$GH_REPO/pulls" \
+              -f head="$GITHUB_REPOSITORY_OWNER:$HEAD_BRANCH" \
+              -f state=open
+          )"
+          if ! jq -e --arg repository "$GH_REPO" --arg sha "$HEAD_SHA" '
+            any(.[][];
+              .user.login == "github-actions[bot]" and
+              .head.repo.full_name == $repository and
+              .head.sha == $sha)
+          ' <<< "$pull_requests" > /dev/null; then
+            echo "Run does not match the current commit of an open Renovate PR"
+            exit 0
+          fi
+
+          gh api --method POST "repos/$GH_REPO/actions/runs/$RUN_ID/approve"
+
   approve:
     name: Approve auto-merging updates
     # Renovate turns on auto-merge for the updates that can merge on their own.
-    # Approve those, but only when Renovate turned it on for its own pull
-    # request.
+    # Approve those, but only when the Renovate app enabled it for a
+    # github-actions[bot] pull request from this repository's Renovate branch.
     if: >-
       github.event_name == 'pull_request' &&
-      github.event.pull_request.user.login == 'conform-renovate[bot]' &&
-      github.event.pull_request.user.login == github.actor
+      github.event.pull_request.user.login == 'github-actions[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.event.pull_request.head.ref, 'renovate/') &&
+      github.actor == 'conform-bot[bot]'
     runs-on: ubuntu-latest
-    permissions:
-      pull-requests: write
     steps:
+      - name: Create approval token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RENOVATE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}
+          permission-pull-requests: write
       - name: Approve
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           GH_REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -50,11 +108,12 @@ jobs:
         run: |
           if ! pull_requests="$(
             gh pr list \
-              --app conform-renovate \
+              --app github-actions \
+              --search 'head:renovate/' \
               --state open \
               --limit 100 \
-              --json headRefOid,number \
-              --jq '.[] | [.number, .headRefOid] | @tsv'
+              --json headRefName,headRefOid,number \
+              --jq '.[] | select(.headRefName | startswith("renovate/")) | [.number, .headRefOid] | @tsv'
           )"; then
             echo "Unable to list open Renovate PRs" >&2
             exit 1
