@@ -650,6 +650,7 @@ export function createFormContext<
 	}> = [];
 	const latestOptions = options;
 	const processedIntents = new Set<Intent>();
+	let shouldIgnoreNextReset = false;
 	let meta = createFormMeta(options);
 	let state = createFormState(meta);
 
@@ -808,7 +809,7 @@ export function createFormContext<
 
 		invariant(
 			form === getFormElement(),
-			`The submit event is dispatched by form#${form.id} instead of form#${latestOptions.formId}`,
+			`The submit event is dispatched by form#${form.getAttribute('id')} instead of form#${latestOptions.formId}`,
 		);
 
 		const formData = getFormData(form, submitter);
@@ -818,8 +819,19 @@ export function createFormContext<
 			encType: getFormEncType(event),
 			method: getFormMethod(event),
 		};
+		// React resets the form after a form action completes and renders the
+		// action attribute as a `javascript:` URL when the action is a function.
+		// That reset must not reset the form state to the default value, as the
+		// submission result is reported right after it. Otherwise, an intent
+		// from the result would be applied to the default value instead of the
+		// current value, losing any previous intent.
+		// Only intent submissions need the guard, as their result is applied
+		// to the current value. Other submissions should reset as usual.
+		const isFormAction =
+			result.action.startsWith('javascript:') && formData.get(INTENT) !== null;
 
 		if (typeof latestOptions?.onValidate === 'undefined') {
+			shouldIgnoreNextReset = isFormAction;
 			return result;
 		}
 
@@ -837,6 +849,12 @@ export function createFormContext<
 				status: result.status !== 'success' ? result.status : undefined,
 			});
 		}
+
+		// The form action only runs if the submission is not prevented, which
+		// is the case when it succeeds or has no error.
+		shouldIgnoreNextReset =
+			isFormAction &&
+			(submission.status === 'success' || submission.error === null);
 
 		return { ...result, submission };
 	}
@@ -922,6 +940,7 @@ export function createFormContext<
 	}
 
 	function reset() {
+		shouldIgnoreNextReset = false;
 		processedIntents.clear();
 		updateFormMeta(createFormMeta(latestOptions, true));
 	}
@@ -937,11 +956,22 @@ export function createFormContext<
 			return;
 		}
 
+		// Skip React's automatic reset after an intent form action. There
+		// is no reliable signal to tell it apart from an ordinary reset:
+		// React calls form.reset(), which the browser reports as a trusted
+		// event just like a user reset.
+		if (shouldIgnoreNextReset) {
+			shouldIgnoreNextReset = false;
+			return;
+		}
+
 		reset();
 	}
 
 	function report(result: SubmissionResult<FormError>) {
 		const formElement = getFormElement();
+
+		shouldIgnoreNextReset = false;
 
 		if (result.initialValue === null) {
 			reset();
