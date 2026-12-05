@@ -376,12 +376,14 @@ describe('createFormContext', () => {
 			} as unknown as SubmitEvent);
 		}
 
-		function reset(isTrusted = false) {
+		function reset() {
+			// React calls form.reset() after a form action, and the browser
+			// fires that reset event as trusted, like an ordinary reset.
 			context.onReset({
 				type: 'reset',
 				target: form,
 				defaultPrevented: false,
-				isTrusted,
+				isTrusted: true,
 			} as unknown as Event);
 		}
 
@@ -425,10 +427,8 @@ describe('createFormContext', () => {
 		reportInsert();
 		expect(context.getState().initialValue.items).toHaveLength(2);
 
-		// A trusted reset from the user while an action is pending still
-		// resets the form.
-		submit({ intent: true });
-		reset(true);
+		// Once the result is reported, an ordinary reset resets the form.
+		reset();
 		expect(context.getState().initialValue.items).toHaveLength(1);
 	});
 });
