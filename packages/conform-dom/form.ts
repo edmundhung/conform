@@ -825,8 +825,10 @@ export function createFormContext<
 		// submission result is reported right after it. Otherwise, an intent
 		// from the result would be applied to the default value instead of the
 		// current value, losing any previous intent.
+		// Only intent submissions need the guard, as their result is applied
+		// to the current value. Other submissions should reset as usual.
 		const isFormAction =
-			form.getAttribute('action')?.startsWith('javascript:') ?? false;
+			result.action.startsWith('javascript:') && formData.get(INTENT) !== null;
 
 		if (typeof latestOptions?.onValidate === 'undefined') {
 			shouldIgnoreNextReset = isFormAction;
@@ -954,7 +956,10 @@ export function createFormContext<
 			return;
 		}
 
-		if (shouldIgnoreNextReset) {
+		// React resets the form programmatically, so its reset event is not
+		// trusted. A reset triggered by the user, such as a reset button,
+		// is trusted and should still reset the form.
+		if (shouldIgnoreNextReset && !event.isTrusted) {
 			shouldIgnoreNextReset = false;
 			return;
 		}
