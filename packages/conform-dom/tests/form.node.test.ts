@@ -142,4 +142,162 @@ describe('createFormContext', () => {
 		expect(context.getState().value.name).toBe('initial value');
 		expect(context.getState().error.name).toBeUndefined();
 	});
+
+	it('keeps intent results when React resets the form after a form action', () => {
+		let entries: Array<[string, string]> = [];
+		const form = {
+			elements: [] as unknown[],
+			isConnected: true,
+			enctype: '',
+			getAttribute(name: string) {
+				if (name === 'id') {
+					return 'test-form';
+				}
+
+				if (name === 'action') {
+					// React renders a function action as a javascript: URL and
+					// resets the form once the action completes.
+					return "javascript:throw new Error('React form unexpectedly submitted.')";
+				}
+
+				return null;
+			},
+		};
+
+		vi.stubGlobal(
+			'FormData',
+			class {
+				get(name: string) {
+					return entries.find(([key]) => key === name)?.[1] ?? null;
+				}
+
+				getAll(name: string) {
+					return entries
+						.filter(([key]) => key === name)
+						.map(([, value]) => value);
+				}
+
+				append(name: string, value: string) {
+					entries.push([name, value]);
+				}
+
+				entries() {
+					return entries[Symbol.iterator]();
+				}
+			},
+		);
+		vi.stubGlobal('document', {
+			forms: {
+				namedItem: () => form,
+			},
+		});
+
+		const context = createFormContext({
+			formId: 'test-form',
+			defaultValue: {
+				id: '1234',
+				items: [
+					{ id: '111', name: 'ONE' },
+					{ id: '222', name: 'TWO' },
+					{ id: '333', name: 'THREE' },
+					{ id: '444', name: 'FOUR' },
+				],
+			},
+			lastResult: null,
+		});
+
+		function submitIntent(intent: unknown, itemNames: string[]) {
+			const value = JSON.stringify(intent);
+			entries = [
+				['id', '1234'],
+				...itemNames.map(
+					(name, index) => [`items[${index}].name`, name] as [string, string],
+				),
+				['__intent__', value],
+			];
+
+			context.submit({
+				target: form,
+				submitter: {
+					type: 'submit',
+					name: '__intent__',
+					value,
+					getAttribute: () => null,
+				},
+			} as unknown as SubmitEvent);
+
+			// React resets the form before the action result is reported.
+			context.onReset({
+				type: 'reset',
+				target: form,
+				defaultPrevented: false,
+			} as unknown as Event);
+		}
+
+		submitIntent({ type: 'insert', payload: { name: 'items' } }, [
+			'ONE',
+			'TWO',
+			'THREE',
+			'FOUR',
+		]);
+		context.onUpdate({
+			lastResult: {
+				intent: { type: 'insert', payload: { name: 'items' } },
+				initialValue: {
+					id: '1234',
+					items: [
+						{ name: 'ONE' },
+						{ name: 'TWO' },
+						{ name: 'THREE' },
+						{ name: 'FOUR' },
+						null,
+					],
+				},
+				fields: ['id', 'items[0].name'],
+			} as any,
+		});
+
+		expect(context.getState().initialValue.items).toHaveLength(5);
+
+		submitIntent({ type: 'remove', payload: { name: 'items', index: 0 } }, [
+			'ONE',
+			'TWO',
+			'THREE',
+			'FOUR',
+			'',
+		]);
+		context.onUpdate({
+			lastResult: {
+				intent: { type: 'remove', payload: { name: 'items', index: 0 } },
+				initialValue: {
+					id: '1234',
+					items: [{ name: 'TWO' }, { name: 'THREE' }, { name: 'FOUR' }, null],
+				},
+				fields: ['id', 'items[0].name'],
+			} as any,
+		});
+
+		// The inserted item is kept and only the first item is removed.
+		expect(context.getState().initialValue.items).toHaveLength(4);
+		expect(context.getState().value.items).toEqual([
+			{ name: 'TWO' },
+			{ name: 'THREE' },
+			{ name: 'FOUR' },
+			undefined,
+		]);
+
+		// A reset that is not from a form action still resets the form.
+		context.onReset({
+			type: 'reset',
+			target: form,
+			defaultPrevented: false,
+		} as unknown as Event);
+
+		expect(context.getState().initialValue.items).toEqual([
+			{ id: '111', name: 'ONE' },
+			{ id: '222', name: 'TWO' },
+			{ id: '333', name: 'THREE' },
+			{ id: '444', name: 'FOUR' },
+		]);
+	});
 });
