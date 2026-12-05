@@ -956,10 +956,11 @@ export function createFormContext<
 			return;
 		}
 
-		// React resets the form programmatically, so its reset event is not
-		// trusted. A reset triggered by the user, such as a reset button,
-		// is trusted and should still reset the form.
-		if (shouldIgnoreNextReset && !event.isTrusted) {
+		// Skip React's automatic reset after an intent form action. There
+		// is no reliable signal to tell it apart from an ordinary reset:
+		// React calls form.reset(), which the browser reports as a trusted
+		// event just like a user reset.
+		if (shouldIgnoreNextReset) {
 			shouldIgnoreNextReset = false;
 			return;
 		}
