@@ -5,6 +5,7 @@ on:
     types: [auto_merge_enabled]
   workflow_run:
     workflows: [Tests, Preview, Conform Guide]
+    branches: ['renovate/**']
     types: [completed]
   schedule:
     - cron: "0 8 * * *"
@@ -22,7 +23,6 @@ jobs:
       github.event.workflow_run.conclusion == 'action_required' &&
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
-      startsWith(github.event.workflow_run.head_branch, 'renovate/') &&
       github.event.workflow_run.actor.login == 'github-actions[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -41,34 +41,18 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           GH_REPO: ${{ github.repository }}
           RUN_ID: ${{ github.event.workflow_run.id }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          workflow_run="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID")"
-          if ! jq -e --arg repository "$GH_REPO" '
-            (.path | split("@")[0]) as $workflow |
-            .event == "pull_request" and
-            .conclusion == "action_required" and
-            .head_repository.full_name == $repository and
-            (.head_branch | startswith("renovate/")) and
-            .actor.login == "github-actions[bot]" and
-            ($workflow == ".github/workflows/tests.yml" or
-             $workflow == ".github/workflows/preview.yml" or
-             $workflow == ".github/workflows/guide.yml")
-          ' <<< "$workflow_run" > /dev/null; then
-            echo "Run is no longer awaiting approval for Renovate CI"
-            exit 0
-          fi
-
-          head_sha="$(jq -r '.head_sha' <<< "$workflow_run")"
-          head_branch="$(jq -r '.head_branch' <<< "$workflow_run")"
-          pull_requests="$(gh api --paginate --slurp "repos/$GH_REPO/commits/$head_sha/pulls?per_page=100")"
-          if ! jq -e --arg repository "$GH_REPO" --arg sha "$head_sha" --arg branch "$head_branch" '
+          pull_requests="$(
+            gh api --paginate --slurp --method GET "repos/$GH_REPO/pulls" \
+              -f head="$GITHUB_REPOSITORY_OWNER:$HEAD_BRANCH" \
+              -f state=open
+          )"
+          if ! jq -e --arg repository "$GH_REPO" --arg sha "$HEAD_SHA" '
             any(.[][];
-              .state == "open" and
               .user.login == "github-actions[bot]" and
               .head.repo.full_name == $repository and
-              .base.repo.full_name == $repository and
-              .base.ref == "main" and
-              .head.ref == $branch and
               .head.sha == $sha)
           ' <<< "$pull_requests" > /dev/null; then
             echo "Run does not match the current commit of an open Renovate PR"
