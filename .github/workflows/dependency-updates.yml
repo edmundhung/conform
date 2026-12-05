@@ -124,11 +124,12 @@ jobs:
         run: |
           if ! pull_requests="$(
             gh pr list \
+              --app github-actions \
               --search 'head:renovate/' \
               --state open \
               --limit 100 \
-              --json author,headRefName,headRefOid,number \
-              --jq '.[] | select(.author.login == "app/github-actions" or .author.login == "app/conform-renovate") | select(.headRefName | startswith("renovate/")) | [.number, .headRefOid] | @tsv'
+              --json headRefName,headRefOid,number \
+              --jq '.[] | select(.headRefName | startswith("renovate/")) | [.number, .headRefOid] | @tsv'
           )"; then
             echo "Unable to list open Renovate PRs" >&2
             exit 1

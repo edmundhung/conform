@@ -64,5 +64,5 @@ jobs:
           # Dependency updates approves CI runs created by the GitHub token.
           RENOVATE_HOST_RULES: >-
             [{"hostType":"github","matchHost":"https://api.github.com/repos/${{ github.repository }}/pulls","token":"${{ secrets.GITHUB_TOKEN }}"}]
-          # Find PRs made by either identity, including existing app PRs.
+          # The app runs Renovate, but GITHUB_TOKEN owns its pull requests.
           RENOVATE_IGNORE_PR_AUTHOR: 'true'
