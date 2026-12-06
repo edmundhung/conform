@@ -203,6 +203,7 @@ export function useConform<
 ): [
 	FormState<ErrorShape, FormCustomState<CustomStateHandlers>>,
 	(event: React.FormEvent<HTMLFormElement>) => void,
+	(event: React.FormEvent) => void,
 ] {
 	const { lastResult } = options;
 	const [state, setState] = useState<
@@ -258,6 +259,13 @@ export function useConform<
 	const resetKeyRef = useRef(state.resetKey);
 	const optionsRef = useLatest(options);
 	const lastResultRef = useRef(lastResult);
+	// Bumped whenever the form values change (user input, intents and resets),
+	// so a result for an earlier submission can be recognized as stale.
+	const valueVersionRef = useRef(0);
+	const submittedRef = useRef<{
+		version: number;
+		key: string | undefined;
+	} | null>(null);
 	const pendingValueRef = useRef<Record<string, FormValue> | undefined>(
 		undefined,
 	);
@@ -272,6 +280,16 @@ export function useConform<
 			result: SubmissionResult<ErrorShape>,
 			options = optionsRef.current,
 		) => {
+			if (
+				type === 'server' &&
+				submittedRef.current &&
+				(submittedRef.current.version !== valueVersionRef.current ||
+					submittedRef.current.key !== options.key)
+			) {
+				// The form was updated or reset after this submission was made
+				return result;
+			}
+
 			const normalizedResult = !result.error
 				? result
 				: {
@@ -300,6 +318,10 @@ export function useConform<
 				// resolves validation for the target applied by the initial client phase.
 				type !== 'client:async' &&
 				(finalResult.reset || typeof finalResult.targetValue !== 'undefined');
+
+			if (type === 'client' && shouldNotifyFormUpdate) {
+				valueVersionRef.current++;
+			}
 
 			if (formElement && shouldNotifyFormUpdate) {
 				dispatchInternalUpdateEvent(formElement);
@@ -561,6 +583,10 @@ export function useConform<
 			// We might not prevent form submission if server validation is required
 			// But the `onSubmit` handler should be triggered only if there is no intent
 			if (!event.isDefaultPrevented() && intent?.type === 'submit') {
+				submittedRef.current = {
+					version: valueVersionRef.current,
+					key: optionsRef.current.key,
+				};
 				optionsRef.current.onSubmit?.(event, {
 					formData,
 					get value() {
@@ -591,7 +617,14 @@ export function useConform<
 		[handleSubmission, optionsRef],
 	);
 
-	return [state, handleSubmit];
+	const handleValueChange = useCallback((event: React.FormEvent) => {
+		// Conform prevents the input events it dispatches for its own updates
+		if (!event.defaultPrevented) {
+			valueVersionRef.current++;
+		}
+	}, []);
+
+	return [state, handleSubmit, handleValueChange];
 }
 
 /**
