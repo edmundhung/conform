@@ -54,12 +54,24 @@ function isFileValue(value: unknown): boolean {
 		isGlobalInstance(value, 'File') ||
 		(Array.isArray(value) &&
 			value.length > 0 &&
-			value.every((item) => isGlobalInstance(item, 'File')))
+			Array.from(value).every((item) => isGlobalInstance(item, 'File')))
 	);
 }
 
 /** Compares payloads without depending on file values omitted by report(). */
 export function isPayloadEqual(left: unknown, right: unknown): boolean {
+	// FormData represents a single selected option as a string.
+	if (Array.isArray(left) && left.length === 1 && typeof left[0] === 'string') {
+		left = left[0];
+	}
+	if (
+		Array.isArray(right) &&
+		right.length === 1 &&
+		typeof right[0] === 'string'
+	) {
+		right = right[0];
+	}
+
 	if (Object.is(left, right) || isFileValue(left) || isFileValue(right)) {
 		return true;
 	}
@@ -85,7 +97,9 @@ export function isPayloadEqual(left: unknown, right: unknown): boolean {
 	if (Array.isArray(left) && Array.isArray(right)) {
 		return (
 			left.length === right.length &&
-			left.every((value, index) => isPayloadEqual(value, right[index]))
+			Array.from(left).every((value, index) =>
+				isPayloadEqual(value, right[index]),
+			)
 		);
 	}
 

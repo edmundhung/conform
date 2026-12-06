@@ -4,6 +4,7 @@ import {
 	isString,
 	isNumber,
 	isOptional,
+	isPayloadEqual,
 	getPathArray,
 	resolveDefaultValue,
 	updatePathValue,
@@ -53,6 +54,37 @@ test('isOptional', () => {
 	expect(isOptional(undefined, isNumber)).toBe(true);
 	expect(isOptional(123, isNumber)).toBe(true);
 	expect(isOptional('123', isNumber)).toBe(false);
+});
+
+test('isPayloadEqual compares single-string arrays with scalar values', () => {
+	expect(isPayloadEqual({ colors: 'red' }, { colors: ['red'] })).toBe(true);
+	expect(isPayloadEqual({ colors: ['red'] }, { colors: 'red' })).toBe(true);
+	expect(isPayloadEqual({ colors: 'red' }, { colors: ['blue'] })).toBe(false);
+	expect(isPayloadEqual({ colors: 'red' }, { colors: ['red', 'blue'] })).toBe(
+		false,
+	);
+	expect(
+		isPayloadEqual({ items: [{ name: 'A' }] }, { items: { name: 'A' } }),
+	).toBe(false);
+	expect(isPayloadEqual({ items: [] }, {})).toBe(false);
+	expect(isPayloadEqual({ name: '' }, {})).toBe(false);
+});
+
+test('isPayloadEqual visits missing array entries', () => {
+	const sparse: string[] = [];
+	sparse[1] = 'B';
+	expect(isPayloadEqual({ items: sparse }, { items: ['A', 'B'] })).toBe(false);
+	expect(isPayloadEqual({ items: ['A', 'B'] }, { items: sparse })).toBe(false);
+	expect(isPayloadEqual(sparse, [undefined, 'B'])).toBe(true);
+});
+
+test('isPayloadEqual does not treat sparse arrays as file fields', () => {
+	const sparse: File[] = [];
+	sparse[1] = new File(['B'], 'b.txt');
+	expect(isPayloadEqual({ items: sparse }, { items: ['A', 'B'] })).toBe(false);
+	expect(isPayloadEqual({ items: ['A', 'B'] }, { items: sparse })).toBe(false);
+	expect(isPayloadEqual(sparse.slice(0, 1), ['A'])).toBe(false);
+	expect(isPayloadEqual({ files: [sparse[1]] }, {})).toBe(true);
 });
 
 test('getPathArray', () => {

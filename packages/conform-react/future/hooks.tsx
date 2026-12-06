@@ -256,7 +256,8 @@ export function useConform<
 
 		return state;
 	});
-	const keyRef = useRef(options.key);
+	const [key, setKey] = useState(options.key);
+	const committedKeyRef = useRef(options.key);
 	const resetKeyRef = useRef(state.resetKey);
 	const optionsRef = useLatest(options);
 	const lastResultRef = useRef(lastResult);
@@ -278,7 +279,12 @@ export function useConform<
 			result: SubmissionResult<ErrorShape>,
 			options = optionsRef.current,
 		) => {
-			if (type === 'server' && submissionRef.current?.isCurrent === false) {
+			if (
+				type === 'server' &&
+				submissionRef.current &&
+				(!submissionRef.current.isCurrent ||
+					options.key !== committedKeyRef.current)
+			) {
 				return result;
 			}
 
@@ -378,12 +384,8 @@ export function useConform<
 		[formRef, optionsRef],
 	);
 
-	if (options.key !== keyRef.current) {
-		keyRef.current = options.key;
-		if (submissionRef.current) {
-			submissionRef.current = { payload: null, isCurrent: false };
-		}
-		abortControllerRef.current?.abort('The form is reset');
+	if (options.key !== key) {
+		setKey(options.key);
 		const formElement = getFormElement(formRef);
 
 		if (formElement) {
@@ -404,6 +406,17 @@ export function useConform<
 		lastResultRef.current = lastResult;
 		handleSubmission('server', lastResult, options);
 	}
+
+	useSafeLayoutEffect(() => {
+		if (options.key !== committedKeyRef.current) {
+			committedKeyRef.current = options.key;
+			// An abandoned render must not cancel work for the committed form.
+			if (submissionRef.current) {
+				submissionRef.current = { payload: null, isCurrent: false };
+			}
+			abortControllerRef.current?.abort('The form is reset');
+		}
+	}, [options.key]);
 
 	useEffect(() => {
 		return () => {

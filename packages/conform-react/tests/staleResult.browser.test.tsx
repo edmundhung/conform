@@ -2,6 +2,7 @@
 import { describe, expect, test, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { userEvent } from 'vitest/browser';
+import { startTransition, Suspense, useState } from 'react';
 import {
 	configureForms,
 	parseSubmission,
@@ -37,17 +38,23 @@ describe.each([
 		onSubmit,
 		onError,
 		formKey,
+		onValidate,
+		suspend,
+		withAttachment = true,
 	}: {
 		lastResult?: SubmissionResult<string[]>;
 		onSubmit: (formData: FormData) => void;
 		onError?: () => void;
 		formKey?: string;
+		onValidate?: () => null | Promise<{ error: null }>;
+		suspend?: () => void;
+		withAttachment?: boolean;
 	}) {
 		const { form, fields, intent } = useForm({
 			key: formKey,
 			defaultValue: { items: [{ name: 'ONE' }], password: 'secret' },
 			lastResult,
-			onValidate: () => null,
+			onValidate: onValidate ?? (() => null),
 			onError,
 			onSubmit(event, { formData }) {
 				event.preventDefault();
@@ -69,6 +76,7 @@ describe.each([
 			Validate: () => intent.validate(),
 			Reset: () => intent.reset(),
 		};
+		suspend?.();
 
 		return (
 			<form key={form.key} {...form.props}>
@@ -88,7 +96,14 @@ describe.each([
 					name="password"
 					defaultValue={fields.password.defaultValue}
 				/>
-				<input type="file" name="attachment" multiple aria-label="Attachment" />
+				{withAttachment && (
+					<input
+						type="file"
+						name="attachment"
+						multiple
+						aria-label="Attachment"
+					/>
+				)}
 				<output>{form.errors?.join(', ') ?? 'No errors'}</output>
 				{Object.entries(actions).map(([name, action]) => (
 					<button key={name} type="button" onClick={action}>
@@ -199,38 +214,178 @@ describe.each([
 			.toHaveTextContent('Current result');
 	});
 
-	test('ignores an earlier result after the form key changes', async () => {
+	test.each(['same render', 'later render'])(
+		'ignores an earlier result delivered with a key change: %s',
+		async (timing) => {
+			const onSubmit = vi.fn<(formData: FormData) => void>();
+			const onError = vi.fn();
+			const screen = render(
+				<Form onSubmit={onSubmit} onError={onError} formKey="first" />,
+			);
+			await userEvent.click(
+				screen.getByRole('button', { name: 'Insert', exact: true }),
+			);
+			await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+			const result = createResult(onSubmit.mock.calls[0]![0]);
+
+			screen.rerender(
+				<Form
+					onSubmit={onSubmit}
+					onError={onError}
+					formKey="second"
+					lastResult={timing === 'same render' ? result : undefined}
+				/>,
+			);
+			await expect
+				.element(screen.getByLabelText('Item #2'))
+				.not.toBeInTheDocument();
+			screen.rerender(
+				<Form
+					onSubmit={onSubmit}
+					onError={onError}
+					formKey="second"
+					lastResult={result}
+				/>,
+			);
+
+			await expect
+				.element(screen.getByLabelText('Item #2'))
+				.not.toBeInTheDocument();
+			expect(onError).not.toHaveBeenCalled();
+		},
+	);
+
+	test('accepts and preserves errors after an unchanged multi-select update', async () => {
 		const onSubmit = vi.fn<(formData: FormData) => void>();
-		const onError = vi.fn();
-		const screen = render(
-			<Form onSubmit={onSubmit} onError={onError} formKey="first" />,
-		);
-		await userEvent.click(
-			screen.getByRole('button', { name: 'Insert', exact: true }),
-		);
+		function SelectForm({
+			lastResult,
+		}: {
+			lastResult?: SubmissionResult<string[]>;
+		}) {
+			const { form, intent } = useForm({
+				defaultValue: { colors: ['red'] },
+				lastResult,
+				onValidate: () => null,
+				onSubmit(event, { formData }) {
+					event.preventDefault();
+					onSubmit(formData);
+				},
+			});
+			return (
+				<form {...form.props}>
+					<select
+						name="colors"
+						multiple
+						defaultValue={['red']}
+						aria-label="Colors"
+					>
+						<option value="red">Red</option>
+						<option value="blue">Blue</option>
+					</select>
+					<output>{form.errors?.join(', ') ?? 'No errors'}</output>
+					<button
+						type="button"
+						onClick={() => intent.update({ name: 'colors', value: ['red'] })}
+					>
+						Update
+					</button>
+					<button>Submit</button>
+				</form>
+			);
+		}
+		const screen = render(<SelectForm />);
 		await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
-		const result = createResult(onSubmit.mock.calls[0]![0]);
-
+		expect(parseSubmission(onSubmit.mock.calls[0]![0]).payload).toEqual({
+			colors: 'red',
+		});
+		await userEvent.click(screen.getByRole('button', { name: 'Update' }));
 		screen.rerender(
-			<Form onSubmit={onSubmit} onError={onError} formKey="second" />,
+			<SelectForm lastResult={createResult(onSubmit.mock.calls[0]![0])} />,
 		);
 		await expect
-			.element(screen.getByLabelText('Item #2'))
-			.not.toBeInTheDocument();
-		screen.rerender(
-			<Form
-				onSubmit={onSubmit}
-				onError={onError}
-				formKey="second"
-				lastResult={result}
-			/>,
-		);
-
+			.element(screen.getByRole('status'))
+			.toHaveTextContent('Server error');
+		await userEvent.click(screen.getByRole('button', { name: 'Update' }));
 		await expect
-			.element(screen.getByLabelText('Item #2'))
-			.not.toBeInTheDocument();
-		expect(onError).not.toHaveBeenCalled();
+			.element(screen.getByRole('status'))
+			.toHaveTextContent('Server error');
 	});
+
+	test.each(['validation', 'server result'])(
+		'preserves a pending %s when a key-change render is abandoned',
+		async (pending) => {
+			const onSubmit = vi.fn<(formData: FormData) => void>();
+			const onSuspendedRender = vi.fn();
+			const never = new Promise<never>(() => {});
+			let resolveValidation!: (result: { error: null }) => void;
+			const validation = new Promise<{ error: null }>((resolve) => {
+				resolveValidation = resolve;
+			});
+			const onValidate = vi.fn(() => validation);
+			function ConcurrentForm() {
+				const [formKey, setFormKey] = useState('first');
+				const [lastResult, setLastResult] =
+					useState<SubmissionResult<string[]>>();
+				return (
+					<>
+						<button onClick={() => startTransition(() => setFormKey('second'))}>
+							Try key change
+						</button>
+						<button onClick={() => setFormKey('first')}>Keep form</button>
+						<button
+							onClick={() =>
+								setLastResult(createResult(onSubmit.mock.calls[0]![0]))
+							}
+						>
+							Deliver result
+						</button>
+						<Suspense fallback={<p>Loading form</p>}>
+							<Form
+								formKey={formKey}
+								withAttachment={false}
+								onSubmit={onSubmit}
+								lastResult={lastResult}
+								onValidate={pending === 'validation' ? onValidate : undefined}
+								suspend={
+									formKey === 'second'
+										? () => {
+												onSuspendedRender();
+												throw never;
+											}
+										: undefined
+								}
+							/>
+						</Suspense>
+					</>
+				);
+			}
+			const screen = render(<ConcurrentForm />);
+			await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+			await userEvent.click(
+				screen.getByRole('button', { name: 'Try key change' }),
+			);
+			await expect
+				.poll(() => onSuspendedRender.mock.calls.length)
+				.toBeGreaterThan(0);
+			await expect.element(screen.getByLabelText('Item #1')).toHaveValue('ONE');
+			await expect
+				.element(screen.getByText('Loading form'))
+				.not.toBeInTheDocument();
+			await userEvent.click(screen.getByRole('button', { name: 'Keep form' }));
+			if (pending === 'validation') {
+				expect(onSubmit).not.toHaveBeenCalled();
+				resolveValidation({ error: null });
+				await expect.poll(() => onSubmit.mock.calls.length).toBe(1);
+			} else {
+				await userEvent.click(
+					screen.getByRole('button', { name: 'Deliver result' }),
+				);
+				await expect
+					.element(screen.getByRole('status'))
+					.toHaveTextContent('Server error');
+			}
+		},
+	);
 
 	test('compares local values when the server hides a field', async () => {
 		const onSubmit = vi.fn<(formData: FormData) => void>();
