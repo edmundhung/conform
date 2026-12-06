@@ -31,6 +31,7 @@ jobs:
       contains(github.event.issue.body, '- [x] '))
     runs-on: ubuntu-latest
     permissions:
+      actions: write
       pull-requests: write
     steps:
       # A token for the conform-bot app, which expires after an hour.
@@ -60,8 +61,37 @@ jobs:
           RENOVATE_REPOSITORIES: ${{ github.repository }}
           # Create and update pull requests as github-actions[bot], while
           # keeping the app token for branch pushes and enabling auto-merge.
-          # Dependency updates approves CI runs created by the GitHub token.
+          # The next step approves CI runs created by the GitHub token.
           RENOVATE_HOST_RULES: >-
             [{"hostType":"github","matchHost":"https://api.github.com/repos/${{ github.repository }}/pulls","token":"${{ secrets.GITHUB_TOKEN }}"}]
           # The app runs Renovate, but GITHUB_TOKEN owns its pull requests.
           RENOVATE_IGNORE_PR_AUTHOR: 'true'
+      - name: Approve Renovate CI
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          pull_requests="$(
+            gh api --paginate "repos/$GH_REPO/pulls?state=open&per_page=100" --jq '
+              .[] | select(
+                .user.login == "github-actions[bot]" and
+                .head.repo.full_name == .base.repo.full_name and
+                (.head.ref | startswith("renovate/"))) |
+              [.number, .head.sha, .head.ref] | @tsv'
+          )"
+          if [[ -z "$pull_requests" ]]; then
+            exit 0
+          fi
+
+          while IFS=$'\t' read -r number head_sha head_branch; do
+            run_ids="$(
+              gh run list --commit "$head_sha" --branch "$head_branch" \
+                --user 'github-actions[bot]' --event pull_request \
+                --status action_required --limit 100 \
+                --json databaseId --jq '.[].databaseId'
+            )"
+            for run_id in $run_ids; do
+              gh api --method POST "repos/$GH_REPO/actions/runs/$run_id/approve"
+              echo "Approved CI run $run_id for PR #$number"
+            done
+          done <<< "$pull_requests"

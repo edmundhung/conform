@@ -3,10 +3,6 @@ name: Dependency updates
 on:
   pull_request:
     types: [auto_merge_enabled]
-  workflow_run:
-    workflows: [Tests, Preview, Conform Guide]
-    branches: ['renovate/**']
-    types: [completed]
   schedule:
     - cron: "0 8 * * *"
   workflow_dispatch:
@@ -14,53 +10,6 @@ on:
 permissions: {}
 
 jobs:
-  approve-workflows:
-    name: Approve Renovate CI
-    # GITHUB_TOKEN PRs finish their initial CI runs with action_required.
-    # workflow_run uses this file from main, without running PR code.
-    if: >-
-      github.event_name == 'workflow_run' &&
-      github.event.workflow_run.conclusion == 'action_required' &&
-      github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.head_repository.full_name == github.repository &&
-      github.event.workflow_run.actor.login == 'github-actions[bot]'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Create CI approval token
-        id: app-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          client-id: ${{ vars.RENOVATE_APP_CLIENT_ID }}
-          private-key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}
-          # The app installation also needs Actions read and write access.
-          permission-actions: write
-          permission-pull-requests: read
-      - name: Approve blocked CI
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          GH_REPO: ${{ github.repository }}
-          RUN_ID: ${{ github.event.workflow_run.id }}
-          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
-          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
-        run: |
-          pull_requests="$(
-            gh api --paginate --slurp --method GET "repos/$GH_REPO/pulls" \
-              -f head="$GITHUB_REPOSITORY_OWNER:$HEAD_BRANCH" \
-              -f state=open
-          )"
-          if ! jq -e --arg repository "$GH_REPO" --arg sha "$HEAD_SHA" '
-            any(.[][];
-              .user.login == "github-actions[bot]" and
-              .head.repo.full_name == $repository and
-              .head.sha == $sha)
-          ' <<< "$pull_requests" > /dev/null; then
-            echo "Run does not match the current commit of an open Renovate PR"
-            exit 0
-          fi
-
-          gh api --method POST "repos/$GH_REPO/actions/runs/$RUN_ID/approve"
-
   approve:
     name: Approve auto-merging updates
     # Renovate turns on auto-merge for the updates that can merge on their own.
