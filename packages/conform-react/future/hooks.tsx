@@ -34,6 +34,7 @@ import {
 	appendUniqueItem,
 	resolveDefaultValue,
 	resolveValidateResult,
+	isSubmissionPayloadEqual,
 } from './util';
 import { getApplyStatus, initializeState, updateState } from './state';
 import type {
@@ -254,10 +255,15 @@ export function useConform<
 
 		return state;
 	});
-	const keyRef = useRef(options.key);
+	const [key, setKey] = useState(options.key);
+	const committedKeyRef = useRef(options.key);
 	const resetKeyRef = useRef(state.resetKey);
 	const optionsRef = useLatest(options);
 	const lastResultRef = useRef(lastResult);
+	const submissionRef = useRef<{
+		submitter: HTMLElement | null;
+		reset: boolean;
+	} | null>(null);
 	const pendingValueRef = useRef<Record<string, FormValue> | undefined>(
 		undefined,
 	);
@@ -272,6 +278,33 @@ export function useConform<
 			result: SubmissionResult<ErrorShape>,
 			options = optionsRef.current,
 		) => {
+			const formElement = getFormElement(formRef);
+
+			if (type === 'server' && submissionRef.current) {
+				if (
+					submissionRef.current.reset ||
+					options.key !== committedKeyRef.current
+				) {
+					return result;
+				}
+
+				if (formElement) {
+					const submitter = submissionRef.current.submitter;
+					const payload = parseSubmission(
+						getFormData(
+							formElement,
+							submitter && 'form' in submitter && submitter.form === formElement
+								? submitter
+								: null,
+						),
+						{ intentName: options.intentName },
+					).payload;
+					if (!isSubmissionPayloadEqual(result.submission, payload)) {
+						return result;
+					}
+				}
+			}
+
 			const normalizedResult = !result.error
 				? result
 				: {
@@ -288,7 +321,6 @@ export function useConform<
 				);
 			}
 
-			const formElement = getFormElement(formRef);
 			const finalResult =
 				type === 'client'
 					? applyIntent(normalizedResult, intent, {
@@ -300,6 +332,17 @@ export function useConform<
 				// resolves validation for the target applied by the initial client phase.
 				type !== 'client:async' &&
 				(finalResult.reset || typeof finalResult.targetValue !== 'undefined');
+
+			if (finalResult.reset && submissionRef.current) {
+				// A reset invalidates pending results even when the values match.
+				submissionRef.current.reset = true;
+			}
+
+			if (type === 'client' && shouldNotifyFormUpdate) {
+				pendingValueRef.current =
+					finalResult.targetValue ??
+					resolveDefaultValue(options.defaultValue, options.intentName);
+			}
 
 			if (formElement && shouldNotifyFormUpdate) {
 				dispatchInternalUpdateEvent(formElement);
@@ -346,8 +389,8 @@ export function useConform<
 		[formRef, optionsRef],
 	);
 
-	if (options.key !== keyRef.current) {
-		keyRef.current = options.key;
+	if (options.key !== key) {
+		setKey(options.key);
 		const formElement = getFormElement(formRef);
 
 		if (formElement) {
@@ -364,10 +407,25 @@ export function useConform<
 				lastCustomState: current.customState,
 			}),
 		);
-	} else if (lastResult && lastResult !== lastResultRef.current) {
+	} else if (
+		lastResult &&
+		lastResult !== lastResultRef.current &&
+		pendingValueRef.current === undefined
+	) {
 		lastResultRef.current = lastResult;
 		handleSubmission('server', lastResult, options);
 	}
+
+	useSafeLayoutEffect(() => {
+		if (options.key !== committedKeyRef.current) {
+			committedKeyRef.current = options.key;
+			// An abandoned render must not cancel work for the committed form.
+			if (submissionRef.current) {
+				submissionRef.current.reset = true;
+			}
+			abortControllerRef.current?.abort('The form is reset');
+		}
+	}, [options.key]);
 
 	useEffect(() => {
 		return () => {
@@ -411,6 +469,14 @@ export function useConform<
 		pendingValueRef.current = undefined;
 	}, [formRef, state.targetValue, optionsRef]);
 
+	// A batched client update must reach the DOM before comparing its values.
+	useSafeLayoutEffect(() => {
+		if (lastResult && lastResult !== lastResultRef.current) {
+			lastResultRef.current = lastResult;
+			handleSubmission('server', lastResult);
+		}
+	}, [lastResult, handleSubmission]);
+
 	const handleSubmit = useCallback(
 		(event: React.FormEvent<HTMLFormElement>) => {
 			// Submit events from a form rendered in a portal bubble through the
@@ -434,6 +500,7 @@ export function useConform<
 			const submission = parseSubmission(formData, {
 				intentName: optionsRef.current.intentName,
 			});
+			const submittedFields = submission.fields;
 			const intent = parseIntent(submission.intent, {
 				handlers: optionsRef.current.intentHandlers,
 			});
@@ -536,15 +603,6 @@ export function useConform<
 
 				const clientResult = handleSubmission('client', submissionResult);
 
-				if (clientResult.reset || clientResult.targetValue !== undefined) {
-					pendingValueRef.current =
-						clientResult.targetValue ??
-						resolveDefaultValue(
-							optionsRef.current.defaultValue,
-							optionsRef.current.intentName,
-						);
-				}
-
 				if (
 					// If client validation happens
 					(typeof syncResult !== 'undefined' ||
@@ -561,6 +619,10 @@ export function useConform<
 			// We might not prevent form submission if server validation is required
 			// But the `onSubmit` handler should be triggered only if there is no intent
 			if (!event.isDefaultPrevented() && intent?.type === 'submit') {
+				submissionRef.current = {
+					submitter: submitEvent.submitter,
+					reset: false,
+				};
 				optionsRef.current.onSubmit?.(event, {
 					formData,
 					get value() {
@@ -576,12 +638,15 @@ export function useConform<
 						if (!abortController.signal.aborted) {
 							const targetValue =
 								'targetValue' in options ? options.targetValue : options.value;
-							const submissionResult = report(result.submission, {
-								error: options.error,
-								targetValue,
-								reset: options.reset,
-								keepFiles: true,
-							});
+							const submissionResult = report(
+								{ ...result.submission, fields: submittedFields },
+								{
+									error: options.error,
+									targetValue,
+									reset: options.reset,
+									keepFiles: true,
+								},
+							);
 							handleSubmission('server', submissionResult);
 						}
 					},

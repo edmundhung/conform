@@ -4,6 +4,8 @@ import {
 	isString,
 	isNumber,
 	isOptional,
+	isPayloadEqual,
+	isSubmissionPayloadEqual,
 	getPathArray,
 	resolveDefaultValue,
 	updatePathValue,
@@ -53,6 +55,109 @@ test('isOptional', () => {
 	expect(isOptional(undefined, isNumber)).toBe(true);
 	expect(isOptional(123, isNumber)).toBe(true);
 	expect(isOptional('123', isNumber)).toBe(false);
+});
+
+test('isPayloadEqual compares single-string arrays with scalar values', () => {
+	expect(isPayloadEqual({ colors: 'red' }, { colors: ['red'] })).toBe(true);
+	expect(isPayloadEqual({ colors: ['red'] }, { colors: 'red' })).toBe(true);
+	expect(isPayloadEqual({ colors: 'red' }, { colors: ['blue'] })).toBe(false);
+	expect(isPayloadEqual({ colors: 'red' }, { colors: ['red', 'blue'] })).toBe(
+		false,
+	);
+	expect(
+		isPayloadEqual({ items: [{ name: 'A' }] }, { items: { name: 'A' } }),
+	).toBe(false);
+	expect(isPayloadEqual({ items: [] }, {})).toBe(false);
+	expect(isPayloadEqual({ name: '' }, {})).toBe(false);
+	expect(isPayloadEqual({ name: undefined }, {})).toBe(true);
+});
+
+test('isPayloadEqual visits missing array entries', () => {
+	const sparse: string[] = [];
+	sparse[1] = 'B';
+	expect(isPayloadEqual({ items: sparse }, { items: ['A', 'B'] })).toBe(false);
+	expect(isPayloadEqual({ items: ['A', 'B'] }, { items: sparse })).toBe(false);
+	expect(isPayloadEqual(sparse, [undefined, 'B'])).toBe(true);
+	expect(isPayloadEqual(sparse, [null, 'B'])).toBe(true);
+});
+
+test('isPayloadEqual does not treat sparse arrays as file fields', () => {
+	const sparse: File[] = [];
+	sparse[1] = new File(['B'], 'b.txt');
+	expect(isPayloadEqual({ items: sparse }, { items: ['A', 'B'] })).toBe(false);
+	expect(isPayloadEqual({ items: ['A', 'B'] }, { items: sparse })).toBe(false);
+	expect(isPayloadEqual(sparse.slice(0, 1), ['A'])).toBe(false);
+	expect(isPayloadEqual({ files: [sparse[1]] }, {})).toBe(true);
+});
+
+test('isSubmissionPayloadEqual ignores redacted fields without mutating either payload', () => {
+	const submission = {
+		payload: { name: 'A' },
+		fields: ['name', 'profile.password'],
+		intent: null,
+	};
+	const payload = { name: 'A', profile: { password: 'secret' } };
+	expect(isSubmissionPayloadEqual(submission, payload)).toBe(true);
+	expect(isSubmissionPayloadEqual(submission, { ...payload, name: 'B' })).toBe(
+		false,
+	);
+	expect(
+		isSubmissionPayloadEqual(submission, { ...payload, extra: 'new' }),
+	).toBe(false);
+	expect(submission.payload).toEqual({ name: 'A' });
+	expect(payload).toEqual({ name: 'A', profile: { password: 'secret' } });
+});
+
+test('isSubmissionPayloadEqual preserves repeated fields and serialized redacted array entries', () => {
+	expect(
+		isSubmissionPayloadEqual(
+			{
+				payload: { colors: ['red', 'blue'] },
+				fields: ['colors[]'],
+				intent: null,
+			},
+			{ colors: ['red', 'blue'] },
+		),
+	).toBe(true);
+	expect(
+		isSubmissionPayloadEqual(
+			{
+				payload: { colors: ['red', 'blue'] },
+				fields: ['colors[]'],
+				intent: null,
+			},
+			{ colors: ['green', 'blue'] },
+		),
+	).toBe(false);
+	expect(
+		isSubmissionPayloadEqual(
+			{
+				payload: { values: [null, 'B'] },
+				fields: ['values[0]', 'values[1]'],
+				intent: null,
+			},
+			{ values: ['secret', 'B'] },
+		),
+	).toBe(true);
+	expect(
+		isSubmissionPayloadEqual(
+			{
+				payload: { values: [null, 'B'] },
+				fields: ['values[1]'],
+				intent: null,
+			},
+			{ values: ['A', 'B'] },
+		),
+	).toBe(false);
+});
+
+test('isSubmissionPayloadEqual tolerates fields ignored by parseSubmission', () => {
+	expect(
+		isSubmissionPayloadEqual(
+			{ payload: {}, fields: ['ignored[].name'], intent: null },
+			{},
+		),
+	).toBe(true);
 });
 
 test('getPathArray', () => {

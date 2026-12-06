@@ -90,6 +90,9 @@ When to revalidate fields that have been touched. Defaults to same as `shouldVal
 
 Server-side submission result for form state synchronization.
 
+Results are ignored when their submitted values differ from the current form values
+(excluding files and redacted fields). Resetting ignores pending results until the next submission.
+
 ### `onValidate?: ValidateHandler<ErrorShape, Value>`
 
 Custom validation handler. Can be skipped when a schema is passed as the first argument, or combined with schema validation to customize validation errors.

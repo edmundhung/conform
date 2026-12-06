@@ -3,6 +3,7 @@ import type {
 	FormError,
 	FormValue,
 	Serialize,
+	Submission,
 } from '@conform-to/dom/future';
 import {
 	formatIssues,
@@ -47,6 +48,79 @@ export function isOptional<T>(
 	typeGuard: (value: unknown) => value is T,
 ): value is T | undefined {
 	return isUndefined(value) || typeGuard(value);
+}
+
+function isFileValue(value: unknown): boolean {
+	return (
+		isGlobalInstance(value, 'File') ||
+		(Array.isArray(value) &&
+			value.length > 0 &&
+			Array.from(value).every((item) => isGlobalInstance(item, 'File')))
+	);
+}
+
+/** Compares payloads without depending on file values omitted by report(). */
+export function isPayloadEqual(left: unknown, right: unknown): boolean {
+	// FormData represents a single selected option as a string.
+	if (Array.isArray(left) && left.length === 1 && typeof left[0] === 'string') {
+		left = left[0];
+	}
+	if (
+		Array.isArray(right) &&
+		right.length === 1 &&
+		typeof right[0] === 'string'
+	) {
+		right = right[0];
+	}
+
+	if (Object.is(left, right) || isFileValue(left) || isFileValue(right)) {
+		return true;
+	}
+
+	if (isPlainObject(left) && isPlainObject(right)) {
+		for (const key of new Set([...Object.keys(left), ...Object.keys(right)])) {
+			if (!isPayloadEqual(left[key], right[key])) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	if (Array.isArray(left) && Array.isArray(right)) {
+		return (
+			left.length === right.length &&
+			Array.from(left).every((value, index) =>
+				// JSON represents omitted array entries as null.
+				isPayloadEqual(value ?? null, right[index] ?? null),
+			)
+		);
+	}
+
+	return false;
+}
+
+/** Compares a returned submission with current values, ignoring redacted fields. */
+export function isSubmissionPayloadEqual(
+	submission: Submission,
+	payload: Record<string, unknown>,
+): boolean {
+	let submittedPayload: Record<string, unknown> = submission.payload;
+	for (const name of submission.fields) {
+		const path = parsePath(name);
+		if (path[path.length - 1] === '') {
+			path.pop();
+		}
+		if (path.includes('')) {
+			continue;
+		}
+		if (getPathValue(submission.payload, path) == null) {
+			// fields retains submitted names even when report() hides their values.
+			submittedPayload = setPathValue(submittedPayload, path, undefined);
+			payload = setPathValue(payload, path, undefined);
+		}
+	}
+	return isPayloadEqual(submittedPayload, payload);
 }
 
 export function getPathArray<Type>(
