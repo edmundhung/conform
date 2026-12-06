@@ -90,16 +90,8 @@ When to revalidate fields that have been touched. Defaults to same as `shouldVal
 
 Server-side submission result for form state synchronization.
 
-After a submission, Conform ignores results when a later client validation or
-intent has changed the submitted values. Intents that leave the values unchanged
-still allow server results. File-value differences are ignored in this comparison.
-
-Resetting the form, including through the `key` option, ignores pending results
-until the next submission, even when the reset values match the submitted values.
-The initial result is still applied during server rendering and hydration.
-
-Your framework or application is responsible for ordering results from separate
-submissions. Conform does not add request identifiers to submitted data.
+Pending results are ignored when newer client intents change the submitted values
+(excluding files). Resetting the form ignores pending results until the next submission.
 
 ### `onValidate?: ValidateHandler<ErrorShape, Value>`
 
