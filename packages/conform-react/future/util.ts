@@ -79,15 +79,7 @@ export function isPayloadEqual(left: unknown, right: unknown): boolean {
 
 	if (isPlainObject(left) && isPlainObject(right)) {
 		for (const key of new Set([...Object.keys(left), ...Object.keys(right)])) {
-			if (isFileValue(left[key]) || isFileValue(right[key])) {
-				continue;
-			}
-
-			if (
-				Object.prototype.hasOwnProperty.call(left, key) !==
-					Object.prototype.hasOwnProperty.call(right, key) ||
-				!isPayloadEqual(left[key], right[key])
-			) {
+			if (!isPayloadEqual(left[key], right[key])) {
 				return false;
 			}
 		}
@@ -118,6 +110,9 @@ export function isSubmissionPayloadEqual(
 		const path = parsePath(name);
 		if (path[path.length - 1] === '') {
 			path.pop();
+		}
+		if (path.includes('')) {
+			continue;
 		}
 		if (getPathValue(submission.payload, path) == null) {
 			// fields retains submitted names even when report() hides their values.

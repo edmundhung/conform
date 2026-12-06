@@ -272,15 +272,20 @@ export function useConform<
 		resolvedValue: Value | undefined;
 	} | null>(null);
 	const abortControllerRef = useRef<AbortController | null>(null);
-	const isSubmissionCurrent = useCallback(
-		(result: SubmissionResult<ErrorShape>, options = optionsRef.current) => {
+	const handleSubmission = useCallback(
+		(
+			type: 'server' | 'client' | 'client:async',
+			result: SubmissionResult<ErrorShape>,
+			options = optionsRef.current,
+		) => {
 			const formElement = getFormElement(formRef);
-			if (submissionRef.current) {
+
+			if (type === 'server' && submissionRef.current) {
 				if (
 					submissionRef.current.reset ||
 					options.key !== committedKeyRef.current
 				) {
-					return false;
+					return result;
 				}
 
 				if (formElement) {
@@ -294,20 +299,11 @@ export function useConform<
 						),
 						{ intentName: options.intentName },
 					).payload;
-					return isSubmissionPayloadEqual(result.submission, payload);
+					if (!isSubmissionPayloadEqual(result.submission, payload)) {
+						return result;
+					}
 				}
 			}
-			return true;
-		},
-		[formRef, optionsRef],
-	);
-	const handleSubmission = useCallback(
-		(
-			type: 'server' | 'client' | 'client:async',
-			result: SubmissionResult<ErrorShape>,
-			options = optionsRef.current,
-		) => {
-			const formElement = getFormElement(formRef);
 
 			const normalizedResult = !result.error
 				? result
@@ -340,6 +336,12 @@ export function useConform<
 			if (finalResult.reset && submissionRef.current) {
 				// A reset invalidates pending results even when the values match.
 				submissionRef.current.reset = true;
+			}
+
+			if (type === 'client' && shouldNotifyFormUpdate) {
+				pendingValueRef.current =
+					finalResult.targetValue ??
+					resolveDefaultValue(options.defaultValue, options.intentName);
 			}
 
 			if (formElement && shouldNotifyFormUpdate) {
@@ -405,6 +407,13 @@ export function useConform<
 				lastCustomState: current.customState,
 			}),
 		);
+	} else if (
+		lastResult &&
+		lastResult !== lastResultRef.current &&
+		pendingValueRef.current === undefined
+	) {
+		lastResultRef.current = lastResult;
+		handleSubmission('server', lastResult, options);
 	}
 
 	useSafeLayoutEffect(() => {
@@ -460,22 +469,13 @@ export function useConform<
 		pendingValueRef.current = undefined;
 	}, [formRef, state.targetValue, optionsRef]);
 
-	// Read before React's automatic action reset. A pending client update must
-	// reach the DOM first, so defer that comparison until the layout effect.
-	const isLastResultCurrent =
-		lastResult &&
-		lastResult !== lastResultRef.current &&
-		pendingValueRef.current === undefined
-			? isSubmissionCurrent(lastResult, options)
-			: undefined;
+	// A batched client update must reach the DOM before comparing its values.
 	useSafeLayoutEffect(() => {
 		if (lastResult && lastResult !== lastResultRef.current) {
 			lastResultRef.current = lastResult;
-			if (isLastResultCurrent ?? isSubmissionCurrent(lastResult)) {
-				handleSubmission('server', lastResult);
-			}
+			handleSubmission('server', lastResult);
 		}
-	}, [lastResult, isLastResultCurrent, isSubmissionCurrent, handleSubmission]);
+	}, [lastResult, handleSubmission]);
 
 	const handleSubmit = useCallback(
 		(event: React.FormEvent<HTMLFormElement>) => {
@@ -500,6 +500,7 @@ export function useConform<
 			const submission = parseSubmission(formData, {
 				intentName: optionsRef.current.intentName,
 			});
+			const submittedFields = submission.fields;
 			const intent = parseIntent(submission.intent, {
 				handlers: optionsRef.current.intentHandlers,
 			});
@@ -602,15 +603,6 @@ export function useConform<
 
 				const clientResult = handleSubmission('client', submissionResult);
 
-				if (clientResult.reset || clientResult.targetValue !== undefined) {
-					pendingValueRef.current =
-						clientResult.targetValue ??
-						resolveDefaultValue(
-							optionsRef.current.defaultValue,
-							optionsRef.current.intentName,
-						);
-				}
-
 				if (
 					// If client validation happens
 					(typeof syncResult !== 'undefined' ||
@@ -646,21 +638,22 @@ export function useConform<
 						if (!abortController.signal.aborted) {
 							const targetValue =
 								'targetValue' in options ? options.targetValue : options.value;
-							const submissionResult = report(result.submission, {
-								error: options.error,
-								targetValue,
-								reset: options.reset,
-								keepFiles: true,
-							});
-							if (isSubmissionCurrent(submissionResult)) {
-								handleSubmission('server', submissionResult);
-							}
+							const submissionResult = report(
+								{ ...result.submission, fields: submittedFields },
+								{
+									error: options.error,
+									targetValue,
+									reset: options.reset,
+									keepFiles: true,
+								},
+							);
+							handleSubmission('server', submissionResult);
 						}
 					},
 				});
 			}
 		},
-		[handleSubmission, isSubmissionCurrent, optionsRef],
+		[handleSubmission, optionsRef],
 	);
 
 	return [state, handleSubmit];

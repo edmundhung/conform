@@ -69,6 +69,7 @@ test('isPayloadEqual compares single-string arrays with scalar values', () => {
 	).toBe(false);
 	expect(isPayloadEqual({ items: [] }, {})).toBe(false);
 	expect(isPayloadEqual({ name: '' }, {})).toBe(false);
+	expect(isPayloadEqual({ name: undefined }, {})).toBe(true);
 });
 
 test('isPayloadEqual visits missing array entries', () => {
@@ -136,6 +137,25 @@ test('isSubmissionPayloadEqual preserves repeated fields and serialized redacted
 				intent: null,
 			},
 			{ values: ['secret', 'B'] },
+		),
+	).toBe(true);
+	expect(
+		isSubmissionPayloadEqual(
+			{
+				payload: { values: [null, 'B'] },
+				fields: ['values[1]'],
+				intent: null,
+			},
+			{ values: ['A', 'B'] },
+		),
+	).toBe(false);
+});
+
+test('isSubmissionPayloadEqual tolerates fields ignored by parseSubmission', () => {
+	expect(
+		isSubmissionPayloadEqual(
+			{ payload: {}, fields: ['ignored[].name'], intent: null },
+			{},
 		),
 	).toBe(true);
 });
