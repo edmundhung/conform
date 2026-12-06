@@ -90,8 +90,8 @@ When to revalidate fields that have been touched. Defaults to same as `shouldVal
 
 Server-side submission result for form state synchronization.
 
-Pending results are ignored when newer client intents change the submitted values
-(excluding files). Resetting the form ignores pending results until the next submission.
+Results are ignored when their submitted values differ from the current form values
+(excluding files and redacted fields). Resetting ignores pending results until the next submission.
 
 ### `onValidate?: ValidateHandler<ErrorShape, Value>`
 

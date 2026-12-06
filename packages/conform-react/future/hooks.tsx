@@ -13,7 +13,6 @@ import {
 	requestSubmit,
 	report,
 	normalizeFormError,
-	normalize,
 	defaultSerialize,
 	isPlainObject,
 	isGlobalInstance,
@@ -35,7 +34,7 @@ import {
 	appendUniqueItem,
 	resolveDefaultValue,
 	resolveValidateResult,
-	isPayloadEqual,
+	isSubmissionPayloadEqual,
 } from './util';
 import { getApplyStatus, initializeState, updateState } from './state';
 import type {
@@ -262,8 +261,8 @@ export function useConform<
 	const optionsRef = useLatest(options);
 	const lastResultRef = useRef(lastResult);
 	const submissionRef = useRef<{
-		payload: unknown;
-		isCurrent: boolean;
+		submitter: HTMLElement | null;
+		reset: boolean;
 	} | null>(null);
 	const pendingValueRef = useRef<Record<string, FormValue> | undefined>(
 		undefined,
@@ -273,20 +272,42 @@ export function useConform<
 		resolvedValue: Value | undefined;
 	} | null>(null);
 	const abortControllerRef = useRef<AbortController | null>(null);
+	const isSubmissionCurrent = useCallback(
+		(result: SubmissionResult<ErrorShape>, options = optionsRef.current) => {
+			const formElement = getFormElement(formRef);
+			if (submissionRef.current) {
+				if (
+					submissionRef.current.reset ||
+					options.key !== committedKeyRef.current
+				) {
+					return false;
+				}
+
+				if (formElement) {
+					const submitter = submissionRef.current.submitter;
+					const payload = parseSubmission(
+						getFormData(
+							formElement,
+							submitter && 'form' in submitter && submitter.form === formElement
+								? submitter
+								: null,
+						),
+						{ intentName: options.intentName },
+					).payload;
+					return isSubmissionPayloadEqual(result.submission, payload);
+				}
+			}
+			return true;
+		},
+		[formRef, optionsRef],
+	);
 	const handleSubmission = useCallback(
 		(
 			type: 'server' | 'client' | 'client:async',
 			result: SubmissionResult<ErrorShape>,
 			options = optionsRef.current,
 		) => {
-			if (
-				type === 'server' &&
-				submissionRef.current &&
-				(!submissionRef.current.isCurrent ||
-					options.key !== committedKeyRef.current)
-			) {
-				return result;
-			}
+			const formElement = getFormElement(formRef);
 
 			const normalizedResult = !result.error
 				? result
@@ -304,7 +325,6 @@ export function useConform<
 				);
 			}
 
-			const formElement = getFormElement(formRef);
 			const finalResult =
 				type === 'client'
 					? applyIntent(normalizedResult, intent, {
@@ -317,26 +337,9 @@ export function useConform<
 				type !== 'client:async' &&
 				(finalResult.reset || typeof finalResult.targetValue !== 'undefined');
 
-			if (submissionRef.current) {
-				if (finalResult.reset) {
-					// A reset invalidates the submission even if its values match.
-					// Only a new submission can make results applicable again.
-					submissionRef.current = { payload: null, isCurrent: false };
-				} else if (
-					type === 'client' &&
-					submissionRef.current.payload !== null
-				) {
-					submissionRef.current.isCurrent = isPayloadEqual(
-						submissionRef.current.payload,
-						normalize(
-							finalResult.targetValue ?? finalResult.submission.payload,
-							{
-								serialize: options.serialize,
-								stripEmptyValue: false,
-							},
-						),
-					);
-				}
+			if (finalResult.reset && submissionRef.current) {
+				// A reset invalidates pending results even when the values match.
+				submissionRef.current.reset = true;
 			}
 
 			if (formElement && shouldNotifyFormUpdate) {
@@ -402,9 +405,6 @@ export function useConform<
 				lastCustomState: current.customState,
 			}),
 		);
-	} else if (lastResult && lastResult !== lastResultRef.current) {
-		lastResultRef.current = lastResult;
-		handleSubmission('server', lastResult, options);
 	}
 
 	useSafeLayoutEffect(() => {
@@ -412,7 +412,7 @@ export function useConform<
 			committedKeyRef.current = options.key;
 			// An abandoned render must not cancel work for the committed form.
 			if (submissionRef.current) {
-				submissionRef.current = { payload: null, isCurrent: false };
+				submissionRef.current.reset = true;
 			}
 			abortControllerRef.current?.abort('The form is reset');
 		}
@@ -459,6 +459,23 @@ export function useConform<
 
 		pendingValueRef.current = undefined;
 	}, [formRef, state.targetValue, optionsRef]);
+
+	// Read before React's automatic action reset. A pending client update must
+	// reach the DOM first, so defer that comparison until the layout effect.
+	const isLastResultCurrent =
+		lastResult &&
+		lastResult !== lastResultRef.current &&
+		pendingValueRef.current === undefined
+			? isSubmissionCurrent(lastResult, options)
+			: undefined;
+	useSafeLayoutEffect(() => {
+		if (lastResult && lastResult !== lastResultRef.current) {
+			lastResultRef.current = lastResult;
+			if (isLastResultCurrent ?? isSubmissionCurrent(lastResult)) {
+				handleSubmission('server', lastResult);
+			}
+		}
+	}, [lastResult, isLastResultCurrent, isSubmissionCurrent, handleSubmission]);
 
 	const handleSubmit = useCallback(
 		(event: React.FormEvent<HTMLFormElement>) => {
@@ -610,14 +627,9 @@ export function useConform<
 			// We might not prevent form submission if server validation is required
 			// But the `onSubmit` handler should be triggered only if there is no intent
 			if (!event.isDefaultPrevented() && intent?.type === 'submit') {
-				// Keep the original values locally: report() can hide fields or
-				// strip files from the response. Request ordering belongs to the caller.
 				submissionRef.current = {
-					payload: normalize(result.submission.payload, {
-						serialize: optionsRef.current.serialize,
-						stripEmptyValue: false,
-					}),
-					isCurrent: true,
+					submitter: submitEvent.submitter,
+					reset: false,
 				};
 				optionsRef.current.onSubmit?.(event, {
 					formData,
@@ -640,13 +652,15 @@ export function useConform<
 								reset: options.reset,
 								keepFiles: true,
 							});
-							handleSubmission('server', submissionResult);
+							if (isSubmissionCurrent(submissionResult)) {
+								handleSubmission('server', submissionResult);
+							}
 						}
 					},
 				});
 			}
 		},
-		[handleSubmission, optionsRef],
+		[handleSubmission, isSubmissionCurrent, optionsRef],
 	);
 
 	return [state, handleSubmit];

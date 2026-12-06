@@ -3,6 +3,7 @@ import type {
 	FormError,
 	FormValue,
 	Serialize,
+	Submission,
 } from '@conform-to/dom/future';
 import {
 	formatIssues,
@@ -98,12 +99,33 @@ export function isPayloadEqual(left: unknown, right: unknown): boolean {
 		return (
 			left.length === right.length &&
 			Array.from(left).every((value, index) =>
-				isPayloadEqual(value, right[index]),
+				// JSON represents omitted array entries as null.
+				isPayloadEqual(value ?? null, right[index] ?? null),
 			)
 		);
 	}
 
 	return false;
+}
+
+/** Compares a returned submission with current values, ignoring redacted fields. */
+export function isSubmissionPayloadEqual(
+	submission: Submission,
+	payload: Record<string, unknown>,
+): boolean {
+	let submittedPayload: Record<string, unknown> = submission.payload;
+	for (const name of submission.fields) {
+		const path = parsePath(name);
+		if (path[path.length - 1] === '') {
+			path.pop();
+		}
+		if (getPathValue(submission.payload, path) == null) {
+			// fields retains submitted names even when report() hides their values.
+			submittedPayload = setPathValue(submittedPayload, path, undefined);
+			payload = setPathValue(payload, path, undefined);
+		}
+	}
+	return isPayloadEqual(submittedPayload, payload);
 }
 
 export function getPathArray<Type>(

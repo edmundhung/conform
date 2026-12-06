@@ -41,6 +41,7 @@ describe.each([
 		onValidate,
 		suspend,
 		withAttachment = true,
+		submitterName,
 	}: {
 		lastResult?: SubmissionResult<string[]>;
 		onSubmit: (formData: FormData) => void;
@@ -49,6 +50,7 @@ describe.each([
 		onValidate?: () => null | Promise<{ error: null }>;
 		suspend?: () => void;
 		withAttachment?: boolean;
+		submitterName?: string;
 	}) {
 		const { form, fields, intent } = useForm({
 			key: formKey,
@@ -94,6 +96,7 @@ describe.each([
 				<input
 					type="password"
 					name="password"
+					aria-label="Password"
 					defaultValue={fields.password.defaultValue}
 				/>
 				{withAttachment && (
@@ -110,7 +113,9 @@ describe.each([
 						{name}
 					</button>
 				))}
-				<button>Submit</button>
+				<button name={submitterName} value="save">
+					Submit
+				</button>
 			</form>
 		);
 	}
@@ -387,7 +392,7 @@ describe.each([
 		},
 	);
 
-	test('compares local values when the server hides a field', async () => {
+	test('accepts a result when the server hides a field', async () => {
 		const onSubmit = vi.fn<(formData: FormData) => void>();
 		const screen = render(<Form onSubmit={onSubmit} />);
 		await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
@@ -401,6 +406,143 @@ describe.each([
 			.element(screen.getByRole('status'))
 			.toHaveTextContent('Server error');
 	});
+
+	test.each([
+		{ field: 'Item #1', value: 'CHANGED', applies: false },
+		{ field: 'Password', value: 'changed secret', applies: true },
+	])(
+		'checks current values without validation: $field',
+		async ({ field, value, applies }) => {
+			const onSubmit = vi.fn<(formData: FormData) => void>();
+			const onError = vi.fn();
+			const screen = render(<Form onSubmit={onSubmit} onError={onError} />);
+			await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+			const result = createResult(onSubmit.mock.calls[0]![0], 'Server error', {
+				hideFields: ['password'],
+			});
+			await userEvent.fill(screen.getByLabelText(field), value);
+			screen.rerender(
+				<Form onSubmit={onSubmit} onError={onError} lastResult={result} />,
+			);
+			await expect.element(screen.getByLabelText(field)).toHaveValue(value);
+			await expect
+				.element(screen.getByRole('status'))
+				.toHaveTextContent(applies ? 'Server error' : 'No errors');
+			expect(onError).toHaveBeenCalledTimes(applies ? 1 : 0);
+		},
+	);
+
+	test('includes the original named submit button in the current payload', async () => {
+		const onSubmit = vi.fn<(formData: FormData) => void>();
+		const screen = render(<Form onSubmit={onSubmit} submitterName="action" />);
+		await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+		expect(onSubmit.mock.calls[0]![0].get('action')).toBe('save');
+		screen.rerender(
+			<Form
+				onSubmit={onSubmit}
+				submitterName="action"
+				lastResult={createResult(onSubmit.mock.calls[0]![0])}
+			/>,
+		);
+		await expect
+			.element(screen.getByRole('status'))
+			.toHaveTextContent('Server error');
+	});
+
+	test.each([false, true])(
+		'compares a sparse serialized submission after enabling its first field: %s',
+		async (enable) => {
+			const onSubmit = vi.fn<(formData: FormData) => void>();
+			function SparseForm({
+				lastResult,
+			}: {
+				lastResult?: SubmissionResult<string[]>;
+			}) {
+				const [enabled, setEnabled] = useState(false);
+				const { form } = useForm({
+					lastResult,
+					onValidate: () => null,
+					onSubmit(event, { formData }) {
+						event.preventDefault();
+						onSubmit(formData);
+					},
+				});
+				return (
+					<form {...form.props}>
+						<input name="items[0]" defaultValue="A" disabled={!enabled} />
+						<input name="items[1]" defaultValue="B" />
+						<output>{form.errors?.join(', ') ?? 'No errors'}</output>
+						<button type="button" onClick={() => setEnabled(true)}>
+							Enable first field
+						</button>
+						<button>Submit</button>
+					</form>
+				);
+			}
+			const screen = render(<SparseForm />);
+			await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+			const result: SubmissionResult<string[]> = JSON.parse(
+				JSON.stringify(createResult(onSubmit.mock.calls[0]![0])),
+			);
+			expect(result.submission.payload).toEqual({ items: [null, 'B'] });
+			if (enable) {
+				await userEvent.click(
+					screen.getByRole('button', { name: 'Enable first field' }),
+				);
+			}
+			screen.rerender(<SparseForm lastResult={result} />);
+			await expect
+				.element(screen.getByRole('status'))
+				.toHaveTextContent(enable ? 'No errors' : 'Server error');
+		},
+	);
+
+	test.each(['ONE', 'UPDATED'])(
+		'compares values after a batched update to %s',
+		async (value) => {
+			const onSubmit = vi.fn<(formData: FormData) => void>();
+			function BatchedForm() {
+				const [lastResult, setLastResult] =
+					useState<SubmissionResult<string[]>>();
+				const { form, intent } = useForm({
+					lastResult,
+					defaultValue: { title: 'ONE' },
+					onValidate: () => null,
+					onSubmit(event, { formData }) {
+						event.preventDefault();
+						onSubmit(formData);
+					},
+				});
+				return (
+					<form {...form.props}>
+						<input name="title" defaultValue="ONE" aria-label="Title" />
+						<output>{form.errors?.join(', ') ?? 'No errors'}</output>
+						<button
+							type="button"
+							onClick={() => {
+								intent.update({ name: 'title', value });
+								setLastResult(createResult(onSubmit.mock.calls[0]![0]));
+							}}
+						>
+							Update and deliver
+						</button>
+						<button name="action" value="save">
+							Submit
+						</button>
+					</form>
+				);
+			}
+			const screen = render(<BatchedForm />);
+			await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+			await userEvent.click(
+				screen.getByRole('button', { name: 'Update and deliver' }),
+			);
+			await expect.element(screen.getByLabelText('Title')).toHaveValue(value);
+			await expect
+				.element(screen.getByRole('status'))
+				.toHaveTextContent(value === 'ONE' ? 'Server error' : 'No errors');
+		},
+	);
 
 	test('ignores file changes when accepting and preserving server errors', async () => {
 		const onSubmit = vi.fn<(formData: FormData) => void>();

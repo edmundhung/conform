@@ -2,4 +2,4 @@
 '@conform-to/react': patch
 ---
 
-Preserve newer client intent changes when a delayed submission result arrives through the future APIs. Results remain applicable after validation with unchanged values, while resets invalidate pending results until the next submission. File-value differences are ignored when comparing payloads and preserving server errors. Submitted data and server result formats are unchanged.
+Ignore stale submission results in the future APIs by comparing their submitted values with the current form when they arrive. Files and redacted fields are excluded from this check. Resets invalidate pending results until the next submission. File differences no longer clear existing server errors. Submitted data and server result formats are unchanged.
