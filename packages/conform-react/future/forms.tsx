@@ -377,7 +377,7 @@ export function configureForms<
 		);
 		const fallbackId = useId();
 		const formId = options.id ?? `form-${fallbackId}`;
-		const [state, handleSubmit, handleValueChange] = useConform<
+		const [state, handleSubmit] = useConform<
 			FormShape,
 			ErrorShape,
 			Value,
@@ -504,9 +504,6 @@ export function configureForms<
 						return;
 					}
 
-					// Before `onInput`, which may prevent the event to skip validation
-					handleValueChange(event);
-
 					// Inherit from the React event and forward the control methods to it,
 					// so React and ancestor handlers see `preventDefault()` and `stopPropagation()`
 					const inputEvent: FormInputEvent = Object.assign(
@@ -587,16 +584,7 @@ export function configureForms<
 					}
 				},
 			}),
-			[
-				formId,
-				state,
-				serialize,
-				constraint,
-				handleSubmit,
-				handleValueChange,
-				intent,
-				optionsRef,
-			],
+			[formId, state, serialize, constraint, handleSubmit, intent, optionsRef],
 		);
 		const form = useMemo(
 			() =>

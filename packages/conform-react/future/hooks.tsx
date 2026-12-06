@@ -203,7 +203,6 @@ export function useConform<
 ): [
 	FormState<ErrorShape, FormCustomState<CustomStateHandlers>>,
 	(event: React.FormEvent<HTMLFormElement>) => void,
-	(event: React.FormEvent) => void,
 ] {
 	const { lastResult } = options;
 	const [state, setState] = useState<
@@ -262,7 +261,8 @@ export function useConform<
 	// Bumped whenever the form values change (user input, intents and resets),
 	// so a result for an earlier submission can be recognized as stale.
 	const valueVersionRef = useRef(0);
-	const submittedRef = useRef<{
+	// The latest submission waiting for `lastResult`
+	const pendingSubmissionRef = useRef<{
 		version: number;
 		key: string | undefined;
 	} | null>(null);
@@ -280,16 +280,6 @@ export function useConform<
 			result: SubmissionResult<ErrorShape>,
 			options = optionsRef.current,
 		) => {
-			if (
-				type === 'server' &&
-				submittedRef.current &&
-				(submittedRef.current.version !== valueVersionRef.current ||
-					submittedRef.current.key !== options.key)
-			) {
-				// The form was updated or reset after this submission was made
-				return result;
-			}
-
 			const normalizedResult = !result.error
 				? result
 				: {
@@ -387,8 +377,20 @@ export function useConform<
 			}),
 		);
 	} else if (lastResult && lastResult !== lastResultRef.current) {
+		const submission = pendingSubmissionRef.current;
+
 		lastResultRef.current = lastResult;
-		handleSubmission('server', lastResult, options);
+		// Treat the result as the answer to the latest submission, if any
+		pendingSubmissionRef.current = null;
+
+		// Ignore the result if the form changed after the submission
+		if (
+			!submission ||
+			(submission.version === valueVersionRef.current &&
+				submission.key === options.key)
+		) {
+			handleSubmission('server', lastResult, options);
+		}
 	}
 
 	useEffect(() => {
@@ -397,6 +399,29 @@ export function useConform<
 			abortControllerRef.current?.abort('The component is unmounted');
 		};
 	}, []);
+
+	useEffect(() => {
+		const handleInput = (event: Event) => {
+			const target = event.target;
+
+			if (
+				// Listening in the capture phase means no handler has run yet, so a
+				// prevented event can only be one Conform dispatched for its own update
+				!event.defaultPrevented &&
+				(isFieldElement(target) || target instanceof HTMLFieldSetElement) &&
+				target.name !== '' &&
+				target.form === getFormElement(formRef)
+			) {
+				valueVersionRef.current++;
+			}
+		};
+
+		document.addEventListener('input', handleInput, true);
+
+		return () => {
+			document.removeEventListener('input', handleInput, true);
+		};
+	}, [formRef]);
 
 	useSafeLayoutEffect(() => {
 		const formElement = getFormElement(formRef);
@@ -583,10 +608,12 @@ export function useConform<
 			// We might not prevent form submission if server validation is required
 			// But the `onSubmit` handler should be triggered only if there is no intent
 			if (!event.isDefaultPrevented() && intent?.type === 'submit') {
-				submittedRef.current = {
+				const submission = {
 					version: valueVersionRef.current,
 					key: optionsRef.current.key,
 				};
+
+				pendingSubmissionRef.current = submission;
 				optionsRef.current.onSubmit?.(event, {
 					formData,
 					get value() {
@@ -599,7 +626,12 @@ export function useConform<
 						return resolvedValue;
 					},
 					update(options) {
-						if (!abortController.signal.aborted) {
+						if (
+							!abortController.signal.aborted &&
+							// Ignore the result if the form changed after the submission
+							submission.version === valueVersionRef.current &&
+							submission.key === optionsRef.current.key
+						) {
 							const targetValue =
 								'targetValue' in options ? options.targetValue : options.value;
 							const submissionResult = report(result.submission, {
@@ -617,14 +649,7 @@ export function useConform<
 		[handleSubmission, optionsRef],
 	);
 
-	const handleValueChange = useCallback((event: React.FormEvent) => {
-		// Conform prevents the input events it dispatches for its own updates
-		if (!event.defaultPrevented) {
-			valueVersionRef.current++;
-		}
-	}, []);
-
-	return [state, handleSubmit, handleValueChange];
+	return [state, handleSubmit];
 }
 
 /**

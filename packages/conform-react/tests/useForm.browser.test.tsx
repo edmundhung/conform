@@ -3,7 +3,7 @@ import { describe, test, expect, vi, beforeAll, afterAll } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { Locator, userEvent, server } from 'vitest/browser';
 import { createPortal } from 'react-dom';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import {
 	type FormValue,
 	type FormError,
@@ -12,6 +12,7 @@ import {
 	defineIntent,
 	defineCustomState,
 	useForm as useFormDefault,
+	useIntent,
 	report,
 	parseSubmission,
 	isDirty,
@@ -1840,6 +1841,100 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 			screen.rerender(
 				<DisabledForm
 					lastResult={report(parseSubmission(formData), { error })}
+				/>,
+			);
+			await expectErrorMessage(form.title, 'Server error');
+		});
+
+		test('applies a result when an intent and a submit happen in the same tick', async () => {
+			function UpdateAndSubmit() {
+				const buttonRef = useRef<HTMLButtonElement>(null);
+				const intent = useIntent(buttonRef);
+				return (
+					<button
+						type="button"
+						ref={buttonRef}
+						onClick={() => {
+							intent.update({ name: 'title', value: 'Updated title' });
+							buttonRef.current?.form?.requestSubmit();
+						}}
+					>
+						Update Title and Submit
+					</button>
+				);
+			}
+			let formData!: FormData;
+			const formProps = {
+				...props,
+				onSubmit: (
+					event: React.FormEvent<HTMLFormElement>,
+					ctx: { formData: FormData },
+				) => {
+					event.preventDefault();
+					formData = ctx.formData;
+				},
+			};
+			const screen = render(
+				<Form {...formProps}>
+					<UpdateAndSubmit />
+				</Form>,
+			);
+			const form = getForm(screen);
+			await userEvent.click(
+				screen.getByRole('button', { name: 'Update Title and Submit' }),
+			);
+			await expect.element(form.title).toHaveValue('Updated title');
+			screen.rerender(
+				<Form
+					{...formProps}
+					lastResult={report(parseSubmission(formData), { error })}
+				>
+					<UpdateAndSubmit />
+				</Form>,
+			);
+			await expectErrorMessage(form.title, 'Server error');
+		});
+
+		test('ignores a result after an edit even if its handlers stop the event', async () => {
+			const input = (
+				<input
+					name="extra"
+					aria-label="Extra"
+					onInput={(event) => {
+						event.preventDefault();
+						event.stopPropagation();
+					}}
+				/>
+			);
+			const screen = render(<Form {...props}>{input}</Form>);
+			const form = getForm(screen);
+			await userEvent.click(form.submitButton);
+			const lastResult = report(parseSubmission(form.getFormData()), { error });
+			await userEvent.fill(screen.getByLabelText('Extra'), 'Edited');
+			screen.rerender(
+				<Form {...props} lastResult={lastResult}>
+					{input}
+				</Form>,
+			);
+			await expectNoErrorMessages(form.title);
+		});
+
+		test('applies a result from a submission the form did not handle', async () => {
+			const screen = render(<Form {...props} />);
+			const form = getForm(screen);
+			await userEvent.click(form.submitButton);
+			screen.rerender(
+				<Form
+					{...props}
+					lastResult={report(parseSubmission(form.getFormData()), {})}
+				/>,
+			);
+			await userEvent.fill(form.title, 'Edited title');
+			// e.g. an autosave submitted with `useSubmit()`, which skips `onSubmit`
+			screen.rerender(
+				<Form
+					{...props}
+					lastResult={report(parseSubmission(form.getFormData()), { error })}
 				/>,
 			);
 			await expectErrorMessage(form.title, 'Server error');
