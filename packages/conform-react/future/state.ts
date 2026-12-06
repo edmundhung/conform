@@ -33,6 +33,7 @@ import {
 	getPathArray,
 	merge,
 	when,
+	isPayloadEqual,
 } from './util';
 
 export function initializeState<
@@ -120,7 +121,7 @@ export function updateState<
 				// Reset server error if form value is changed
 				serverError:
 					typeof action.result.error !== 'undefined' &&
-					!deepEqual(state.serverValue, value)
+					!isPayloadEqual(state.serverValue, value)
 						? null
 						: state.serverError,
 			})

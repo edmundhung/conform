@@ -49,6 +49,49 @@ export function isOptional<T>(
 	return isUndefined(value) || typeGuard(value);
 }
 
+function isFileValue(value: unknown): boolean {
+	return (
+		isGlobalInstance(value, 'File') ||
+		(Array.isArray(value) &&
+			value.length > 0 &&
+			value.every((item) => isGlobalInstance(item, 'File')))
+	);
+}
+
+/** Compares payloads without depending on file values omitted by report(). */
+export function isPayloadEqual(left: unknown, right: unknown): boolean {
+	if (Object.is(left, right) || isFileValue(left) || isFileValue(right)) {
+		return true;
+	}
+
+	if (isPlainObject(left) && isPlainObject(right)) {
+		for (const key of new Set([...Object.keys(left), ...Object.keys(right)])) {
+			if (isFileValue(left[key]) || isFileValue(right[key])) {
+				continue;
+			}
+
+			if (
+				Object.prototype.hasOwnProperty.call(left, key) !==
+					Object.prototype.hasOwnProperty.call(right, key) ||
+				!isPayloadEqual(left[key], right[key])
+			) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	if (Array.isArray(left) && Array.isArray(right)) {
+		return (
+			left.length === right.length &&
+			left.every((value, index) => isPayloadEqual(value, right[index]))
+		);
+	}
+
+	return false;
+}
+
 export function getPathArray<Type>(
 	formValue: Record<string, Type> | null,
 	name: string,

@@ -13,6 +13,7 @@ import {
 	requestSubmit,
 	report,
 	normalizeFormError,
+	normalize,
 	defaultSerialize,
 	isPlainObject,
 	isGlobalInstance,
@@ -34,6 +35,7 @@ import {
 	appendUniqueItem,
 	resolveDefaultValue,
 	resolveValidateResult,
+	isPayloadEqual,
 } from './util';
 import { getApplyStatus, initializeState, updateState } from './state';
 import type {
@@ -258,6 +260,10 @@ export function useConform<
 	const resetKeyRef = useRef(state.resetKey);
 	const optionsRef = useLatest(options);
 	const lastResultRef = useRef(lastResult);
+	const submissionRef = useRef<{
+		payload: unknown;
+		isCurrent: boolean;
+	} | null>(null);
 	const pendingValueRef = useRef<Record<string, FormValue> | undefined>(
 		undefined,
 	);
@@ -272,6 +278,10 @@ export function useConform<
 			result: SubmissionResult<ErrorShape>,
 			options = optionsRef.current,
 		) => {
+			if (type === 'server' && submissionRef.current?.isCurrent === false) {
+				return result;
+			}
+
 			const normalizedResult = !result.error
 				? result
 				: {
@@ -300,6 +310,28 @@ export function useConform<
 				// resolves validation for the target applied by the initial client phase.
 				type !== 'client:async' &&
 				(finalResult.reset || typeof finalResult.targetValue !== 'undefined');
+
+			if (submissionRef.current) {
+				if (finalResult.reset) {
+					// A reset invalidates the submission even if its values match.
+					// Only a new submission can make results applicable again.
+					submissionRef.current = { payload: null, isCurrent: false };
+				} else if (
+					type === 'client' &&
+					submissionRef.current.payload !== null
+				) {
+					submissionRef.current.isCurrent = isPayloadEqual(
+						submissionRef.current.payload,
+						normalize(
+							finalResult.targetValue ?? finalResult.submission.payload,
+							{
+								serialize: options.serialize,
+								stripEmptyValue: false,
+							},
+						),
+					);
+				}
+			}
 
 			if (formElement && shouldNotifyFormUpdate) {
 				dispatchInternalUpdateEvent(formElement);
@@ -348,6 +380,10 @@ export function useConform<
 
 	if (options.key !== keyRef.current) {
 		keyRef.current = options.key;
+		if (submissionRef.current) {
+			submissionRef.current = { payload: null, isCurrent: false };
+		}
+		abortControllerRef.current?.abort('The form is reset');
 		const formElement = getFormElement(formRef);
 
 		if (formElement) {
@@ -561,6 +597,15 @@ export function useConform<
 			// We might not prevent form submission if server validation is required
 			// But the `onSubmit` handler should be triggered only if there is no intent
 			if (!event.isDefaultPrevented() && intent?.type === 'submit') {
+				// Keep the original values locally: report() can hide fields or
+				// strip files from the response. Request ordering belongs to the caller.
+				submissionRef.current = {
+					payload: normalize(result.submission.payload, {
+						serialize: optionsRef.current.serialize,
+						stripEmptyValue: false,
+					}),
+					isCurrent: true,
+				};
 				optionsRef.current.onSubmit?.(event, {
 					formData,
 					get value() {
