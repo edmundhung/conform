@@ -90,6 +90,8 @@ When to revalidate fields that have been touched. Defaults to same as `shouldVal
 
 Server-side submission result for form state synchronization.
 
+A result is ignored if the form changed after it was submitted, such as through user input, an intent, or a new `key`. Changes that don't fire an `input` event, such as a native form reset, are not detected.
+
 ### `onValidate?: ValidateHandler<ErrorShape, Value>`
 
 Custom validation handler. Can be skipped when a schema is passed as the first argument, or combined with schema validation to customize validation errors.
@@ -113,6 +115,8 @@ onSubmit(event, { value, update }) {
   });
 }
 ```
+
+Like `lastResult`, `update()` is ignored if the form changed after it was submitted.
 
 The `value` option on `update()` is deprecated. It remains an alias for `targetValue`; when both options are provided, `targetValue` takes precedence.
 

@@ -258,6 +258,11 @@ export function useConform<
 	const resetKeyRef = useRef(state.resetKey);
 	const optionsRef = useLatest(options);
 	const lastResultRef = useRef(lastResult);
+	// Bumped whenever the form values change (user input, intents and key
+	// changes), so a result for an earlier submission can be recognized as stale.
+	const valueVersionRef = useRef(0);
+	// The form version when the latest request was sent to the server
+	const pendingVersionRef = useRef<number | null>(null);
 	const pendingValueRef = useRef<Record<string, FormValue> | undefined>(
 		undefined,
 	);
@@ -300,6 +305,10 @@ export function useConform<
 				// resolves validation for the target applied by the initial client phase.
 				type !== 'client:async' &&
 				(finalResult.reset || typeof finalResult.targetValue !== 'undefined');
+
+			if (type === 'client' && shouldNotifyFormUpdate) {
+				valueVersionRef.current++;
+			}
 
 			if (formElement && shouldNotifyFormUpdate) {
 				dispatchInternalUpdateEvent(formElement);
@@ -348,6 +357,7 @@ export function useConform<
 
 	if (options.key !== keyRef.current) {
 		keyRef.current = options.key;
+		valueVersionRef.current++;
 		const formElement = getFormElement(formRef);
 
 		if (formElement) {
@@ -365,8 +375,19 @@ export function useConform<
 			}),
 		);
 	} else if (lastResult && lastResult !== lastResultRef.current) {
+		const submittedVersion = pendingVersionRef.current;
+
 		lastResultRef.current = lastResult;
-		handleSubmission('server', lastResult, options);
+		// Treat the result as the answer to the latest request, if any
+		pendingVersionRef.current = null;
+
+		// Ignore the result if the form changed after the request was sent
+		if (
+			submittedVersion === null ||
+			submittedVersion === valueVersionRef.current
+		) {
+			handleSubmission('server', lastResult, options);
+		}
 	}
 
 	useEffect(() => {
@@ -375,6 +396,29 @@ export function useConform<
 			abortControllerRef.current?.abort('The component is unmounted');
 		};
 	}, []);
+
+	useEffect(() => {
+		const handleInput = (event: Event) => {
+			const target = event.target;
+
+			if (
+				// Listening in the capture phase means no handler has run yet, so a
+				// prevented event can only be one Conform dispatched for its own update
+				!event.defaultPrevented &&
+				(isFieldElement(target) || target instanceof HTMLFieldSetElement) &&
+				target.name !== '' &&
+				target.form === getFormElement(formRef)
+			) {
+				valueVersionRef.current++;
+			}
+		};
+
+		document.addEventListener('input', handleInput, true);
+
+		return () => {
+			document.removeEventListener('input', handleInput, true);
+		};
+	}, [formRef]);
 
 	useSafeLayoutEffect(() => {
 		const formElement = getFormElement(formRef);
@@ -558,7 +602,13 @@ export function useConform<
 				result = clientResult;
 			}
 
+			const submittedVersion = valueVersionRef.current;
+
 			// We might not prevent form submission if server validation is required
+			if (!event.isDefaultPrevented()) {
+				pendingVersionRef.current = submittedVersion;
+			}
+
 			// But the `onSubmit` handler should be triggered only if there is no intent
 			if (!event.isDefaultPrevented() && intent?.type === 'submit') {
 				optionsRef.current.onSubmit?.(event, {
@@ -573,7 +623,11 @@ export function useConform<
 						return resolvedValue;
 					},
 					update(options) {
-						if (!abortController.signal.aborted) {
+						if (
+							!abortController.signal.aborted &&
+							// Ignore the result if the form changed after the submission
+							submittedVersion === valueVersionRef.current
+						) {
 							const targetValue =
 								'targetValue' in options ? options.targetValue : options.value;
 							const submissionResult = report(result.submission, {

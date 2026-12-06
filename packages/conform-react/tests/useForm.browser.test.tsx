@@ -3,6 +3,7 @@ import { describe, test, expect, vi, beforeAll, afterAll } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { Locator, userEvent, server } from 'vitest/browser';
 import { createPortal } from 'react-dom';
+import type { ReactNode } from 'react';
 import {
 	type FormValue,
 	type FormError,
@@ -114,8 +115,16 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 		};
 	}
 
-	function Form(props: Partial<FormOptions<Schema, string[], Schema>>) {
+	function Form({
+		formKey,
+		children,
+		...props
+	}: Partial<FormOptions<Schema, string[], Schema>> & {
+		formKey?: string;
+		children?: ReactNode;
+	}) {
 		const { form, fields, intent } = useForm<Schema, string[], Schema>({
+			key: formKey,
 			onValidate({ payload }) {
 				return validateForm(payload);
 			},
@@ -127,6 +136,7 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 
 		return (
 			<form {...form.props}>
+				{children}
 				<input
 					name={fields.title.name}
 					defaultValue={fields.title.defaultValue}
@@ -491,6 +501,35 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 			await expect.element(title).toHaveValue('Updated title');
 		},
 	);
+
+	test('ignores update() after the form is edited', async () => {
+		let deliverResult!: () => void;
+		const screen = render(
+			<Form
+				onValidate={() => null}
+				onSubmit={(event, { update }) => {
+					event.preventDefault();
+					deliverResult = () =>
+						update({ error: { fieldErrors: { title: ['Server error'] } } });
+				}}
+			>
+				<label>
+					<input type="checkbox" name="extra" />
+					Extra
+				</label>
+				<button type="button" onClick={() => deliverResult()}>
+					Deliver result
+				</button>
+			</Form>,
+		);
+		const form = getForm(screen);
+		await userEvent.click(form.submitButton);
+		await userEvent.click(screen.getByLabelText('Extra', { exact: true }));
+		await userEvent.click(
+			screen.getByRole('button', { name: 'Deliver result' }),
+		);
+		await expectNoErrorMessages(form.title);
+	});
 
 	test('ignores submit events dispatched by a form rendered in a portal', async (ctx) => {
 		const portalRoot = document.createElement('div');
@@ -1689,6 +1728,149 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 		await expect.element(task2.completed).not.toBeInTheDocument();
 		// Server errors should be ignored (proves reset happened with target value, not just form update)
 		await expectNoErrorMessages(form.title, form.description);
+	});
+
+	describe('lastResult', () => {
+		const props = {
+			defaultValue: {
+				title: 'Title',
+				description: 'Description',
+				tasks: [{ content: 'One' }, { content: 'Two' }],
+			},
+			onValidate: () => null,
+		};
+		const error = { fieldErrors: { title: ['Server error'] } };
+
+		test.each([
+			{ trigger: 'a reset intent' },
+			{ trigger: 'a key that changes and changes back' },
+		])('ignores a result after $trigger', async ({ trigger }) => {
+			const onError = vi.fn();
+			const screen = render(
+				<Form {...props} formKey="first" onError={onError} />,
+			);
+			const form = getForm(screen);
+			await userEvent.click(form.submitButton);
+			const lastResult = report(parseSubmission(form.getFormData()), {
+				error,
+				targetValue: { title: 'Server title' },
+			});
+			if (trigger === 'a reset intent') {
+				await userEvent.click(form.resetButton);
+			} else {
+				screen.rerender(<Form {...props} formKey="second" onError={onError} />);
+				screen.rerender(<Form {...props} formKey="first" onError={onError} />);
+			}
+			screen.rerender(
+				<Form
+					{...props}
+					formKey="first"
+					onError={onError}
+					lastResult={lastResult}
+				/>,
+			);
+			await expect.element(form.title).toHaveValue('Title');
+			expect(onError).not.toHaveBeenCalled();
+		});
+
+		test('ignores a result after an edit even if it is reverted', async () => {
+			const screen = render(<Form {...props} />);
+			const form = getForm(screen);
+			await userEvent.click(form.submitButton);
+			const lastResult = report(parseSubmission(form.getFormData()), { error });
+			await userEvent.fill(form.title, 'Edited title');
+			await userEvent.fill(form.title, 'Title');
+			screen.rerender(<Form {...props} lastResult={lastResult} />);
+			await expectNoErrorMessages(form.title);
+		});
+
+		test('applies a server validation result after an edit', async () => {
+			const schema = {
+				'~standard': {
+					version: 1,
+					vendor: 'test',
+					validate(value: unknown) {
+						return { value: value as { title: string } };
+					},
+					types: {} as {
+						input: { title: string };
+						output: { title: string };
+					},
+				},
+			} as const;
+			function ServerValidatedForm(props: {
+				lastResult?: SubmissionResult<string[]>;
+			}) {
+				const { form, fields, intent } = useForm(schema, {
+					lastResult: props.lastResult,
+					defaultValue: { title: 'Title' },
+					onValidate({ intent }) {
+						// Fall back to server validation for validate intents
+						return intent?.type === 'validate' ? undefined : null;
+					},
+					onSubmit(event) {
+						event.preventDefault();
+					},
+				});
+				return (
+					// Stands in for the framework that sends the request to the server
+					<div onSubmit={(event) => event.preventDefault()}>
+						<form {...form.props}>
+							<input
+								aria-label="Title"
+								name={fields.title.name}
+								defaultValue={fields.title.defaultValue}
+							/>
+							<div data-testid="title-error">
+								{fields.title.errors?.join(', ') ?? 'n/a'}
+							</div>
+							<button>Submit</button>
+							<button type="button" onClick={() => intent.validate('title')}>
+								Validate
+							</button>
+						</form>
+					</div>
+				);
+			}
+			const screen = render(<ServerValidatedForm />);
+			await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+			await userEvent.fill(
+				screen.getByRole('textbox', { name: 'Title' }),
+				'Edited title',
+			);
+			await userEvent.click(screen.getByRole('button', { name: 'Validate' }));
+			const formData = new FormData();
+			formData.set('title', 'Edited title');
+			screen.rerender(
+				<ServerValidatedForm
+					lastResult={report(parseSubmission(formData), { error })}
+				/>,
+			);
+			await expect
+				.element(screen.getByTestId('title-error'))
+				.toHaveTextContent('Server error');
+		});
+
+		test('applies a result from a submission the form did not handle', async () => {
+			const screen = render(<Form {...props} />);
+			const form = getForm(screen);
+			await userEvent.click(form.submitButton);
+			screen.rerender(
+				<Form
+					{...props}
+					lastResult={report(parseSubmission(form.getFormData()), {})}
+				/>,
+			);
+			await userEvent.fill(form.title, 'Edited title');
+			// e.g. an autosave submitted with `useSubmit()`, which skips `onSubmit`
+			screen.rerender(
+				<Form
+					{...props}
+					lastResult={report(parseSubmission(form.getFormData()), { error })}
+				/>,
+			);
+			await expectErrorMessage(form.title, 'Server error');
+		});
 	});
 
 	describe('batched intents', () => {
