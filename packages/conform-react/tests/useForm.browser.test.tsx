@@ -1940,6 +1940,98 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 			await expectErrorMessage(form.title, 'Server error');
 		});
 
+		test('applies a server validation result after an edit', async () => {
+			const schema = {
+				'~standard': {
+					version: 1,
+					vendor: 'test',
+					validate(value: unknown) {
+						return { value: value as { title: string } };
+					},
+					types: {} as {
+						input: { title: string };
+						output: { title: string };
+					},
+				},
+			} as const;
+			function ServerValidatedForm(props: {
+				lastResult?: SubmissionResult<string[]>;
+			}) {
+				const { form, fields, intent } = useForm(schema, {
+					lastResult: props.lastResult,
+					defaultValue: { title: 'Title' },
+					onValidate({ intent }) {
+						// Fall back to server validation for validate intents
+						return intent?.type === 'validate' ? undefined : null;
+					},
+					onSubmit(event) {
+						event.preventDefault();
+					},
+				});
+				return (
+					// Stands in for the framework that sends the request to the server
+					<div onSubmit={(event) => event.preventDefault()}>
+						<form {...form.props}>
+							<input
+								aria-label="Title"
+								name={fields.title.name}
+								defaultValue={fields.title.defaultValue}
+							/>
+							<div data-testid="title-error">
+								{fields.title.errors?.join(', ') ?? 'n/a'}
+							</div>
+							<button>Submit</button>
+							<button type="button" onClick={() => intent.validate('title')}>
+								Validate
+							</button>
+						</form>
+					</div>
+				);
+			}
+			const screen = render(<ServerValidatedForm />);
+			await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+			await userEvent.fill(
+				screen.getByRole('textbox', { name: 'Title' }),
+				'Edited title',
+			);
+			await userEvent.click(screen.getByRole('button', { name: 'Validate' }));
+			const formData = new FormData();
+			formData.set('title', 'Edited title');
+			screen.rerender(
+				<ServerValidatedForm
+					lastResult={report(parseSubmission(formData), { error })}
+				/>,
+			);
+			await expect
+				.element(screen.getByTestId('title-error'))
+				.toHaveTextContent('Server error');
+		});
+
+		test('ignores an earlier result after the key changes and changes back', async () => {
+			const onError = vi.fn();
+			const screen = render(
+				<Form {...props} formKey="first" onError={onError} />,
+			);
+			const form = getForm(screen);
+			await userEvent.click(form.submitButton);
+			const lastResult = report(parseSubmission(form.getFormData()), {
+				error,
+				targetValue: { title: 'Server title' },
+			});
+			screen.rerender(<Form {...props} formKey="second" onError={onError} />);
+			screen.rerender(<Form {...props} formKey="first" onError={onError} />);
+			screen.rerender(
+				<Form
+					{...props}
+					formKey="first"
+					onError={onError}
+					lastResult={lastResult}
+				/>,
+			);
+			await expect.element(form.title).toHaveValue('Title');
+			expect(onError).not.toHaveBeenCalled();
+		});
+
 		test('applies a server target value when the submitted values are still current', async () => {
 			const screen = render(<Form {...props} />);
 			const form = getForm(screen);

@@ -90,7 +90,7 @@ When to revalidate fields that have been touched. Defaults to same as `shouldVal
 
 Server-side submission result for form state synchronization.
 
-A result is ignored if the form changed after it was submitted, such as through user input, an intent, or a reset.
+A result is ignored if the form changed after it was submitted, such as through user input, an intent, or a new `key`. Changes that don't fire an `input` event, such as a native form reset, are not detected.
 
 ### `onValidate?: ValidateHandler<ErrorShape, Value>`
 

@@ -258,14 +258,11 @@ export function useConform<
 	const resetKeyRef = useRef(state.resetKey);
 	const optionsRef = useLatest(options);
 	const lastResultRef = useRef(lastResult);
-	// Bumped whenever the form values change (user input, intents and resets),
-	// so a result for an earlier submission can be recognized as stale.
+	// Bumped whenever the form values change (user input, intents and key
+	// changes), so a result for an earlier submission can be recognized as stale.
 	const valueVersionRef = useRef(0);
-	// The latest submission waiting for `lastResult`
-	const pendingSubmissionRef = useRef<{
-		version: number;
-		key: string | undefined;
-	} | null>(null);
+	// The form version when the latest request was sent to the server
+	const pendingVersionRef = useRef<number | null>(null);
 	const pendingValueRef = useRef<Record<string, FormValue> | undefined>(
 		undefined,
 	);
@@ -360,6 +357,7 @@ export function useConform<
 
 	if (options.key !== keyRef.current) {
 		keyRef.current = options.key;
+		valueVersionRef.current++;
 		const formElement = getFormElement(formRef);
 
 		if (formElement) {
@@ -377,17 +375,16 @@ export function useConform<
 			}),
 		);
 	} else if (lastResult && lastResult !== lastResultRef.current) {
-		const submission = pendingSubmissionRef.current;
+		const submittedVersion = pendingVersionRef.current;
 
 		lastResultRef.current = lastResult;
-		// Treat the result as the answer to the latest submission, if any
-		pendingSubmissionRef.current = null;
+		// Treat the result as the answer to the latest request, if any
+		pendingVersionRef.current = null;
 
-		// Ignore the result if the form changed after the submission
+		// Ignore the result if the form changed after the request was sent
 		if (
-			!submission ||
-			(submission.version === valueVersionRef.current &&
-				submission.key === options.key)
+			submittedVersion === null ||
+			submittedVersion === valueVersionRef.current
 		) {
 			handleSubmission('server', lastResult, options);
 		}
@@ -605,15 +602,15 @@ export function useConform<
 				result = clientResult;
 			}
 
+			const submittedVersion = valueVersionRef.current;
+
 			// We might not prevent form submission if server validation is required
+			if (!event.isDefaultPrevented()) {
+				pendingVersionRef.current = submittedVersion;
+			}
+
 			// But the `onSubmit` handler should be triggered only if there is no intent
 			if (!event.isDefaultPrevented() && intent?.type === 'submit') {
-				const submission = {
-					version: valueVersionRef.current,
-					key: optionsRef.current.key,
-				};
-
-				pendingSubmissionRef.current = submission;
 				optionsRef.current.onSubmit?.(event, {
 					formData,
 					get value() {
@@ -629,8 +626,7 @@ export function useConform<
 						if (
 							!abortController.signal.aborted &&
 							// Ignore the result if the form changed after the submission
-							submission.version === valueVersionRef.current &&
-							submission.key === optionsRef.current.key
+							submittedVersion === valueVersionRef.current
 						) {
 							const targetValue =
 								'targetValue' in options ? options.targetValue : options.value;
