@@ -65,9 +65,6 @@ updates:
           - '@tanstack/react-router'
           - '@tanstack/react-start'
           - '@tanstack/router-cli'
-      remix:
-        patterns:
-          - '@remix-run/*'
       cloudflare:
         patterns:
           - 'cf'
