@@ -19,6 +19,9 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository &&
       !github.event.pull_request.draft
     runs-on: ubuntu-latest
+    # One run at a time per pull request, so the newest commit is handled last.
+    concurrency:
+      group: dependency-updates-${{ github.event.pull_request.number }}
     permissions:
       contents: write
       pull-requests: write
