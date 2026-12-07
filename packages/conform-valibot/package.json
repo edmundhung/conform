@@ -52,17 +52,17 @@
 		"valibot": ">= 0.32.0"
 	},
 	"devDependencies": {
-		"@babel/core": "^7.17.8",
-		"@babel/preset-env": "^7.20.2",
-		"@babel/preset-typescript": "^7.20.2",
+		"@babel/core": "^7.29.17",
+		"@babel/preset-env": "^7.29.17",
+		"@babel/preset-typescript": "^7.29.17",
 		"@rollup/plugin-babel": "^5.3.1",
 		"@rollup/plugin-node-resolve": "^16.0.3",
-		"@vitest/browser-playwright": "^4.1.10",
-		"playwright": "^1.62.1",
-		"rollup-plugin-copy": "^3.4.0",
+		"@vitest/browser-playwright": "^4.1.12",
+		"playwright": "^1.65.2",
+		"rollup-plugin-copy": "^3.5.0",
 		"rollup": "^2.80.0",
-		"typescript": "^5.8.3",
-		"vitest": "^4.1.11",
+		"typescript": "^5.9.3",
+		"vitest": "^4.1.12",
 		"valibot": "^1.5.0"
 	},
 	"keywords": [

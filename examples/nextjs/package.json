@@ -18,13 +18,13 @@
 		"zod": "^4.6.7"
 	},
 	"devDependencies": {
-		"@playwright/test": "^1.62.1",
-		"@types/node": "^20",
-		"@types/react": "^19",
-		"@types/react-dom": "^19",
-		"eslint": "^9",
+		"@playwright/test": "^1.65.2",
+		"@types/node": "^20.19.43",
+		"@types/react": "^19.3.3",
+		"@types/react-dom": "^19.3.0",
+		"eslint": "^9.39.5",
 		"eslint-config-next": "16.4.6",
-		"typescript": "^5"
+		"typescript": "^5.9.3"
 	},
 	"dependenciesMeta": {
 		"@conform-to/react": {
