@@ -38,7 +38,7 @@ describe('PreserveBoundary', () => {
 	}
 
 	it('renders children within a div', async () => {
-		const screen = render(
+		const screen = await render(
 			<Form>
 				<PreserveBoundary name="test">
 					<input name="field" aria-label="Field" />
@@ -74,7 +74,7 @@ describe('PreserveBoundary', () => {
 			);
 		}
 
-		const screen = render(<TestComponent />);
+		const screen = await render(<TestComponent />);
 
 		const input = screen.getByLabelText('Field');
 		const toggleButton = screen.getByText('Toggle');
@@ -128,7 +128,7 @@ describe('PreserveBoundary', () => {
 			);
 		}
 
-		const screen = render(<TestComponent />);
+		const screen = await render(<TestComponent />);
 
 		const input = screen.getByLabelText('Field');
 		const toggleButton = screen.getByText('Toggle');
@@ -175,7 +175,7 @@ describe('PreserveBoundary', () => {
 			);
 		}
 
-		const screen = render(<TestComponent />);
+		const screen = await render(<TestComponent />);
 
 		const input = screen.getByLabelText('Field');
 		const toggleButton = screen.getByText('Toggle');
@@ -297,7 +297,7 @@ describe('PreserveBoundary', () => {
 			);
 		}
 
-		const screen = render(<TestComponent />);
+		const screen = await render(<TestComponent />);
 
 		const toggleButton = screen.getByText('Toggle');
 		const submitButton = screen.getByText('Submit');
@@ -388,7 +388,7 @@ describe('PreserveBoundary', () => {
 			);
 		}
 
-		const screen = render(<TestComponent />);
+		const screen = await render(<TestComponent />);
 
 		const input = screen.getByLabelText('Field');
 		const toggleButton = screen.getByText('Toggle');
@@ -439,7 +439,7 @@ describe('PreserveBoundary', () => {
 			);
 		}
 
-		const screen = render(<TestComponent />);
+		const screen = await render(<TestComponent />);
 
 		let fileInput = getElement(screen.getByLabelText('File'), HTMLInputElement);
 		const toggleButton = screen.getByText('Toggle');
@@ -521,7 +521,7 @@ describe('PreserveBoundary', () => {
 			);
 		}
 
-		const screen = render(<TestComponent />);
+		const screen = await render(<TestComponent />);
 
 		const toggleStepButton = screen.getByText('Toggle Step');
 		const submitButton = screen.getByText('Submit');
@@ -592,7 +592,7 @@ describe('PreserveBoundary', () => {
 			);
 		}
 
-		const screen = render(<TestComponent />);
+		const screen = await render(<TestComponent />);
 
 		const input = screen.getByLabelText('Field');
 		const toggleButton = screen.getByText('Toggle');
@@ -673,7 +673,7 @@ describe('PreserveBoundary', () => {
 			);
 		}
 
-		const screen = render(<TestComponent />);
+		const screen = await render(<TestComponent />);
 
 		const toggleStepButton = screen.getByText('Toggle Step');
 		const submitButton = screen.getByText('Submit');
