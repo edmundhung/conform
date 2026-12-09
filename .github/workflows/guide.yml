@@ -1,7 +1,6 @@
 name: Conform Guide
-# Workers Builds checks, previews and deploys the guide for every branch in this
-# repository, but it can't build pull requests from forks. This checks that
-# those still build, so they don't break the next deploy from main.
+# Checks that the guide still builds. Workers Builds deploys the guide and its
+# previews, but it can't build pull requests from forks, so this covers those too.
 on:
   pull_request:
     branches: [main]
@@ -20,8 +19,7 @@ concurrency:
 
 jobs:
   check:
-    name: Check fork build
-    if: github.event.pull_request.head.repo.full_name != github.repository
+    name: Check
     timeout-minutes: 15
     runs-on: ubuntu-latest
     defaults:
@@ -39,6 +37,6 @@ jobs:
           cache: true
       - name: Typecheck
         run: pnpm run typecheck
-      # Forks get no secrets, so build and validate the Worker without uploading it
+      # Build and validate the Worker without uploading it, so no secrets are needed
       - name: Check build
         run: pnpm exec cf deploy --dry-run
