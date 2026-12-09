@@ -30,26 +30,10 @@ jobs:
         uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
-      # Workers Builds deploys the guide from main, but it isn't confirmed yet
-      # that a merge by GITHUB_TOKEN starts that deploy. Until it is, leave
-      # guide updates for a manual merge.
-      - name: Check for guide changes
-        id: changes
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          files="$(gh api --paginate "repos/$GH_REPO/pulls/$PR_NUMBER/files" --jq '.[].filename')"
-          if grep -q '^guide/' <<< "$files"; then
-            echo "::notice::Changes the guide, so merge it by hand to deploy the guide"
-            echo "guide=true" >> "$GITHUB_OUTPUT"
-          fi
       - name: Approve and enable auto-merge for patch and minor updates
         if: >-
-          steps.changes.outputs.guide != 'true' &&
-          (steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
-          steps.metadata.outputs.update-type == 'version-update:semver-minor')
+          steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
+          steps.metadata.outputs.update-type == 'version-update:semver-minor'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
