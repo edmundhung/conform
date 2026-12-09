@@ -78,7 +78,7 @@ export function Sandbox({
 		<iframe
 			title={title}
 			src={url.toString()}
-			className="min-h-[70vh] my-6 w-full aspect-[16/9] outline outline-1 outline-zinc-800 outline-offset-4 rounded"
+			className="min-h-[70vh] my-6 w-full aspect-[16/9] outline outline-1 outline-zinc-800 outline-offset-4 rounded-sm"
 			sandbox="allow-forms allow-modals allow-popups allow-presentation allow-same-origin allow-scripts"
 		/>
 	);
@@ -116,7 +116,7 @@ export function Details({
 	children: React.ReactNode;
 }) {
 	return (
-		<details className="border border-zinc-700 rounded p-4 my-6">
+		<details className="border border-zinc-700 rounded-sm p-4 my-6">
 			<summary>{summary}</summary>
 			{children}
 		</details>
