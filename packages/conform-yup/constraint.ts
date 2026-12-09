@@ -1,10 +1,10 @@
-import { type Constraint } from '@conform-to/dom';
+import type { Constraint } from '@conform-to/dom';
 import type * as yup from 'yup';
-import {
-	type SchemaObjectDescription,
-	type SchemaDescription,
-	type SchemaFieldDescription,
-	type SchemaInnerTypeDescription,
+import type {
+	SchemaObjectDescription,
+	SchemaDescription,
+	SchemaFieldDescription,
+	SchemaInnerTypeDescription,
 } from 'yup/lib/schema';
 
 function _parseStringFieldTests(def: SchemaDescription): Constraint {

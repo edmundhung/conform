@@ -1,4 +1,4 @@
-import { type FormId, type FieldName } from '@conform-to/dom';
+import type { FormId, FieldName } from '@conform-to/dom';
 import { useEffect, useId, useState, useLayoutEffect } from 'react';
 import {
 	type FormMetadata,
