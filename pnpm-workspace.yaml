@@ -27,6 +27,14 @@ hoistPattern:
   - '!react'
   - '!react-dom'
 
+# Remix's default entry files import React from inside @remix-run/dev, which
+# doesn't declare it. Treat React as a peer so the playground's copy is used.
+packageExtensions:
+  '@remix-run/dev':
+    peerDependencies:
+      react: '*'
+      react-dom: '*'
+
 syncInjectedDepsAfterScripts:
   - build
 minimumReleaseAgeExclude:
