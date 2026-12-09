@@ -24,7 +24,7 @@ updates:
     directory: /
     schedule:
       interval: weekly
-      day: wednesday
+      day: monday
       time: '20:00'
       timezone: Europe/London
     # Dependabot passes this to pnpm as minimumReleaseAge, so transitive
