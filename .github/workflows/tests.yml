@@ -19,8 +19,38 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    name: Changes
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    outputs:
+      e2e: ${{ steps.filter.outputs.e2e }}
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The merge commit and its base, to compare what the pull request changes
+          fetch-depth: 2
+      # The E2E tests run the v1 API in the playground. Pull requests that only
+      # change the future API, package tests, docs, the guide, examples or
+      # changesets skip them. Pushes always run them.
+      - name: Check for changes the E2E tests cover
+        id: filter
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" != 'pull_request' ]]; then
+            echo "e2e=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files="$(git diff --name-only --no-renames HEAD^1 HEAD)"
+          if grep -q -v -E '^(packages/conform-(dom|react)/future/|packages/conform-(zod/v[34]|valibot)/future\.ts$|packages/.+/tests/|packages/[^/]+/vitest\.config\.ts$|docs/|guide/|examples/|\.changeset/|README\.md$)' <<< "$files"; then
+            echo "e2e=true" >> "$GITHUB_OUTPUT"
+          fi
+
   e2e:
     name: E2E Tests
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
     timeout-minutes: 20
     runs-on: ${{ matrix.os }}
     strategy:
@@ -59,6 +89,28 @@ jobs:
           name: playwright-report-${{ matrix.os }}-node${{ matrix.node }}-${{ matrix.browser }}
           path: test-results/
           retention-days: 14
+
+  # Branch protection requires this job instead of each E2E job. When the E2E
+  # jobs are skipped, GitHub reports one check under the plain job name, so the
+  # per-browser checks would never report and the pull request couldn't merge.
+  e2e-result:
+    name: E2E Tests result
+    needs: [changes, e2e]
+    # Run even when the E2E tests fail or are cancelled, so this fails too
+    if: always()
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check E2E results
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          E2E_RESULT: ${{ needs.e2e.result }}
+        run: |
+          if [[ "$CHANGES_RESULT" != 'success' ]] || [[ "$E2E_RESULT" != 'success' && "$E2E_RESULT" != 'skipped' ]]; then
+            echo "::error::The E2E tests didn't pass (changes: $CHANGES_RESULT, e2e: $E2E_RESULT)"
+            exit 1
+          fi
+
   unit:
     name: API Tests (v1)
     timeout-minutes: 10
