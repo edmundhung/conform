@@ -30,8 +30,9 @@ jobs:
         uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
-      # A merge by GITHUB_TOKEN starts no workflows on main, so it would skip
-      # the guide deploy. Leave guide updates for a manual merge instead.
+      # Workers Builds deploys the guide from main, but it isn't confirmed yet
+      # that a merge by GITHUB_TOKEN starts that deploy. Until it is, leave
+      # guide updates for a manual merge.
       - name: Check for guide changes
         id: changes
         env:
