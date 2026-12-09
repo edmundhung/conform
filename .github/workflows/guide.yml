@@ -39,4 +39,4 @@ jobs:
         run: pnpm run typecheck
       # Build and validate the Worker without uploading it, so no secrets are needed
       - name: Check build
-        run: pnpm exec cf deploy --dry-run
+        run: pnpm run deploy --dry-run
