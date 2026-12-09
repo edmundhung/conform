@@ -82,7 +82,7 @@ importers:
         version: file:packages/conform-react(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@conform-to/zod':
         specifier: workspace:*
-        version: file:packages/conform-zod(zod@3.25.76)
+        version: file:packages/conform-zod(zod@4.6.7)
       '@types/react':
         specifier: ^19.2.18
         version: 19.2.18
@@ -99,8 +99,8 @@ importers:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
       zod:
-        specifier: ^3.25.75
-        version: 3.25.76
+        specifier: ^4.6.7
+        version: 4.6.7
     dependenciesMeta:
       '@conform-to/react':
         injected: true
@@ -13370,11 +13370,6 @@ snapshots:
       '@conform-to/dom': link:packages/conform-dom
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
-
-  '@conform-to/zod@file:packages/conform-zod(zod@3.25.76)':
-    dependencies:
-      '@conform-to/dom': link:packages/conform-dom
-      zod: 3.25.76
 
   '@conform-to/zod@file:packages/conform-zod(zod@4.6.7)':
     dependencies:
