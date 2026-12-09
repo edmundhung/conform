@@ -1,7 +1,7 @@
 import { execSync } from 'node:child_process';
 import { bindings, defineConfig } from 'cf/config';
 
-export default defineConfig(({ mode }) => ({
+export default defineConfig({
 	worker: {
 		name: 'conform-guide',
 		entrypoint: './workers/app.ts',
@@ -21,34 +21,31 @@ export default defineConfig(({ mode }) => ({
 			{ hostname: 'preview.conform.guide', production: false, previews: true },
 		],
 		env: {
-			BRANCH: bindings.text(getBranch(mode)),
+			BRANCH: bindings.text(getBranch()),
 			GITHUB_ACCESS_TOKEN: bindings.secret(),
 		},
 	},
-}));
+});
 
 // The docs are fetched from GitHub at this branch
-function getBranch(mode: string | undefined): string {
-	// Set by GitHub Actions
-	const branch = process.env.GITHUB_HEAD_REF || process.env.GITHUB_REF_NAME;
-
-	if (branch) {
-		return branch;
+function getBranch(): string {
+	// Set by Workers Builds
+	if (process.env.WORKERS_CI_BRANCH) {
+		return process.env.WORKERS_CI_BRANCH;
 	}
 
-	if (mode === 'development') {
-		try {
-			const branch = execSync('git branch --show-current', {
-				encoding: 'utf-8',
-			}).trim();
+	try {
+		const branch = execSync('git branch --show-current', {
+			encoding: 'utf-8',
+		}).trim();
 
-			if (branch) {
-				return branch;
-			}
-		} catch {
-			// Git is unavailable or this is not a repository
+		if (branch) {
+			return branch;
 		}
+	} catch {
+		// Git is unavailable or this is not a repository
 	}
 
+	// No branch is checked out, such as in a pull request check
 	return 'main';
 }
