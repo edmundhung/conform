@@ -1,12 +1,11 @@
 name: Dependency updates
 
 on:
+  # Dependabot opens a new pull request when its updates change, and its later
+  # pushes are rebases. Those keep the approval (main doesn't dismiss stale
+  # approvals) and auto-merge, so each pull request only needs checking once.
   pull_request:
-    types: [auto_merge_enabled]
-  workflow_run:
-    workflows: [Tests, Preview, Conform Guide]
-    branches: ['renovate/**']
-    types: [completed]
+    types: [opened, reopened]
   schedule:
     - cron: "0 8 * * *"
   workflow_dispatch:
@@ -14,83 +13,51 @@ on:
 permissions: {}
 
 jobs:
-  approve-workflows:
-    name: Approve Renovate CI
-    # GITHUB_TOKEN PRs finish their initial CI runs with action_required.
-    # workflow_run uses this file from main, without running PR code.
-    if: >-
-      github.event_name == 'workflow_run' &&
-      github.event.workflow_run.conclusion == 'action_required' &&
-      github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.head_repository.full_name == github.repository &&
-      github.event.workflow_run.actor.login == 'github-actions[bot]'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Create CI approval token
-        id: app-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          client-id: ${{ vars.RENOVATE_APP_CLIENT_ID }}
-          private-key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}
-          # The app installation also needs Actions read and write access.
-          permission-actions: write
-          permission-pull-requests: read
-      - name: Approve blocked CI
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          GH_REPO: ${{ github.repository }}
-          RUN_ID: ${{ github.event.workflow_run.id }}
-          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
-          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
-        run: |
-          pull_requests="$(
-            gh api --paginate --slurp --method GET "repos/$GH_REPO/pulls" \
-              -f head="$GITHUB_REPOSITORY_OWNER:$HEAD_BRANCH" \
-              -f state=open
-          )"
-          if ! jq -e --arg repository "$GH_REPO" --arg sha "$HEAD_SHA" '
-            any(.[][];
-              .user.login == "github-actions[bot]" and
-              .head.repo.full_name == $repository and
-              .head.sha == $sha)
-          ' <<< "$pull_requests" > /dev/null; then
-            echo "Run does not match the current commit of an open Renovate PR"
-            exit 0
-          fi
-
-          gh api --method POST "repos/$GH_REPO/actions/runs/$RUN_ID/approve"
-
-  approve:
-    name: Approve auto-merging updates
-    # Renovate turns on auto-merge for the updates that can merge on their own.
-    # Approve those, but only when the Renovate app enabled it for a
-    # github-actions[bot] pull request from this repository's Renovate branch.
+  auto-merge:
+    name: Approve and enable auto-merge
     if: >-
       github.event_name == 'pull_request' &&
-      github.event.pull_request.user.login == 'github-actions[bot]' &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      startsWith(github.event.pull_request.head.ref, 'renovate/') &&
-      github.actor == 'conform-bot[bot]'
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.actor == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
-      - name: Create approval token
-        id: app-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      - name: Fetch Dependabot metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
         with:
-          client-id: ${{ vars.RENOVATE_APP_CLIENT_ID }}
-          private-key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}
-          permission-pull-requests: write
-      - name: Approve
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      # A merge by GITHUB_TOKEN starts no workflows on main, so it would skip
+      # the guide deploy. Leave guide updates for a manual merge instead.
+      - name: Check for guide changes
+        id: changes
         env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          files="$(gh api --paginate "repos/$GH_REPO/pulls/$PR_NUMBER/files" --jq '.[].filename')"
+          if grep -q '^guide/' <<< "$files"; then
+            echo "::notice::Changes the guide, so merge it by hand to deploy the guide"
+            echo "guide=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Approve and enable auto-merge for patch and minor updates
+        if: >-
+          steps.changes.outputs.guide != 'true' &&
+          (steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
+          steps.metadata.outputs.update-type == 'version-update:semver-minor')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        # Approve the commit this run was triggered for, not whatever is newest.
-        run: >-
-          gh api --method POST "repos/$GH_REPO/pulls/$PR_NUMBER/reviews"
-          -f commit_id="$HEAD_SHA" -f event=APPROVE
+        run: |
+          gh api --method POST "repos/$GH_REPO/pulls/$PR_NUMBER/reviews" \
+            -f commit_id="$HEAD_SHA" -f event=APPROVE
+          gh pr merge "$PR_NUMBER" --auto --squash --match-head-commit "$HEAD_SHA"
 
   retry-package-age:
     name: Retry package age failures
@@ -101,21 +68,20 @@ jobs:
       contents: read
       pull-requests: read
     steps:
-      - name: Rerun blocked Renovate previews
+      - name: Rerun blocked Dependabot previews
         env:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if ! pull_requests="$(
             gh pr list \
-              --app github-actions \
-              --search 'head:renovate/' \
+              --app dependabot \
               --state open \
               --limit 100 \
-              --json headRefName,headRefOid,number \
-              --jq '.[] | select(.headRefName | startswith("renovate/")) | [.number, .headRefOid] | @tsv'
+              --json headRefOid,number \
+              --jq '.[] | [.number, .headRefOid] | @tsv'
           )"; then
-            echo "Unable to list open Renovate PRs" >&2
+            echo "Unable to list open Dependabot PRs" >&2
             exit 1
           fi
           if [[ -z "$pull_requests" ]]; then
@@ -146,5 +112,5 @@ jobs:
             fi
 
             gh run rerun "$run_id" --failed
-            echo "Rerunning Preview for PR #$number"
+            echo "Rerunning Preview for Dependabot PR #$number"
           done <<< "$pull_requests"

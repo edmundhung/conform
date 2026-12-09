@@ -57,7 +57,7 @@ jobs:
       # To comment the preview URL on the pull request
       pull-requests: write
     env:
-      # Pull requests from forks and Dependabot have no access to secrets
+      # Dependabot uses its own secrets; forks have no access to secrets
       HAS_DEPLOY_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
     defaults:
       run:
