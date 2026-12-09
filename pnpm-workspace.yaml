@@ -17,6 +17,9 @@ allowBuilds:
 
 linkWorkspacePackages: true
 
+# React and its types stay out of the shared hoist so each project uses its
+# own copy. Dependencies that use React types without declaring them, such as
+# Chakra UI, fall back to the @types/react in the root package.json.
 hoistPattern:
   - '*'
   - '!@types/react'
@@ -24,11 +27,19 @@ hoistPattern:
   - '!react'
   - '!react-dom'
 
+# Remix's default entry files import React from inside @remix-run/dev, which
+# doesn't declare it. Treat React as a peer so the playground's copy is used.
+packageExtensions:
+  '@remix-run/dev':
+    peerDependencies:
+      react: '*'
+      react-dom: '*'
+
 syncInjectedDepsAfterScripts:
   - build
 minimumReleaseAgeExclude:
   # Renovate security update: @babel/core@7.29.6
-  - "@babel/core@7.29.6"
+  - '@babel/core@7.29.6'
   # Renovate security update: astro@7.4.7
   - astro@7.4.7
   # Renovate security update: zod@4.6.7 || 4.6.6
