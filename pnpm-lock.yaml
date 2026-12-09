@@ -59,12 +59,6 @@ importers:
       pkg-pr-new:
         specifier: ^0.0.92
         version: 0.0.92
-      react:
-        specifier: ^18.3.1
-        version: 18.3.1
-      react-dom:
-        specifier: ^18.3.1
-        version: 18.3.1(react@18.3.1)
       typescript:
         specifier: ^5.8.3
         version: 5.8.3
@@ -74,9 +68,6 @@ importers:
       yup:
         specifier: ^0.32.11
         version: 0.32.11
-      zod:
-        specifier: ^3.25.75
-        version: 3.25.76
 
   examples/astro:
     dependencies:

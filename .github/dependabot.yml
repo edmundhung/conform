@@ -37,8 +37,12 @@ updates:
       - 'playground/**'
       # Keep the Zod 3/4 aliases and exact legacy test version under manual control.
       - 'packages/conform-zod/package.json'
+    # Dependabot treats each package as one version, measured from its oldest
+    # copy outside the excluded paths. Ignoring only majors therefore needs every
+    # copy on the same major; ignore a package entirely when copies differ.
     ignore:
-      # Keep testing Zod 3 alongside Zod 4; update each within its current major.
+      # A new Zod major needs conform-zod support first. Zod 3 is only tested
+      # through the excluded conform-zod manifest.
       - dependency-name: zod
         update-types:
           - version-update:semver-major
@@ -47,6 +51,11 @@ updates:
       - dependency-name: node
       - dependency-name: pnpm
       - dependency-name: '@types/node'
+      # conform-react builds against React 18 types to keep supporting React 18,
+      # and the root keeps them as a fallback for dependencies. The examples and
+      # guide use React 19 types.
+      - dependency-name: '@types/react'
+      - dependency-name: '@types/react-dom'
     # Keep packages that are released together, or must use matching versions,
     # in one pull request.
     groups:
@@ -58,8 +67,6 @@ updates:
         patterns:
           - 'react'
           - 'react-dom'
-          - '@types/react'
-          - '@types/react-dom'
       react-syntax-highlighter:
         patterns:
           - 'react-syntax-highlighter'
