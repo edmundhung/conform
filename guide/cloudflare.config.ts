@@ -29,8 +29,12 @@ export default defineConfig(({ mode }) => ({
 
 // The docs are fetched from GitHub at this branch
 function getBranch(mode: string | undefined): string {
-	// Set by GitHub Actions
-	const branch = process.env.GITHUB_HEAD_REF || process.env.GITHUB_REF_NAME;
+	const branch =
+		// Set by Workers Builds
+		process.env.WORKERS_CI_BRANCH ||
+		// Set by GitHub Actions
+		process.env.GITHUB_HEAD_REF ||
+		process.env.GITHUB_REF_NAME;
 
 	if (branch) {
 		return branch;
