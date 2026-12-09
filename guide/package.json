@@ -6,7 +6,7 @@
 	"scripts": {
 		"build": "cf build",
 		"deploy": "cf deploy",
-		"deploy:preview": "cf previews deploy",
+		"preview": "cf previews deploy",
 		"dev": "cf dev",
 		"typecheck": "cf workers types && react-router typegen && tsc"
 	},
