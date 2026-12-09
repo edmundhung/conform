@@ -16,15 +16,15 @@
 	"dependencies": {
 		"@conform-to/react": "1.21.4",
 		"@conform-to/zod": "1.21.4",
-		"@tanstack/react-router": "1.170.46",
-		"@tanstack/react-start": "1.170.0",
+		"@tanstack/react-router": "1.171.0",
+		"@tanstack/react-start": "1.170.1",
 		"react": "^19.3.1",
 		"react-dom": "^19.3.1",
 		"zod": "^4.6.7"
 	},
 	"devDependencies": {
 		"@playwright/test": "1.62.1",
-		"@tanstack/router-cli": "^1.168.1",
+		"@tanstack/router-cli": "^1.168.2",
 		"@types/node": "^22.10.2",
 		"@types/react": "^19.2.0",
 		"@types/react-dom": "^19.2.0",
