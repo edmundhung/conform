@@ -42,9 +42,11 @@ updates:
       - dependency-name: zod
         update-types:
           - version-update:semver-major
-      # Node and pnpm versions are maintained by hand.
+      # Node and pnpm versions are maintained by hand, and the Node types
+      # follow the Node version.
       - dependency-name: node
       - dependency-name: pnpm
+      - dependency-name: '@types/node'
     # Keep packages that are released together, or must use matching versions,
     # in one pull request.
     groups:
@@ -56,15 +58,19 @@ updates:
         patterns:
           - 'react'
           - 'react-dom'
+          - '@types/react'
+          - '@types/react-dom'
+      react-syntax-highlighter:
+        patterns:
+          - 'react-syntax-highlighter'
+          - '@types/react-syntax-highlighter'
       react-router:
         patterns:
           - 'react-router'
           - '@react-router/*'
       tanstack:
         patterns:
-          - '@tanstack/react-router'
-          - '@tanstack/react-start'
-          - '@tanstack/router-cli'
+          - '@tanstack/*'
       cloudflare:
         patterns:
           - 'cf'
@@ -76,8 +82,8 @@ updates:
       vitest:
         patterns:
           - 'vitest'
-          - '@vitest/browser'
-          - '@vitest/browser-playwright'
+          - '@vitest/*'
+          - 'vitest-browser-react'
       astro:
         patterns:
           - 'astro'
@@ -85,6 +91,11 @@ updates:
       babel:
         patterns:
           - '@babel/*'
+      rollup:
+        patterns:
+          - 'rollup'
+          - '@rollup/*'
+          - 'rollup-plugin-*'
       mui:
         patterns:
           - '@mui/*'
