@@ -1,8 +1,11 @@
 name: Dependency updates
 
 on:
+  # Dependabot opens a new pull request when its updates change, and its later
+  # pushes are rebases. Those keep the approval (main doesn't dismiss stale
+  # approvals) and auto-merge, so each pull request only needs checking once.
   pull_request:
-    types: [opened, reopened, synchronize, ready_for_review]
+    types: [opened, reopened]
   schedule:
     - cron: "0 8 * * *"
   workflow_dispatch:
@@ -16,12 +19,8 @@ jobs:
       github.event_name == 'pull_request' &&
       github.event.pull_request.user.login == 'dependabot[bot]' &&
       github.actor == 'dependabot[bot]' &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      !github.event.pull_request.draft
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    # One run at a time per pull request, so the newest commit is handled last.
-    concurrency:
-      group: dependency-updates-${{ github.event.pull_request.number }}
     permissions:
       contents: write
       pull-requests: write
@@ -46,7 +45,6 @@ jobs:
             echo "guide=true" >> "$GITHUB_OUTPUT"
           fi
       - name: Approve and enable auto-merge for patch and minor updates
-        id: approve
         if: >-
           steps.changes.outputs.guide != 'true' &&
           (steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
@@ -60,19 +58,6 @@ jobs:
           gh api --method POST "repos/$GH_REPO/pulls/$PR_NUMBER/reviews" \
             -f commit_id="$HEAD_SHA" -f event=APPROVE
           gh pr merge "$PR_NUMBER" --auto --squash --match-head-commit "$HEAD_SHA"
-      # GitHub keeps auto-merge on when Dependabot updates the pull request, and
-      # the earlier approval still counts, so turn it off if the update now
-      # needs a manual merge.
-      - name: Disable auto-merge for other updates
-        if: steps.approve.conclusion == 'skipped'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          if [[ "$(gh pr view "$PR_NUMBER" --json autoMergeRequest --jq '.autoMergeRequest != null')" == true ]]; then
-            gh pr merge "$PR_NUMBER" --disable-auto
-          fi
 
   retry-package-age:
     name: Retry package age failures
