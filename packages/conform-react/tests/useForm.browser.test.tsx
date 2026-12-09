@@ -1,6 +1,6 @@
 /// <reference types="@vitest/browser/matchers" />
 import { describe, test, expect, vi, beforeAll, afterAll } from 'vitest';
-import { render } from 'vitest-browser-react';
+import { type RenderResult, render } from 'vitest-browser-react';
 import { Locator, userEvent, server } from 'vitest/browser';
 import { createPortal } from 'react-dom';
 import type { ReactNode } from 'react';
@@ -374,7 +374,7 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 		);
 	}
 
-	function getForm(screen: ReturnType<typeof render>) {
+	function getForm(screen: RenderResult) {
 		return {
 			title: screen.getByLabelText('Title'),
 			description: screen.getByLabelText('Description'),
@@ -433,7 +433,7 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 		};
 	}
 
-	function getTaskFieldset(screen: ReturnType<typeof render>, order: number) {
+	function getTaskFieldset(screen: RenderResult, order: number) {
 		return {
 			content: screen.getByLabelText(`Task #${order} Content`),
 			completed: screen.getByLabelText(`Task #${order} Completed`),
@@ -492,7 +492,7 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 				);
 			}
 
-			const screen = render(<SubmitUpdateForm />);
+			const screen = await render(<SubmitUpdateForm />);
 			const title = screen.getByLabelText('Submit update title');
 
 			await userEvent.clear(title);
@@ -504,7 +504,7 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 
 	test('ignores update() after the form is edited', async () => {
 		let deliverResult!: () => void;
-		const screen = render(
+		const screen = await render(
 			<Form
 				onValidate={() => null}
 				onSubmit={(event, { update }) => {
@@ -561,7 +561,7 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 			);
 		}
 
-		const screen = render(<FormWithPortal />);
+		const screen = await render(<FormWithPortal />);
 
 		await userEvent.click(
 			screen.getByRole('button', { name: 'Submit inner form' }),
@@ -572,7 +572,7 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 	});
 
 	test('shouldValidate: onSubmit (default)', async () => {
-		const screen = render(<Form />);
+		const screen = await render(<Form />);
 		const form = getForm(screen);
 
 		await expectNoErrorMessages(form.title, form.description, form.confirmed);
@@ -641,7 +641,7 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 	});
 
 	test('shouldValidate: onBlur', async () => {
-		const screen = render(<Form shouldValidate="onBlur" />);
+		const screen = await render(<Form shouldValidate="onBlur" />);
 		const form = getForm(screen);
 		const shouldAssertCheckboxBlurError = server.browser !== 'webkit'; // WebKit may toggle checkboxes without focusing them, so no blur validation runs.
 
@@ -733,7 +733,7 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 	});
 
 	test('shouldValidate: onInput', async () => {
-		const screen = render(<Form shouldValidate="onInput" />);
+		const screen = await render(<Form shouldValidate="onInput" />);
 		const form = getForm(screen);
 
 		await expectNoErrorMessages(form.title, form.description, form.confirmed);
@@ -770,7 +770,7 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 	});
 
 	test('shouldValidate: onBlur / shouldRevalidate: onInput', async () => {
-		const screen = render(
+		const screen = await render(
 			<Form shouldValidate="onBlur" shouldRevalidate="onInput" />,
 		);
 		const form = getForm(screen);
@@ -825,7 +825,7 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 	});
 
 	test('onBlur handler can skip validation with preventDefault', async () => {
-		const screen = render(
+		const screen = await render(
 			<Form
 				shouldValidate="onBlur"
 				onBlur={(event) => {
@@ -850,7 +850,7 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 	});
 
 	test('onInput handler can skip validation with preventDefault', async () => {
-		const screen = render(
+		const screen = await render(
 			<Form
 				shouldValidate="onInput"
 				onInput={(event) => {
@@ -875,7 +875,7 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 	test('onBlur and onInput handlers can stop propagation to ancestors', async () => {
 		const parentBlur = vi.fn();
 		const parentInput = vi.fn();
-		const screen = render(
+		const screen = await render(
 			<div onBlur={parentBlur} onInput={parentInput}>
 				<Form
 					onBlur={(event) => event.stopPropagation()}
@@ -893,7 +893,7 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 	});
 
 	test('validate intent', async () => {
-		const screen = render(<Form />);
+		const screen = await render(<Form />);
 		const form = getForm(screen);
 
 		await expectNoErrorMessages(form.title, form.description);
@@ -908,7 +908,7 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 	});
 
 	test('reset intent', async () => {
-		const screen = render(<Form />);
+		const screen = await render(<Form />);
 		const form = getForm(screen);
 
 		await expectNoErrorMessages(form.title, form.description);
@@ -944,7 +944,7 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 			.toHaveValue('uncontrolled-value');
 
 		// Test reset form with default values
-		screen.rerender(
+		await screen.rerender(
 			<Form
 				defaultValue={{
 					title: 'example',
@@ -1058,7 +1058,7 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 	});
 
 	test('update intent', async () => {
-		const screen = render(
+		const screen = await render(
 			<Form
 				defaultValue={{
 					title: 'example',
@@ -1109,7 +1109,7 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 	});
 
 	test('insert / reorder / remove intents', async () => {
-		const screen = render(
+		const screen = await render(
 			<Form
 				defaultValue={{
 					title: 'example',
@@ -1268,7 +1268,7 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 			);
 		}
 
-		const screen = render(<CustomIntentForm />);
+		const screen = await render(<CustomIntentForm />);
 		const localTask2 = screen.getByLabelText('Task #2 Local');
 
 		await userEvent.type(localTask2, ' preserved');
@@ -1362,7 +1362,7 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 			);
 		}
 
-		const screen = render(<CustomStateForm formKey="first" />);
+		const screen = await render(<CustomStateForm formKey="first" />);
 
 		await expect
 			.element(screen.getByTestId('submit-count'))
@@ -1389,7 +1389,7 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 			.element(screen.getByTestId('reset-history'))
 			.toHaveTextContent('result');
 
-		screen.rerender(<CustomStateForm formKey="second" />);
+		await screen.rerender(<CustomStateForm formKey="second" />);
 		await expect
 			.element(screen.getByTestId('submit-count'))
 			.toHaveTextContent('0');
@@ -1438,7 +1438,7 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 			);
 		}
 
-		const screen = render(<CustomStateForm />);
+		const screen = await render(<CustomStateForm />);
 		await expect.element(screen.getByText('idle')).toBeInTheDocument();
 
 		const formData = new FormData();
@@ -1448,13 +1448,13 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 			error: null,
 		});
 
-		screen.rerender(<CustomStateForm lastResult={result} />);
+		await screen.rerender(<CustomStateForm lastResult={result} />);
 		await expect.element(screen.getByText('success')).toBeInTheDocument();
 		expect(handleResult).not.toHaveBeenCalled();
 	});
 
 	test('server report', async () => {
-		const screen = render(<Form />);
+		const screen = await render(<Form />);
 		const form = getForm(screen);
 		const task1 = getTaskFieldset(screen, 1);
 		const task2 = getTaskFieldset(screen, 2);
@@ -1478,7 +1478,7 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 		await expect.element(form.description).toHaveValue('invalid description');
 
 		// Test 1: Basic reset (should clear to empty values AND ignore server errors)
-		screen.rerender(
+		await screen.rerender(
 			<Form
 				lastResult={report(parseSubmission(form.getFormData()), {
 					reset: true,
@@ -1518,7 +1518,7 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 			.element(form.description)
 			.toHaveValue('invalid old description');
 
-		screen.rerender(
+		await screen.rerender(
 			<Form
 				lastResult={report(parseSubmission(form.getFormData()), {
 					reset: true,
@@ -1566,7 +1566,7 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 		await expect.element(form.title).toHaveValue('invalid user title');
 		await expect.element(form.description).toHaveValue('Updated Description');
 
-		screen.rerender(
+		await screen.rerender(
 			<Form
 				lastResult={report(parseSubmission(form.getFormData()), {
 					targetValue: {
@@ -1591,7 +1591,7 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 		await expectNoErrorMessages(form.title);
 
 		// Test 4: null target value without reset (breaking change - should clear without reset)
-		screen.rerender(
+		await screen.rerender(
 			<Form
 				lastResult={report(parseSubmission(form.getFormData()), {
 					targetValue: null,
@@ -1618,7 +1618,7 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 				{ content: 'Initial Task 2', completed: 'on' },
 			],
 		};
-		const screen = render(<Form defaultValue={defaultValue} />);
+		const screen = await render(<Form defaultValue={defaultValue} />);
 		const form = getForm(screen);
 		const task1 = getTaskFieldset(screen, 1);
 		const task2 = getTaskFieldset(screen, 2);
@@ -1651,7 +1651,7 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 			.toHaveValue('invalid modified description');
 
 		// Test 1: Reset without target value should reset to defaultValue (and ignore server errors)
-		screen.rerender(
+		await screen.rerender(
 			<Form
 				defaultValue={defaultValue}
 				lastResult={report(parseSubmission(form.getFormData()), {
@@ -1695,7 +1695,7 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 			.toHaveValue('invalid another description');
 
 		// Test 2: Reset with target value should reset to target value (not defaultValue, ignore server errors)
-		screen.rerender(
+		await screen.rerender(
 			<Form
 				defaultValue={defaultValue}
 				lastResult={report(parseSubmission(form.getFormData()), {
@@ -1746,7 +1746,7 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 			{ trigger: 'a key that changes and changes back' },
 		])('ignores a result after $trigger', async ({ trigger }) => {
 			const onError = vi.fn();
-			const screen = render(
+			const screen = await render(
 				<Form {...props} formKey="first" onError={onError} />,
 			);
 			const form = getForm(screen);
@@ -1758,10 +1758,14 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 			if (trigger === 'a reset intent') {
 				await userEvent.click(form.resetButton);
 			} else {
-				screen.rerender(<Form {...props} formKey="second" onError={onError} />);
-				screen.rerender(<Form {...props} formKey="first" onError={onError} />);
+				await screen.rerender(
+					<Form {...props} formKey="second" onError={onError} />,
+				);
+				await screen.rerender(
+					<Form {...props} formKey="first" onError={onError} />,
+				);
 			}
-			screen.rerender(
+			await screen.rerender(
 				<Form
 					{...props}
 					formKey="first"
@@ -1774,13 +1778,13 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 		});
 
 		test('ignores a result after an edit even if it is reverted', async () => {
-			const screen = render(<Form {...props} />);
+			const screen = await render(<Form {...props} />);
 			const form = getForm(screen);
 			await userEvent.click(form.submitButton);
 			const lastResult = report(parseSubmission(form.getFormData()), { error });
 			await userEvent.fill(form.title, 'Edited title');
 			await userEvent.fill(form.title, 'Title');
-			screen.rerender(<Form {...props} lastResult={lastResult} />);
+			await screen.rerender(<Form {...props} lastResult={lastResult} />);
 			await expectNoErrorMessages(form.title);
 		});
 
@@ -1832,7 +1836,7 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 					</div>
 				);
 			}
-			const screen = render(<ServerValidatedForm />);
+			const screen = await render(<ServerValidatedForm />);
 			await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
 			await userEvent.fill(
 				screen.getByRole('textbox', { name: 'Title' }),
@@ -1841,7 +1845,7 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 			await userEvent.click(screen.getByRole('button', { name: 'Validate' }));
 			const formData = new FormData();
 			formData.set('title', 'Edited title');
-			screen.rerender(
+			await screen.rerender(
 				<ServerValidatedForm
 					lastResult={report(parseSubmission(formData), { error })}
 				/>,
@@ -1852,10 +1856,10 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 		});
 
 		test('applies a result from a submission the form did not handle', async () => {
-			const screen = render(<Form {...props} />);
+			const screen = await render(<Form {...props} />);
 			const form = getForm(screen);
 			await userEvent.click(form.submitButton);
-			screen.rerender(
+			await screen.rerender(
 				<Form
 					{...props}
 					lastResult={report(parseSubmission(form.getFormData()), {})}
@@ -1863,7 +1867,7 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 			);
 			await userEvent.fill(form.title, 'Edited title');
 			// e.g. an autosave submitted with `useSubmit()`, which skips `onSubmit`
-			screen.rerender(
+			await screen.rerender(
 				<Form
 					{...props}
 					lastResult={report(parseSubmission(form.getFormData()), { error })}
@@ -1875,7 +1879,7 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 
 	describe('batched intents', () => {
 		test('multiple updates', async () => {
-			const screen = render(<Form />);
+			const screen = await render(<Form />);
 			const form = getForm(screen);
 			const task1 = getTaskFieldset(screen, 1);
 			const task2 = getTaskFieldset(screen, 2);
@@ -1893,7 +1897,7 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 		});
 
 		test('reset then validate', async () => {
-			const screen = render(<Form />);
+			const screen = await render(<Form />);
 			const form = getForm(screen);
 			const task1 = getTaskFieldset(screen, 1);
 
@@ -1914,7 +1918,7 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 			await expectErrorMessage(form.title, 'Title is required');
 			await expectErrorMessage(form.description, 'Description is required');
 
-			screen.rerender(
+			await screen.rerender(
 				<Form
 					key="rerender-with-default-value"
 					defaultValue={{
@@ -1937,7 +1941,7 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 		});
 
 		test('insert and remove then reorder', async () => {
-			const screen = render(
+			const screen = await render(
 				<Form
 					defaultValue={{
 						tasks: [
@@ -1999,7 +2003,7 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 			);
 		}
 
-		const screen = render(<DateForm />);
+		const screen = await render(<DateForm />);
 		const input = screen.getByLabelText('Date');
 
 		await expect.element(input).toHaveValue('2026-01-01T12:34:56.789');
@@ -2064,7 +2068,7 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 			);
 		}
 
-		const screen = render(<SchemaForm />);
+		const screen = await render(<SchemaForm />);
 		const title = screen.getByRole('textbox', { name: 'Title' });
 		const error = screen.getByTestId('title-error');
 
@@ -2089,7 +2093,7 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 		});
 
 		test('default behavior', async () => {
-			const screen = render(
+			const screen = await render(
 				<Form
 					shouldRevalidate="onInput"
 					onValidate={({ payload }) => {

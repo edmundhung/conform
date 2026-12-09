@@ -58,7 +58,7 @@ describe('configureForms', () => {
 			);
 		}
 
-		const screen = render(<Form />);
+		const screen = await render(<Form />);
 		const title = screen.getByLabelText('Title');
 
 		await expectNoErrorMessages(title);
@@ -116,7 +116,7 @@ describe('configureForms', () => {
 			);
 		}
 
-		const screen = render(<Form />);
+		const screen = await render(<Form />);
 		const title = screen.getByLabelText('Title');
 
 		// Trigger initial validation via blur
@@ -167,7 +167,7 @@ describe('configureForms', () => {
 			);
 		}
 
-		const screen = render(<Form />);
+		const screen = await render(<Form />);
 		const title = screen.getByLabelText('Title');
 		const submitButton = screen.getByRole('button', { name: 'Submit' });
 
@@ -232,7 +232,7 @@ describe('configureForms', () => {
 			);
 		}
 
-		const screen = render(<Form />);
+		const screen = await render(<Form />);
 		const title = screen.getByLabelText('Title');
 		const submitButton = screen.getByRole('button', { name: 'Submit' });
 
@@ -315,7 +315,7 @@ describe('configureForms', () => {
 			);
 		}
 
-		const screen = render(<Form />);
+		const screen = await render(<Form />);
 		const count = screen.getByTestId('submit-count');
 
 		await expect.element(count).toHaveTextContent('0');
@@ -382,7 +382,7 @@ describe('configureForms', () => {
 			);
 		}
 
-		const screen = render(<Form />);
+		const screen = await render(<Form />);
 		const formElement = screen.container.querySelector('form')!;
 		const title = screen.getByLabelText('Title');
 		const submitButton = screen.getByRole('button', { name: 'Submit' });
@@ -506,7 +506,7 @@ describe('configureForms', () => {
 			);
 		}
 
-		const screen = render(<Form />);
+		const screen = await render(<Form />);
 		const title = screen.getByLabelText('Title');
 		const description = screen.getByLabelText('Description');
 		const submitButton = screen.getByRole('button', { name: 'Submit' });
@@ -529,7 +529,7 @@ describe('configureForms', () => {
 		await expectNoErrorMessages(title, description);
 
 		// Re-render with uppercase mode enabled
-		screen.rerender(<Form uppercase />);
+		await screen.rerender(<Form uppercase />);
 		await userEvent.clear(title);
 		await userEvent.click(submitButton);
 
@@ -642,7 +642,7 @@ describe('configureForms', () => {
 			);
 		}
 
-		const screen = render(<Form />);
+		const screen = await render(<Form />);
 
 		await userEvent.type(screen.getByLabelText('Task #2 Local'), ' preserved');
 		await userEvent.click(

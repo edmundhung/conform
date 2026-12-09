@@ -98,7 +98,7 @@ describe('future export: useFormData', () => {
 		const selector = vi.fn(
 			(formData: FormData | URLSearchParams) => formData.get('example') ?? '',
 		);
-		const screen = render(
+		const screen = await render(
 			<Form select={selector}>
 				<input name="example" aria-label="Example" defaultValue="foobar" />
 			</Form>,
@@ -116,7 +116,7 @@ describe('future export: useFormData', () => {
 		const selector = vi.fn(
 			(formData: FormData | URLSearchParams) => formData.get('example') ?? '',
 		);
-		const screen = render(
+		const screen = await render(
 			<Form select={selector}>
 				<input name="example" aria-label="Example" />
 			</Form>,
@@ -145,7 +145,7 @@ describe('future export: useFormData', () => {
 		await expect.element(result).toHaveTextContent('foo');
 		await expect.element(input).toHaveValue('foo');
 
-		screen.rerender(
+		await screen.rerender(
 			<Form select={selector}>
 				<input name="example" aria-label="Example" form="another" />
 			</Form>,
@@ -166,7 +166,7 @@ describe('future export: useFormData', () => {
 		const selector = vi.fn(
 			(formData: FormData | URLSearchParams) => formData.get('example') ?? '',
 		);
-		const screen = render(
+		const screen = await render(
 			<Form select={selector}>
 				<input name="example" aria-label="Example" />
 			</Form>,
@@ -205,7 +205,7 @@ describe('future export: useFormData', () => {
 		const selector = vi.fn(
 			(formData: FormData | URLSearchParams) => formData.get('example') ?? '',
 		);
-		const screen = render(
+		const screen = await render(
 			<>
 				<form id="dummy" onSubmit={(event) => event.preventDefault()} />
 				<Form select={selector}>
@@ -241,7 +241,7 @@ describe('future export: useFormData', () => {
 		await expect.element(renderCount).toHaveTextContent(4);
 		await expect.element(result).toHaveTextContent('');
 
-		screen.rerender(
+		await screen.rerender(
 			<>
 				<form id="dummy" onSubmit={(event) => event.preventDefault()} />
 				<Form select={selector}>
@@ -266,7 +266,7 @@ describe('future export: useFormData', () => {
 		const selector = vi.fn(
 			(formData: FormData | URLSearchParams) => formData.get('example') ?? '',
 		);
-		const screen = render(
+		const screen = await render(
 			<>
 				<form id="dummy" onSubmit={(event) => event.preventDefault()} />
 				<Form select={selector}>
@@ -293,7 +293,7 @@ describe('future export: useFormData', () => {
 		await expect.element(renderCount).toHaveTextContent(4);
 		await expect.element(result).toHaveTextContent('foo');
 
-		screen.rerender(
+		await screen.rerender(
 			<>
 				<form id="dummy" onSubmit={(event) => event.preventDefault()} />
 				<Form select={selector}>
@@ -323,7 +323,7 @@ describe('future export: useFormData', () => {
 		const selector = vi.fn(
 			(formData: FormData | URLSearchParams) => formData.get('example') ?? '',
 		);
-		const screen = render(
+		const screen = await render(
 			<Form select={selector}>
 				<input name="example" aria-label="Example" />
 			</Form>,
@@ -341,7 +341,7 @@ describe('future export: useFormData', () => {
 		await expect.element(renderCount).toHaveTextContent(3);
 		await expect.element(result).toHaveTextContent('foo');
 
-		screen.rerender(
+		await screen.rerender(
 			<Form select={selector}>
 				<input name="something-else" aria-label="Example" />
 			</Form>,
@@ -350,7 +350,7 @@ describe('future export: useFormData', () => {
 		await expect.element(renderCount).toHaveTextContent(5);
 		await expect.element(result).toHaveTextContent('');
 
-		screen.rerender(
+		await screen.rerender(
 			<Form select={selector}>
 				<input name="example" aria-label="Example" />
 			</Form>,
@@ -364,7 +364,7 @@ describe('future export: useFormData', () => {
 		const selector = vi.fn(
 			(formData: FormData | URLSearchParams) => formData.get('example') ?? '',
 		);
-		const screen = render(
+		const screen = await render(
 			<>
 				<form id="dummy" />
 				<Form select={selector}>
@@ -385,7 +385,7 @@ describe('future export: useFormData', () => {
 		await expect.element(renderCount).toHaveTextContent(3);
 		await expect.element(result).toHaveTextContent('foo');
 
-		screen.rerender(
+		await screen.rerender(
 			<>
 				<form id="dummy" />
 				<Form select={selector}>
@@ -428,7 +428,7 @@ describe('future export: useFormData', () => {
 			);
 		}
 
-		const screen = render(
+		const screen = await render(
 			<Form select={selector}>
 				<CustomInput name="example" aria-label="Example" />
 			</Form>,
@@ -462,7 +462,7 @@ describe('future export: useFormData', () => {
 		const selector = vi.fn(
 			(formData: FormData | URLSearchParams) => formData.get('example') ?? '',
 		);
-		const screen = render(
+		const screen = await render(
 			<ConformForm select={selector} updateValue={{ example: 'foobar' }}>
 				<input name="example" aria-label="Example" />
 			</ConformForm>,
@@ -491,7 +491,7 @@ describe('future export: useFormData', () => {
 		const selector = vi.fn(
 			(formData: FormData | URLSearchParams) => formData.get('example') ?? '',
 		);
-		const screen = render(
+		const screen = await render(
 			<ConformForm select={selector} defaultValue={{ example: 'foobar' }}>
 				<input name="example" aria-label="Example" />
 			</ConformForm>,
@@ -521,7 +521,7 @@ describe('future export: useFormData', () => {
 			(formData: FormData | URLSearchParams) =>
 				formData.get('file') ?? 'no file input',
 		);
-		const screen = render(
+		const screen = await render(
 			<Form select={selector} acceptFiles>
 				<input type="file" name="file" aria-label="File" />
 			</Form>,
@@ -542,7 +542,7 @@ describe('future export: useFormData', () => {
 		await expect.element(renderCount).toHaveTextContent(4);
 		await expect.element(result).toHaveTextContent(file.name);
 
-		screen.rerender(
+		await screen.rerender(
 			<Form select={selector} acceptFiles={false}>
 				<input type="file" name="file" aria-label="File" />
 			</Form>,
@@ -558,7 +558,7 @@ describe('future export: useFormData', () => {
 		const selector = vi.fn((formData: FormData | URLSearchParams) =>
 			formData.get('email')?.toString().includes('@') ? 'valid' : 'invalid',
 		);
-		const screen = render(
+		const screen = await render(
 			<Form select={selector}>
 				<input name="email" aria-label="Email" />
 			</Form>,
@@ -589,7 +589,7 @@ describe('future export: useFormData', () => {
 		const selector = vi.fn(
 			(formData: FormData | URLSearchParams) => formData.get('example') ?? '',
 		);
-		const screen = render(
+		const screen = await render(
 			<Form select={selector} fallback="">
 				<input name="example" aria-label="Example" />
 			</Form>,
