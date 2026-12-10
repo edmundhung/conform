@@ -42,7 +42,13 @@ test.describe('react-aria', () => {
 				await range.pressSequentially(value);
 			},
 			getRangeText() {
-				return range.locator('.react-aria-DateInput').allInnerTexts();
+				// allInnerTexts() crashes the page in Playwright 1.65's Firefox here.
+				const inputs = range.locator('.react-aria-DateInput');
+
+				return Promise.all([
+					inputs.nth(0).innerText(),
+					inputs.nth(1).innerText(),
+				]);
 			},
 			category: form.getByLabel('Category').and(form.locator('button')),
 			async selectCategory(name: string) {

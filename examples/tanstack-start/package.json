@@ -23,7 +23,7 @@
 		"zod": "^4.6.7"
 	},
 	"devDependencies": {
-		"@playwright/test": "1.62.1",
+		"@playwright/test": "1.65.2",
 		"@tanstack/router-cli": "^1.168.2",
 		"@types/node": "^22.10.2",
 		"@types/react": "^19.2.0",
