@@ -49,10 +49,8 @@
 		"./dist/**/*.d.ts"
 	],
 	"scripts": {
-		"build:js": "tsdown",
-		"build": "pnpm run \"/^build:.*/\"",
-		"dev:js": "tsdown --watch",
-		"dev": "pnpm run \"/^dev:.*/\"",
+		"build": "tsdown",
+		"dev": "tsdown --watch",
 		"test": "vitest",
 		"typecheck": "tsc"
 	},

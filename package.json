@@ -5,7 +5,7 @@
 	"scripts": {
 		"build": "pnpm run --filter \"./packages/*\" build",
 		"dev": "pnpm run \"/^dev:.*/\"",
-		"dev:packages": "pnpm run --filter \"./packages/*\" \"/^dev:.*/\"",
+		"dev:packages": "pnpm run --parallel --filter \"./packages/*\" dev",
 		"dev:playground": "pnpm --filter ./playground run dev",
 		"guide": "pnpm --filter ./guide run dev ",
 		"test": "pnpm run \"/^test:.*/\"",
