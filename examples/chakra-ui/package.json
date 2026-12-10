@@ -12,8 +12,8 @@
 	},
 	"dependencies": {
 		"@chakra-ui/react": "^3.38.0",
-		"@conform-to/react": "^1.21.4",
-		"@conform-to/zod": "^1.21.4",
+		"@conform-to/react": "^1.21.5",
+		"@conform-to/zod": "^1.21.5",
 		"@emotion/react": "^11.14.0",
 		"react": "^19.3.1",
 		"react-dom": "^19.3.1",
