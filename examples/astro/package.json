@@ -16,7 +16,7 @@
 	},
 	"dependencies": {
 		"@astrojs/node": "^11.1.15",
-		"@astrojs/react": "^6.0.6",
+		"@astrojs/react": "^7.1.9",
 		"@conform-to/react": "workspace:*",
 		"@conform-to/zod": "workspace:*",
 		"@types/react": "^19.2.18",
