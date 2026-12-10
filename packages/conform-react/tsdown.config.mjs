@@ -34,8 +34,19 @@ export default defineConfig({
 	unbundle: true,
 	format: formats,
 	platform: 'neutral',
-	target: 'node16',
+	// Same syntax level as the previous Babel build.
+	target: 'es2017',
 	report: false,
+	outputOptions: {
+		// Keep the CommonJS `__esModule` marker and 'use strict' from the Rollup build.
+		esModule: true,
+		strict: true,
+	},
+	dts: {
+		// Enabled by `declarationMap` in tsconfig otherwise, which also emits JS source maps.
+		// Neither is published.
+		sourcemap: false,
+	},
 	deps: {
 		skipNodeModulesBundle: true,
 	},
