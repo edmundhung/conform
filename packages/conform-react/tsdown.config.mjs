@@ -2,22 +2,13 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { defineConfig } from 'tsdown';
 
-const formats = ['esm', 'cjs'];
-const useClientEntryBases = ['future/forms', 'future/hooks'];
+const useClientModules = ['future/forms', 'future/hooks'];
 
 function outExtensions({ format }) {
 	return {
 		js: format === 'esm' || format === 'es' ? '.mjs' : '.js',
 	};
 }
-
-const useClientEntries = new Set(
-	formats.flatMap((format) => {
-		const { js = '.js' } = outExtensions({ format });
-
-		return useClientEntryBases.map((entry) => `${entry}${js}`);
-	}),
-);
 
 async function prependUseClient(filePath) {
 	const content = await fs.readFile(filePath, 'utf8');
@@ -32,7 +23,7 @@ async function prependUseClient(filePath) {
 export default defineConfig({
 	entry: ['index.ts', 'future/index.ts'],
 	unbundle: true,
-	format: formats,
+	format: ['esm', 'cjs'],
 	platform: 'neutral',
 	// Same syntax level as the previous Babel build.
 	target: 'es2017',
@@ -56,13 +47,19 @@ export default defineConfig({
 	],
 	outExtensions,
 	hooks: {
-		async 'build:done'({ chunks }) {
-			for (const chunk of chunks) {
-				if (!useClientEntries.has(chunk.fileName)) {
-					continue;
+		async 'build:done'({ chunks, options }) {
+			const { js } = outExtensions({ format: options.format });
+			const fileNames = new Set(chunks.map((chunk) => chunk.fileName));
+
+			for (const module of useClientModules) {
+				const fileName = `${module}${js}`;
+
+				// Fail the build rather than publish these modules without the directive.
+				if (!fileNames.has(fileName)) {
+					throw new Error(`Cannot add 'use client' to ${fileName}: file not emitted`);
 				}
 
-				await prependUseClient(path.join('dist', chunk.fileName));
+				await prependUseClient(path.join(options.outDir, fileName));
 			}
 		},
 	},
