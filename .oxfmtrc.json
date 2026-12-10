@@ -30,9 +30,9 @@
 		"pnpm-lock.yaml",
 		".cache/",
 		".wrangler/",
-		"!rollup.config.js",
 		"/packages/**/*.js",
 		"/packages/**/*.mjs",
+		"!/packages/*/tsdown.config.mjs",
 		"/guide/.cloudflare/",
 		"/guide/.react-router/",
 		"/examples/tanstack-start/src/routeTree.gen.ts"
