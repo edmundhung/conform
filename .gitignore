@@ -42,5 +42,7 @@ node_modules/
 CHANGELOG.md
 
 # Vitest
+.vitest
+# Vitest 4, still used by conform-zod
 __screenshots__
 .vitest-attachments

@@ -5,7 +5,7 @@ import { BaseControl } from '../future';
 
 describe('future export: BaseControl', () => {
 	it('forwards native props to the rendered base control', async () => {
-		const screen = render(
+		const screen = await render(
 			<form>
 				<BaseControl
 					type="checkbox"
@@ -100,7 +100,7 @@ describe('future export: BaseControl', () => {
 	});
 
 	it('renders structured values for fieldset base controls', async () => {
-		const screen = render(
+		const screen = await render(
 			<form id="test-form">
 				<BaseControl
 					type="fieldset"

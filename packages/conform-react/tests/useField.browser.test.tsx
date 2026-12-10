@@ -6,7 +6,7 @@ import {
 	useForm as useFormDefault,
 	configureForms,
 } from '../future';
-import { render } from 'vitest-browser-react';
+import { type RenderResult, render } from 'vitest-browser-react';
 import { expectErrorMessage, expectNoErrorMessages } from './helpers';
 import { userEvent } from 'vitest/browser';
 
@@ -110,7 +110,7 @@ describe.each(testCases)(
 			);
 		}
 
-		function getForm(screen: ReturnType<typeof render>) {
+		function getForm(screen: RenderResult) {
 			return {
 				title: screen.getByLabelText('Title'),
 				description: screen.getByLabelText('Description'),
@@ -122,7 +122,7 @@ describe.each(testCases)(
 		}
 
 		test('extract field metadata from context', async () => {
-			const screen = render(
+			const screen = await render(
 				<ExampleForm id="test">
 					<FieldError name="title" />
 					<FieldError name="description" form="test" />

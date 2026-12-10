@@ -275,7 +275,7 @@ describe('future export: useControl', () => {
 	it('supports emulating focus and blur events', async () => {
 		const focusHandler = vi.fn();
 		const blurHandler = vi.fn();
-		const screen = render(
+		const screen = await render(
 			<Form>
 				<Input
 					type="text"
@@ -302,7 +302,7 @@ describe('future export: useControl', () => {
 
 	it('supports emulating a text input', async () => {
 		const changeHandler = vi.fn();
-		const screen = render(
+		const screen = await render(
 			<Form>
 				<Input type="text" defaultValue="" onChange={changeHandler} />
 			</Form>,
@@ -348,7 +348,7 @@ describe('future export: useControl', () => {
 
 	it('supports emulating a checkbox', async () => {
 		const changeHandler = vi.fn();
-		const screen = render(
+		const screen = await render(
 			<Form>
 				<Input
 					type="checkbox"
@@ -407,7 +407,7 @@ describe('future export: useControl', () => {
 			);
 		}
 
-		const screen = render(
+		const screen = await render(
 			<Form>
 				<CheckboxAccessorProbe />
 			</Form>,
@@ -423,7 +423,7 @@ describe('future export: useControl', () => {
 
 	it('supports emulating a radio button', async () => {
 		const changeHandler = vi.fn();
-		const screen = render(
+		const screen = await render(
 			<Form>
 				<Input
 					type="radio"
@@ -513,7 +513,7 @@ describe('future export: useControl', () => {
 			);
 		}
 
-		const screen = render(
+		const screen = await render(
 			<Form>
 				<InputGroup type="checkbox" name="interests" label="checkbox payload" />
 				<InputGroup type="radio" name="choice" label="radio payload" />
@@ -549,7 +549,7 @@ describe('future export: useControl', () => {
 
 	it('supports emulating a select', async () => {
 		const changeHandler = vi.fn();
-		const screen = render(
+		const screen = await render(
 			<Form>
 				<Input
 					type="select"
@@ -597,7 +597,7 @@ describe('future export: useControl', () => {
 
 	it('supports emulating a file input', async () => {
 		const changeHandler = vi.fn();
-		const screen = render(
+		const screen = await render(
 			<Form>
 				<Input type="file" onChange={changeHandler} />
 			</Form>,
@@ -664,7 +664,7 @@ describe('future export: useControl', () => {
 
 	it('supports emulating a multiple file input', async () => {
 		const changeHandler = vi.fn();
-		const screen = render(
+		const screen = await render(
 			<Form>
 				<Input type="file" onChange={changeHandler} multiple />
 			</Form>,
@@ -736,7 +736,7 @@ describe('future export: useControl', () => {
 
 	it('supports emulating a multiple select', async () => {
 		const changeHandler = vi.fn();
-		const screen = render(
+		const screen = await render(
 			<Form>
 				<Input
 					type="select"
@@ -821,7 +821,7 @@ describe('future export: useControl', () => {
 			);
 		}
 
-		const screen = render(
+		const screen = await render(
 			<Form>
 				<EmptyArrayAccessorProbe />
 			</Form>,
@@ -852,7 +852,7 @@ describe('future export: useControl', () => {
 
 	it('supports emulating a textarea', async () => {
 		const changeHandler = vi.fn();
-		const screen = render(
+		const screen = await render(
 			<Form>
 				<Input type="textarea" onChange={changeHandler} defaultValue="" />
 			</Form>,
@@ -959,7 +959,7 @@ describe('future export: useControl', () => {
 			);
 		}
 
-		const screen = render(<JsonForm />);
+		const screen = await render(<JsonForm />);
 		const formElement = screen.container.querySelector('form');
 		const payload = screen.getByLabelText('JSON payload');
 
@@ -991,7 +991,7 @@ describe('future export: useControl', () => {
 	});
 
 	it('supports emulating a fieldset', async () => {
-		const screen = render(
+		const screen = await render(
 			<Form>
 				<CustomControl
 					type="fieldset"
@@ -1138,7 +1138,7 @@ describe('future export: useControl', () => {
 			);
 		}
 
-		const screen = render(
+		const screen = await render(
 			<AddressForm
 				formKey="foo"
 				updateButton={{
@@ -1156,7 +1156,7 @@ describe('future export: useControl', () => {
 
 		await expect
 			.element(addressValue)
-			.toHaveTextContent(JSON.stringify({ street: '', city: '' }));
+			.toHaveTextContent(JSON.stringify(new Address('', '')));
 		await expect.element(formElement).toHaveFormValues({
 			'address.street': '',
 			'address.city': '',
@@ -1166,9 +1166,7 @@ describe('future export: useControl', () => {
 
 		await expect
 			.element(addressValue)
-			.toHaveTextContent(
-				JSON.stringify({ street: '123 Main St', city: 'Anytown' }),
-			);
+			.toHaveTextContent(JSON.stringify(new Address('123 Main St', 'Anytown')));
 		await expect.element(formElement).toHaveFormValues({
 			'address.street': '123 Main St',
 			'address.city': 'Anytown',
@@ -1178,7 +1176,7 @@ describe('future export: useControl', () => {
 
 		await expect
 			.element(addressValue)
-			.toHaveTextContent(JSON.stringify({ street: '', city: '' }));
+			.toHaveTextContent(JSON.stringify(new Address('', '')));
 		await expect.element(formElement).toHaveFormValues({
 			'address.street': '',
 			'address.city': '',
@@ -1189,14 +1187,14 @@ describe('future export: useControl', () => {
 		await expect
 			.element(addressValue)
 			.toHaveTextContent(
-				JSON.stringify({ street: '456 Elm St', city: 'Othertown' }),
+				JSON.stringify(new Address('456 Elm St', 'Othertown')),
 			);
 		await expect.element(formElement).toHaveFormValues({
 			'address.street': '456 Elm St',
 			'address.city': 'Othertown',
 		});
 
-		screen.rerender(
+		await screen.rerender(
 			<AddressForm
 				formKey="bar"
 				updateButton={{
@@ -1211,7 +1209,7 @@ describe('future export: useControl', () => {
 
 		await expect
 			.element(addressValue)
-			.toHaveTextContent(JSON.stringify({ street: '', city: '' }));
+			.toHaveTextContent(JSON.stringify(new Address('', '')));
 		await expect.element(formElement).toHaveFormValues({
 			'address.street': '',
 			'address.city': '',
@@ -1222,9 +1220,7 @@ describe('future export: useControl', () => {
 
 		await expect
 			.element(addressValue)
-			.toHaveTextContent(
-				JSON.stringify({ street: '123 Main St', city: 'Anytown' }),
-			);
+			.toHaveTextContent(JSON.stringify(new Address('123 Main St', 'Anytown')));
 		await expect.element(formElement).toHaveFormValues({
 			'address.street': '123 Main St',
 			'address.city': 'Anytown',
@@ -1235,9 +1231,7 @@ describe('future export: useControl', () => {
 
 		await expect
 			.element(addressValue)
-			.toHaveTextContent(
-				JSON.stringify({ street: '123 Main St', city: 'Anytown' }),
-			);
+			.toHaveTextContent(JSON.stringify(new Address('123 Main St', 'Anytown')));
 		await expect.element(formElement).toHaveFormValues({
 			'address.street': '123 Main St',
 			'address.city': 'Anytown',
@@ -1282,7 +1276,7 @@ describe('future export: useControl', () => {
 			);
 		}
 
-		const screen = render(<TestForm />);
+		const screen = await render(<TestForm />);
 		const formElement = screen.container.querySelector('form');
 		const state = screen.getByLabelText('Items state');
 		const changeButton = screen.getByText('Change items');
@@ -1355,7 +1349,7 @@ describe('future export: useControl', () => {
 			);
 		}
 
-		const screen = render(<TestForm />);
+		const screen = await render(<TestForm />);
 		const formElement = screen.container.querySelector('form');
 		const state = screen.getByLabelText('Address state');
 
@@ -1386,7 +1380,7 @@ describe('future export: useControl', () => {
 
 		// The target intentionally matches the value from before change(). Value
 		// comparison cannot distinguish this update from the original default.
-		screen.rerender(<TestForm lastResult={lastResult} />);
+		await screen.rerender(<TestForm lastResult={lastResult} />);
 
 		await expect.element(state).toHaveTextContent(
 			JSON.stringify({
@@ -1411,7 +1405,7 @@ describe('future export: useControl', () => {
 			},
 		});
 
-		screen.rerender(<TestForm lastResult={nextResult} />);
+		await screen.rerender(<TestForm lastResult={nextResult} />);
 
 		await expect.element(state).toHaveTextContent(
 			JSON.stringify({
@@ -1455,7 +1449,7 @@ describe('future export: useControl', () => {
 			);
 		}
 
-		const screen = render(
+		const screen = await render(
 			<Form>
 				<TestComponent />
 			</Form>,
@@ -1553,7 +1547,7 @@ describe('future export: useControl', () => {
 			);
 		}
 
-		const screen = render(
+		const screen = await render(
 			<TestForm
 				formKey="first"
 				defaults={{ title: 'First', enabled: undefined, tags: ['a'] }}
@@ -1585,7 +1579,7 @@ describe('future export: useControl', () => {
 			tags: { options: ['a'], defaultValue: ['a'] },
 		});
 
-		screen.rerender(
+		await screen.rerender(
 			<TestForm
 				formKey="second"
 				defaults={{ title: 'Second', enabled: 'on', tags: ['b'] }}
@@ -1636,7 +1630,7 @@ describe('future export: useControl', () => {
 			},
 		);
 
-		screen.rerender(
+		await screen.rerender(
 			<TestForm
 				formKey="second"
 				defaults={{ title: 'Second', enabled: 'on', tags: ['b'] }}
@@ -1668,7 +1662,7 @@ describe('future export: useControl', () => {
 			);
 		}
 
-		const screen = render(<DefaultValueProbe defaultValue="First" />);
+		const screen = await render(<DefaultValueProbe defaultValue="First" />);
 		const state = screen.getByLabelText('Control state');
 
 		await expect
@@ -1676,7 +1670,7 @@ describe('future export: useControl', () => {
 			.toHaveTextContent('{"value":"First","defaultValue":"First"}');
 		const initialRenderCount = renderHandler.mock.calls.length;
 
-		screen.rerender(<DefaultValueProbe defaultValue="Second" />);
+		await screen.rerender(<DefaultValueProbe defaultValue="Second" />);
 
 		await expect
 			.element(state)
@@ -1723,7 +1717,7 @@ describe('future export: useControl', () => {
 			);
 		}
 
-		const screen = render(
+		const screen = await render(
 			<Form>
 				<TestComponent />
 			</Form>,
@@ -1737,7 +1731,7 @@ describe('future export: useControl', () => {
 
 	it('provides access to the associated form via formRef', async () => {
 		const handleRender = vi.fn();
-		render(
+		await render(
 			<Form id="example">
 				<Input onRender={handleRender} defaultValue="" />
 			</Form>,
@@ -1772,7 +1766,7 @@ describe('future export: useControl', () => {
 			);
 		}
 
-		const screen = render(
+		const screen = await render(
 			<Form>
 				<InputWithDOMDefaultValue />
 			</Form>,
