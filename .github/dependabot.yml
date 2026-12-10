@@ -95,14 +95,6 @@ updates:
         patterns:
           - 'astro'
           - '@astrojs/*'
-      babel:
-        patterns:
-          - '@babel/*'
-      rollup:
-        patterns:
-          - 'rollup'
-          - '@rollup/*'
-          - 'rollup-plugin-*'
       mui:
         patterns:
           - '@mui/*'

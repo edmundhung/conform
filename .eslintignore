@@ -45,9 +45,9 @@ pnpm-lock.yaml
 # Build files
 .cache/
 .wrangler/
-!rollup.config.js
 /packages/**/*.js
 /packages/**/*.mjs
+!/packages/*/tsdown.config.mjs
 /guide/functions/
 
 # Others
