@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="#242320">
+  <title>Conform</title>
+  <style>@media (prefers-color-scheme: dark) { svg { fill: #fcfaf4 } }</style>
+  <path d="M3 0H13V3H5V11H13V14H3V12H1V2H3Z"/>
+  <path fill="#e7522d" d="M14 2H15V5H7V11H6V4H14ZM14 13H15V16H5V15H14Z"/>
+</svg>

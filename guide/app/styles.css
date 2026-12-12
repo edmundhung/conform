@@ -82,10 +82,8 @@ a:hover,
 .brand {
 	display: flex;
 	align-items: center;
-	gap: 9px;
-	font-size: 24px;
-	font-weight: 680;
-	letter-spacing: -0.05em;
+	min-height: 44px;
+	min-width: 0;
 }
 
 .header-nav,
@@ -845,6 +843,7 @@ a:hover,
 	.header-nav {
 		margin-left: auto;
 		margin-right: 20px;
+		white-space: nowrap;
 	}
 
 	.header-nav a:not(:first-child) {
@@ -986,12 +985,8 @@ a:hover,
 	}
 
 	.brand {
-		font-size: 21px;
-		gap: 4px;
-	}
-
-	.brand img {
-		width: 30px;
+		width: 124px;
+		margin-right: 12px;
 	}
 
 	.header-tools {

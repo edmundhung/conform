@@ -10,14 +10,14 @@ import {
 } from 'react-router';
 import type { Route } from './+types/root';
 import { Guide } from '~/layout';
-import logo from '~/logo.svg';
+import favicon from '~/favicon.svg';
 import { getMetadata } from '~/util';
 import stylesUrl from '~/styles.css?url';
 
 export const links: Route.LinksFunction = () => {
 	return [
 		{ rel: 'stylesheet', href: stylesUrl },
-		{ rel: 'icon', type: 'image/svg+xml', href: logo },
+		{ rel: 'icon', type: 'image/svg+xml', href: favicon },
 	];
 };
 
