@@ -12,6 +12,7 @@
 	},
 	"dependencies": {
 		"@fontsource-variable/geist": "5.3.0",
+		"@fontsource/jersey-10": "5.3.1",
 		"@markdoc/markdoc": "^0.5.11",
 		"react": "^19.3.1",
 		"react-dom": "^19.3.1",
