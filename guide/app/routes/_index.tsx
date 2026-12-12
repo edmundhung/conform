@@ -194,19 +194,9 @@ export default function Index() {
 			<section className="hero shell">
 				<div>
 					<h1>
-						{japanese ? (
-							<>
-								React フォームを
-								<br />
-								HTML らしく。
-							</>
-						) : (
-							<>
-								React forms,
-								<br />
-								<em>the HTML way.</em>
-							</>
-						)}
+						{japanese ? 'React フォームを' : 'React forms,'}
+						<br />
+						{japanese ? 'HTML らしく。' : 'the HTML way.'}
 					</h1>
 					<p>{text.intro}</p>
 					<div className="hero-actions flex flex-wrap items-center gap-4">

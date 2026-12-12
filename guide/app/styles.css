@@ -34,8 +34,11 @@
 	outline-offset: 3px;
 }
 
+kbd {
+	font-family: inherit;
+}
+
 code,
-kbd,
 pre {
 	font-family: var(--mono);
 }
@@ -114,7 +117,7 @@ a:hover,
 .language select {
 	border: 0;
 	padding: 6px 18px 6px 25px;
-	font: 13px var(--mono);
+	font-size: 14px;
 	background-color: transparent;
 	background-size: 16px;
 	background-position: right center;
@@ -135,7 +138,7 @@ a:hover,
 	width: 200px;
 	height: 35px;
 	padding: 0 8px 0 11px;
-	font-size: 13px;
+	font-size: 14px;
 	font-weight: 400;
 	color: var(--text);
 }
@@ -180,8 +183,10 @@ a:hover,
 }
 
 .search-dialog button,
-.search-results span {
-	font: 12px var(--mono);
+.search-results span,
+.site-footer,
+.edit-link {
+	font-size: 14px;
 	color: var(--text);
 }
 
@@ -217,25 +222,21 @@ a:hover,
 	padding-block: clamp(48px, 5.4vw, 82px);
 }
 
-.hero h1 {
-	font-size: clamp(52px, 6.2vw, 84px);
-	line-height: 1.02;
-	letter-spacing: -0.055em;
-	font-weight: 580;
+.hero h1,
+.example h2,
+.markdown h1 {
+	letter-spacing: -0.04em;
+	font-weight: 600;
 }
 
-.hero em {
-	font:
-		italic 1.03em/1.08 Georgia,
-		'Times New Roman',
-		serif;
-	letter-spacing: -0.045em;
+.hero h1 {
+	font-size: clamp(48px, 6vw, 80px);
+	line-height: 1.05;
 }
 
 :lang(ja) .hero h1 {
 	font-size: min(4.7vw, 62px);
 	line-height: 1.28;
-	letter-spacing: -0.04em;
 }
 
 .hero p {
@@ -243,7 +244,7 @@ a:hover,
 	margin: 24px 0 32px;
 	font-size: 18px;
 	line-height: 1.6;
-	letter-spacing: -0.012em;
+	letter-spacing: -0.01em;
 	text-wrap: pretty;
 	color: var(--text);
 }
@@ -264,7 +265,7 @@ a:hover,
 	border-color: var(--ink);
 	color: var(--paper);
 	font-size: 15px;
-	font-weight: 550;
+	font-weight: 500;
 }
 
 .get-started:hover {
@@ -282,7 +283,7 @@ a:hover,
 
 .install-command {
 	padding: 0 6px 0 16px;
-	font: 14px var(--mono);
+	font-size: 14px;
 }
 
 .install-command > span {
@@ -310,7 +311,7 @@ a:hover,
 	color: white;
 	padding: 6px 9px;
 	border-radius: 4px;
-	font: 12px var(--mono);
+	font-size: 13px;
 	white-space: nowrap;
 }
 
@@ -319,7 +320,7 @@ a:hover,
 	display: grid;
 	gap: 6%;
 	padding-block: 52px 60px;
-	border-top: 1px dashed #bbb7ad;
+	border-top: 1px solid var(--line);
 }
 
 .features {
@@ -331,10 +332,10 @@ a:hover,
 }
 
 .features h2 {
-	font-size: 21px;
-	font-weight: 610;
-	line-height: 1.24;
-	letter-spacing: -0.035em;
+	font-size: 20px;
+	font-weight: 600;
+	line-height: 1.25;
+	letter-spacing: -0.03em;
 }
 
 .features p,
@@ -352,10 +353,9 @@ a:hover,
 
 .example h2,
 .markdown h1 {
-	font-size: clamp(38px, 4vw, 54px);
+	font-size: clamp(36px, 3.5vw, 48px);
 	line-height: 1.1;
-	font-weight: 580;
-	letter-spacing: -0.055em;
+	text-wrap: balance;
 }
 
 .example p {
@@ -365,7 +365,7 @@ a:hover,
 .example a,
 .markdown a:not(.heading-link) {
 	color: var(--accent);
-	font-weight: 550;
+	font-weight: 500;
 	text-decoration: underline;
 	text-underline-offset: 3px;
 	text-decoration-color: #df9a86;
@@ -385,7 +385,7 @@ a:hover,
 .schema-picker button {
 	padding-block: 12px;
 	color: var(--text);
-	font: 14px var(--mono);
+	font-size: 14px;
 	border-bottom: 2px solid transparent;
 }
 
@@ -398,8 +398,6 @@ a:hover,
 .site-footer {
 	padding-block: 32px;
 	border-top: 1px solid var(--line);
-	font: 13px var(--mono);
-	color: var(--text);
 }
 
 .docs-layout {
@@ -449,17 +447,12 @@ a:hover,
 	align-items: center;
 	gap: 10px;
 	color: var(--ink);
-	font-weight: 620;
+	font-weight: 600;
 	padding: 6px 10px;
 }
 
 .docs-sidebar summary svg {
 	flex: none;
-}
-
-.docs-sidebar nav details:has([aria-current]) svg {
-	fill: #ffdcc8;
-	color: var(--accent);
 }
 
 .docs-sidebar summary::-webkit-details-marker,
@@ -471,7 +464,9 @@ a:hover,
 .page-links summary::after {
 	content: '+';
 	margin-left: auto;
-	font: 16px/1 var(--mono);
+	font-size: 16px;
+	line-height: 1;
+	font-weight: 400;
 	color: var(--text);
 }
 
@@ -488,7 +483,6 @@ a:hover,
 
 .docs-sidebar a {
 	padding-left: 36px;
-	position: relative;
 }
 
 .docs-layout nav a:hover,
@@ -500,31 +494,7 @@ a:hover,
 .page-links a:is([aria-current], :hover) {
 	color: var(--accent);
 	background: #fbeadf;
-	font-weight: 580;
-}
-
-.docs-sidebar a[aria-current]::before {
-	content: '';
-	position: absolute;
-	left: 14px;
-	top: calc(50% - 5px);
-	width: 8px;
-	height: 10px;
-	background: var(--signal);
-	clip-path: polygon(
-		0 0,
-		37% 0,
-		37% 20%,
-		67% 20%,
-		67% 40%,
-		100% 40%,
-		100% 60%,
-		67% 60%,
-		67% 80%,
-		37% 80%,
-		37% 100%,
-		0 100%
-	);
+	font-weight: 600;
 }
 
 .chapter-bar {
@@ -537,14 +507,9 @@ a:hover,
 
 .chapter-bar > span,
 .page-turns span {
-	color: var(--accent);
-	font: 600 12px/1.5 var(--mono);
-	letter-spacing: 0.09em;
-	text-transform: uppercase;
-}
-
-.chapter-bar > span:not(:empty)::before {
-	content: '/ ';
+	color: var(--text);
+	font-size: 14px;
+	font-weight: 500;
 }
 
 .page-links {
@@ -553,7 +518,6 @@ a:hover,
 
 .page-links summary {
 	padding-right: 0;
-	font-size: 13px;
 	font-weight: 500;
 }
 
@@ -580,10 +544,8 @@ a:hover,
 }
 
 .markdown h1 {
-	padding-block: 12px 24px;
-	border-bottom: 1px dashed #bbb7ad;
+	padding-top: 12px;
 	margin-bottom: 24px;
-	text-wrap: balance;
 }
 
 .markdown :is(h1, h2, h3, h4, h5, h6, strong, summary) {
@@ -594,12 +556,12 @@ a:hover,
 	margin-top: 2.4rem;
 	font-size: 28px;
 	line-height: 1.25;
-	font-weight: 610;
+	font-weight: 600;
 	letter-spacing: -0.04em;
 }
 
 .heading-link span {
-	font: 0.7em var(--mono);
+	font-size: 0.7em;
 	color: var(--accent);
 	opacity: 0;
 }
@@ -610,9 +572,9 @@ a:hover,
 }
 
 .markdown :is(h3, h4, h5, h6) {
-	font-size: 19px;
+	font-size: 20px;
 	font-weight: 600;
-	letter-spacing: -0.02em;
+	letter-spacing: -0.03em;
 	margin-top: 1.8rem;
 }
 
@@ -667,14 +629,12 @@ a:hover,
 .edit-link {
 	display: inline-block;
 	margin-top: 2.5rem;
-	font: 13px var(--mono);
-	color: var(--text);
 }
 
 .page-turns {
 	display: flex;
 	gap: 1rem;
-	border-top: 1px dashed #bbb7ad;
+	border-top: 1px solid var(--line);
 	padding-top: 1.8rem;
 	margin-top: 1.25rem;
 	font-size: 18px;
@@ -711,21 +671,13 @@ a:hover,
 	gap: 16px;
 	border-bottom: 1px solid var(--line);
 	padding: 0 7px 0 16px;
-	font: 12px var(--mono);
-	text-transform: uppercase;
+	font-size: 13px;
+	font-weight: 500;
 	color: var(--text);
 }
 
-.code-bar::before {
-	content: '';
-	order: 1;
-	flex: 1;
-	height: 9px;
-	background: repeating-linear-gradient(var(--line) 0 1px, transparent 1px 4px);
-}
-
 .code-bar .copy-button {
-	order: 2;
+	margin-left: auto;
 }
 
 .code-block > .copy-button {
@@ -1031,7 +983,6 @@ a:hover,
 
 	.markdown h1 {
 		margin-bottom: 20px;
-		font-size: 38px;
-		padding: 10px 0 18px;
+		padding-top: 10px;
 	}
 }
