@@ -88,7 +88,7 @@
     <path fill="#eb5937" stroke-width="2" d="M22 173h14v6H22z"/>
     <path stroke-width="1.7" d="M105 181h82m-5 6h4"/>
   </g>
-  <g transform="translate(236 165) scale(3.25)" stroke="none">
+  <g transform="translate(236 165) scale(2.875)" stroke="none">
     <path fill="#232325" d="M0 0h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v2H8v1h1v2h1v2H9v1H7v-1H6v-2H5v-1H3v1H2v1H1v1H0z"/>
     <path d="M1 3h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1H7v2h1v2h1v2H7v-2H6v-2H5v-2H4v1H3v1H2v1H1z"/>
   </g>
