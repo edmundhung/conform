@@ -14,6 +14,7 @@
 	--signal: #e7522d;
 	--wash: #f1eee6;
 	--line: #d6d2c9;
+	--sans: 'Geist Variable', system-ui, sans-serif;
 	--mono:
 		ui-monospace, 'SFMono-Regular', Menlo, Consolas, 'Liberation Mono',
 		monospace;
@@ -21,7 +22,7 @@
 	--gutter: clamp(22px, 5vw, 76px);
 	background: var(--paper);
 	color: var(--ink);
-	font-family: 'Geist Variable', system-ui, sans-serif;
+	font-family: var(--sans);
 	scroll-padding-top: calc(var(--header) + 78px);
 }
 
@@ -227,7 +228,7 @@ a:hover,
 .hero h1,
 .example h2,
 .markdown h1 {
-	font-family: 'Geist Pixel Variable', 'Geist Variable', system-ui, sans-serif;
+	font-family: 'Geist Pixel Variable', var(--sans);
 	font-weight: 400;
 	letter-spacing: -0.04em;
 }
@@ -235,6 +236,11 @@ a:hover,
 .hero h1 {
 	font-size: min(6vw, 80px);
 	line-height: 1.05;
+}
+
+.hero h1::first-line {
+	font-family: var(--sans);
+	font-weight: 500;
 }
 
 .hero h1 span {
