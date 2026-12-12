@@ -1,8 +1,12 @@
-import { useState } from 'react';
+import { getFormProps, getInputProps, useForm } from '@conform-to/react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import type { Route } from './+types/_index';
 import { Arrow, CopyButton, Fence, useRootLoaderData } from '~/components';
 import computer from '~/computer.svg';
+import zod from '~/demo/zod.ts?raw';
+import valibot from '~/demo/valibot.ts?raw';
+import yup from '~/demo/yup.ts?raw';
 
 export const headers: Route.HeadersFunction = () => ({
 	'Cache-Control': 'public, max-age=60',
@@ -24,25 +28,36 @@ export const meta: Route.MetaFunction = ({ matches }) => {
 const copy = {
 	en: {
 		intro:
-			'Conform brings type-safe validation to native HTML forms. Share one schema between your server and React components.',
+			'Build accessible React forms that work before JavaScript loads. Share one schema between the browser and server.',
 		start: 'Get started',
+		tryDemo: 'Try it live',
 		features: [
 			[
-				'Progressive enhancement',
-				'Start with a form that works without JavaScript. Add client-side validation when you need it.',
+				'Type-safe fields',
+				'Conform infers field names and values from your schema. Rename a field and TypeScript flags the old name.',
 			],
 			[
-				'Type-safe by default',
-				'Infer field names and values directly from your schema, from the server to your React components.',
+				'Your choice of schema',
+				'Use Zod, Valibot, or Yup to turn form data into typed values. Switch libraries without rewriting your inputs.',
 			],
 			[
-				'Accessible by design',
-				'Connect inputs, labels, and errors with helpers that handle IDs and ARIA attributes.',
+				'WebMCP for agents',
+				'Add two HTML attributes so agents in supported browsers can fill out the same form your visitors use.',
 			],
 		],
-		gist: 'Choose your schema.',
+		gist: 'Try it live.',
 		example:
-			'Switch between Zod, Valibot, and Yup to see how the validation changes. The form stays the same.',
+			'Validate the ticket count to see a string become a number. Try 6, then fix it to watch the error clear.',
+		tickets: 'Tickets',
+		validate: 'Validate',
+		hint: '1 to 5 tickets per person.',
+		range: 'Enter a whole number from 1 to 5.',
+		loading: 'Loading validator…',
+		noScript: 'Enable JavaScript to try the live example.',
+		tool: 'Validate a sample ticket count from 1 to 5 without booking anything.',
+		unavailable: 'Could not load the validator. Refresh the page to try again.',
+		show: 'Show full example',
+		hide: 'Show less',
 		tutorial: 'Follow the tutorial',
 		schema: 'Schema library',
 	},
@@ -50,39 +65,40 @@ const copy = {
 		intro:
 			'Conform は、Web 標準に基づいて HTML フォームを段階的に強化する、React のための型安全なフォームバリデーションライブラリです。',
 		start: 'はじめる',
+		tryDemo: 'デモを試す',
 		features: [
 			[
-				'段階的な機能強化',
-				'JavaScript なしでも動作する HTML フォームから始めて、必要に応じてクライアント側のバリデーションを追加できます。',
+				'型安全なフィールド',
+				'フィールド名と値の型をスキーマから推論します。名前を変更すると、修正が必要な箇所を TypeScript が教えてくれます。',
 			],
 			[
-				'型安全なフォーム',
-				'サーバーから React コンポーネントまで、スキーマからフィールド名と値の型を直接推論します。',
+				'選べるスキーマ',
+				'Zod、Valibot、Yup でフォームデータを型付きの値に変換できます。ライブラリを切り替えても、入力欄はそのままです。',
 			],
 			[
-				'アクセシビリティ',
-				'組み込みのヘルパーが ID と ARIA 属性を設定し、ラベル、入力欄、エラーメッセージを関連付けます。',
+				'WebMCP とエージェント',
+				'HTML 属性を 2 つ追加するだけで、対応ブラウザでは AI エージェントもユーザーと同じフォームに入力できます。',
 			],
 		],
-		gist: 'お好みのスキーマで。',
+		gist: '試してみよう。',
 		example:
-			'クライアントとサーバーで同じバリデーションルールを使えます。ライブラリを選択すると、Conform での使い方を確認できます。',
+			'HTML フォームの文字列がスキーマによって数値に変換されます。6 を入力してエラーも確認してみましょう。',
+		tickets: 'チケットの枚数',
+		validate: '確認する',
+		hint: 'お一人様 1〜5 枚まで。',
+		range: '1 から 5 までの整数を入力してください。',
+		loading: '読み込み中…',
+		noScript: 'デモを試すには JavaScript を有効にしてください。',
+		tool: 'チケットの枚数が 1 から 5 までかを確認する例です。予約は行いません。',
+		unavailable: '読み込めませんでした。ページを再読み込みしてください。',
+		show: 'コード全体を表示',
+		hide: '折りたたむ',
 		tutorial: 'チュートリアルへ',
 		schema: 'スキーマライブラリ',
 	},
 };
 
 const features = [
-	{
-		to: '/validation',
-		icon: (
-			<>
-				<path d="M1 5h30v22H1zM1 11h30M4 8h2m2 0h2m3 0h15" />
-				<path d="M33 12v17H4" />
-				<path stroke="var(--signal)" d="M10 19h12m-6-5v10M32 5h8m-4-4v8" />
-			</>
-		),
-	},
 	{
 		to: '/api/react/useForm',
 		icon: (
@@ -97,61 +113,157 @@ const features = [
 		),
 	},
 	{
-		to: '/accessibility',
+		to: '#the-gist',
 		icon: (
 			<>
-				<path d="M1 9h36v18H1zM39 12v17H3M19 9V5h10V1h-6" />
-				<path d="M4 13h30M4 17h30" strokeDasharray="3 2" />
-				<path d="M4 22h4m21 0h5" />
-				<path stroke="var(--signal)" strokeWidth="3" d="M10 21.5h17" />
+				<path d="M1 5h30v22H1zM1 11h30M4 8h2m2 0h2m3 0h15M33 12v17H4" />
+				<path d="M12 15H9v3H7v2h2v3h3m8 0h3v-3h2v-2h-2v-3h-3" />
+				<path stroke="var(--signal)" d="M32 5h8m-4-4v8M14 19h4" />
+			</>
+		),
+	},
+	{
+		to: 'https://developer.chrome.com/docs/ai/webmcp/declarative-api',
+		icon: (
+			<>
+				<path d="M5 9h28v18H5zM35 12v17H8M1 15v7m38-7v7M19 5v4M14 23h10" />
+				<path
+					stroke="var(--signal)"
+					strokeWidth="4"
+					d="M13 14v5m12-5v5M19 1v5"
+				/>
 			</>
 		),
 	},
 ];
 
 const schemas = {
-	Zod: `import { parseWithZod } from '@conform-to/zod/v4';
-import { z } from 'zod';
-
-const schema = z.object({ email: z.email() });`,
-	Valibot: `import { parseWithValibot } from '@conform-to/valibot';
-import * as v from 'valibot';
-
-const schema = v.object({
-  email: v.pipe(v.string(), v.email()),
-});`,
-	Yup: `import { parseWithYup } from '@conform-to/yup';
-import * as yup from 'yup';
-
-const schema = yup.object({
-  email: yup.string().email().required(),
-});`,
+	Zod: { code: zod, load: () => import('~/demo/zod') },
+	Valibot: { code: valibot, load: () => import('~/demo/valibot') },
+	Yup: { code: yup, load: () => import('~/demo/yup') },
 };
+
+type Library = keyof typeof schemas;
+type Validator = Awaited<ReturnType<(typeof schemas)[Library]['load']>>;
+
+function TicketForm({ library }: { library: Library }) {
+	const { language } = useRootLoaderData();
+	const text = language.code === 'ja' ? copy.ja : copy.en;
+	const [loaded, setLoaded] = useState<{
+		library: Library;
+		validator: Validator | null;
+	}>();
+	const validator = loaded?.library === library ? loaded.validator : undefined;
+	const [result, setResult] = useState<number>();
+	const [form, { tickets }] = useForm({
+		defaultValue: { tickets: 2 },
+		shouldValidate: validator ? 'onInput' : 'onSubmit',
+		onValidate: validator?.onValidate,
+		onSubmit(event, { submission }) {
+			event.preventDefault();
+			if (submission?.status === 'success') {
+				setResult(submission.value.tickets);
+			}
+		},
+	});
+	const tool = { toolname: 'validateTickets', tooldescription: text.tool };
+
+	useEffect(() => {
+		let active = true;
+		setResult(undefined);
+		schemas[library].load().then(
+			(module) => active && setLoaded({ library, validator: module }),
+			() => active && setLoaded({ library, validator: null }),
+		);
+		return () => {
+			active = false;
+		};
+	}, [library]);
+
+	return (
+		<form
+			{...getFormProps(form)}
+			{...(validator && tool)}
+			onSubmitCapture={(event) => event.preventDefault()}
+			className="ticket-form"
+		>
+			<label htmlFor={tickets.id}>{text.tickets}</label>
+			<fieldset disabled={!validator}>
+				<input
+					{...getInputProps(tickets, { type: 'number' })}
+					min={1}
+					max={5}
+					required
+					onInput={() => setResult(undefined)}
+				/>
+				<button type="submit" className="get-started">
+					{text.validate} <Arrow />
+				</button>
+			</fieldset>
+			<div role="status" id={tickets.errorId}>
+				<noscript>{text.noScript}</noscript>
+				{validator === undefined ? (
+					<span className="loading">{text.loading}</span>
+				) : validator === null ? (
+					<span>{text.unavailable}</span>
+				) : tickets.errors ? (
+					<span>{text.range}</span>
+				) : result !== undefined ? (
+					<code>
+						{JSON.stringify(tickets.value)} <b>string</b> <Arrow /> {result}{' '}
+						<b>number</b>
+					</code>
+				) : (
+					text.hint
+				)}
+			</div>
+		</form>
+	);
+}
 
 function Example() {
 	const { language } = useRootLoaderData();
 	const text = language.code === 'ja' ? copy.ja : copy.en;
-	const [library, setLibrary] = useState<keyof typeof schemas>('Zod');
-	const code = `import {
-  useForm,
-  getFormProps,
-  getInputProps,
-} from '@conform-to/react';
-${schemas[library]}
+	const [library, setLibrary] = useState<Library>('Zod');
+	const [expanded, setExpanded] = useState(false);
+	const schema = schemas[library].code.trim().replaceAll('\t', '  ');
+	const code = `import { useState } from 'react';
+import { useForm, getFormProps, getInputProps } from '@conform-to/react';
+${schema}
 
-export default function EmailForm() {
-  const [form, { email }] = useForm({
-    onValidate({ formData }) {
-      return parseWith${library}(formData, { schema });
+export default function TicketForm() {
+  const [result, setResult] = useState<number>();
+  const [form, { tickets }] = useForm({
+    defaultValue: { tickets: 2 },
+    shouldValidate: 'onInput',
+    onValidate,
+    onSubmit(event, { submission }) {
+      event.preventDefault();
+      if (submission?.status === 'success') {
+        setResult(submission.value.tickets);
+      }
     },
   });
 
+  const tool = {
+    toolname: 'validateTickets',
+    tooldescription: 'Validate a ticket count from 1 to 5.',
+  };
+
   return (
-    <form method="post" {...getFormProps(form)}>
-      <label htmlFor={email.id}>Email</label>
-      <input {...getInputProps(email, { type: 'email' })} />
-      <div id={email.errorId}>{email.errors}</div>
-      <button>Submit</button>
+    <form {...getFormProps(form)} {...tool}>
+      <label htmlFor={tickets.id}>Tickets</label>
+      <input
+        {...getInputProps(tickets, { type: 'number' })}
+        min={1} max={5} required
+        onInput={() => setResult(undefined)}
+      />
+      <button>Validate</button>
+      <div role="status" id={tickets.errorId}>
+        {tickets.errors ?? (result !== undefined && (
+          <code>{JSON.stringify(tickets.value)} string → {result} number</code>
+        ))}
+      </div>
     </form>
   );
 }`;
@@ -161,16 +273,21 @@ export default function EmailForm() {
 			<div>
 				<h2>{text.gist}</h2>
 				<p>{text.example}</p>
+				<TicketForm library={library} />
 				<Link to="/tutorial">
 					{text.tutorial} <Arrow />
 				</Link>
 			</div>
-			<Fence
-				language="tsx"
-				toolbar={
-					<div className="schema-picker" role="group" aria-label={text.schema}>
-						{(Object.keys(schemas) as Array<keyof typeof schemas>).map(
-							(name) => (
+			<div className="demo-code">
+				<Fence
+					language="tsx"
+					toolbar={
+						<div
+							className="schema-picker"
+							role="group"
+							aria-label={text.schema}
+						>
+							{(Object.keys(schemas) as Library[]).map((name) => (
 								<button
 									key={name}
 									type="button"
@@ -179,13 +296,22 @@ export default function EmailForm() {
 								>
 									{name}
 								</button>
-							),
-						)}
-					</div>
-				}
-			>
-				{code}
-			</Fence>
+							))}
+						</div>
+					}
+				>
+					{expanded ? code : schema}
+				</Fence>
+				<button
+					type="button"
+					className="toggle-code"
+					aria-expanded={expanded}
+					onClick={() => setExpanded(!expanded)}
+				>
+					<span aria-hidden>{expanded ? '−' : '+'}</span>
+					{expanded ? text.hide : text.show}
+				</button>
+			</div>
 		</section>
 	);
 }
@@ -207,7 +333,12 @@ export default function Index() {
 						<span aria-hidden>&lt;</span>HTML<span aria-hidden>&gt;</span>
 						{japanese ? ' らしく。' : ' way.'}
 					</h1>
-					<p>{text.intro}</p>
+					<p>
+						{text.intro}{' '}
+						<a href="#the-gist">
+							{text.tryDemo} <Arrow />
+						</a>
+					</p>
 					<div className="hero-actions flex flex-wrap items-center gap-4">
 						<Link to="/installation" className="get-started">
 							{text.start}

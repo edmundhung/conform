@@ -270,6 +270,16 @@ a:hover,
 	width: 100%;
 }
 
+.hero p a {
+	white-space: nowrap;
+}
+
+.hero p svg {
+	display: inline-block;
+	vertical-align: -0.1em;
+	transform: rotate(90deg);
+}
+
 .get-started,
 .install-command {
 	height: 48px;
@@ -372,7 +382,7 @@ a:hover,
 }
 
 .example {
-	grid-template-columns: 0.9fr 1.6fr;
+	grid-template-columns: 1fr 1.55fr;
 }
 
 .example h2,
@@ -383,7 +393,98 @@ a:hover,
 }
 
 .example p {
-	margin: 20px 0;
+	margin: 16px 0 24px;
+	max-width: 44ch;
+	text-wrap: pretty;
+}
+
+.ticket-form {
+	max-width: 350px;
+	margin-bottom: 14px;
+}
+
+.ticket-form label {
+	font-weight: 500;
+}
+
+.ticket-form fieldset {
+	display: flex;
+	gap: 12px;
+	min-width: 0;
+	margin-top: 8px;
+}
+
+.ticket-form input {
+	min-width: 0;
+	flex: 1;
+	border: 1px solid var(--text);
+	border-radius: 2px;
+	font-family: var(--mono);
+}
+
+.ticket-form input:focus {
+	border-color: var(--ink);
+	box-shadow: 0 0 0 1px var(--ink);
+}
+
+.ticket-form input[aria-invalid] {
+	border-color: var(--accent);
+	box-shadow: 0 0 0 1px var(--accent);
+}
+
+.ticket-form [role='status'] {
+	min-height: 2.5em;
+	padding-top: 10px;
+	font-size: 14px;
+	color: var(--text);
+}
+
+.ticket-form [role='status'] span:not(.loading),
+.ticket-form code svg {
+	color: var(--accent);
+}
+
+@media (scripting: none) {
+	.ticket-form .loading {
+		display: none;
+	}
+}
+
+.ticket-form code {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	color: var(--ink);
+}
+
+.ticket-form code b {
+	font-weight: 400;
+	color: #785082;
+}
+
+.demo-code {
+	min-width: 0;
+}
+
+.toggle-code {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	width: 100%;
+	padding-block: 10px;
+	border: 1px solid var(--line);
+	border-top: 0;
+	font-size: 14px;
+}
+
+.toggle-code span {
+	font: 20px/1 var(--pixel);
+	color: var(--accent);
+}
+
+.toggle-code:hover {
+	background: var(--wash);
 }
 
 .example a svg,
@@ -392,6 +493,7 @@ a:hover,
 	vertical-align: -0.15em;
 }
 
+.hero p a,
 .example a,
 .markdown a:not(.heading-link) {
 	color: var(--accent);
@@ -401,6 +503,7 @@ a:hover,
 	text-decoration-color: #db9c90;
 }
 
+.hero p a:hover,
 .example a:hover,
 .markdown a:not(.heading-link):hover {
 	text-decoration-color: currentColor;
@@ -966,6 +1069,11 @@ a:hover,
 }
 
 @media (max-width: 580px) {
+	.demo-code pre code {
+		white-space: pre-wrap !important;
+		overflow-wrap: anywhere;
+	}
+
 	.code-block .linenumber {
 		display: none !important;
 	}
