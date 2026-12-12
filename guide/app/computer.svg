@@ -77,12 +77,12 @@
     <g transform="translate(46 37)" stroke-width="2">
       <path fill="#232325" stroke="none" d="M6 6h113v83H6z"/>
       <rect stroke-width="2.6" width="112" height="82"/>
-      <path d="M0 13h112M5 4h5v5H5zM14 5h94M14 9h94"/>
-      <path d="M10 20h92v15H10zM10 42h11v11H10z"/>
-      <path fill="#232325" stroke="none" d="M16 26h53v3H16zM31 46h40v3H31z"/>
-      <path stroke="#eb5937" stroke-width="2.6" fill="none" d="M87 26l4 4 7-8M12 46l4 4 10-11"/>
-      <path fill="#eb5937" stroke="none" d="M10 59h92v17H10z"/>
-      <path stroke="none" d="M45 66h16v-1h-2v-2h-2v-2h3v2h2v2h2v1h2v3h-2v1h-2v2h-2v2h-3v-2h2v-2h2v-1H45z"/>
+      <path d="M0 13h112M5 4h5v5H5zM15 6.5h91"/>
+      <rect x="11" y="21" width="90" height="14"/>
+      <path fill="#232325" stroke="none" d="M17 26.5h46v3H17zM30 46.5h38v3H30z"/>
+      <path fill="#eb5937" stroke="none" d="M10 42h12v12H10zM10 60h92v14H10z"/>
+      <path stroke="#fbfbfb" fill="none" d="M12 47l3 3 5-5"/>
+      <path stroke="none" d="M42 65.5h28v3H42z"/>
     </g>
     <path fill="#232325" stroke="none" d="M109 173h76v6h-76zM16 6h8v2h-8z"/>
     <path fill="#eb5937" stroke-width="2" d="M22 173h14v6H22z"/>
