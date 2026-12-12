@@ -79,15 +79,15 @@ a:hover,
 	font-weight: 500;
 }
 
-.wordmark {
+.brand {
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	font: bold 22px/1 var(--mono);
-	letter-spacing: -0.065em;
+	font: bold 25px/1 var(--serif);
+	letter-spacing: -0.05em;
 }
 
-.wordmark img {
+.brand img {
 	margin: -5px 0 0 -3px;
 }
 
@@ -238,11 +238,8 @@ a:hover,
 
 .hero-logo {
 	display: block;
-	white-space: pre;
-	font: min(1.7vw, 24px)/1 var(--mono);
-	letter-spacing: 0;
-	margin-bottom: 22px;
-	color: var(--ink);
+	width: min(56vw, 695px);
+	margin: 0 auto 24px;
 }
 
 .hero p {
@@ -940,13 +937,13 @@ a:hover,
 		display: none !important;
 	}
 
-	.wordmark {
-		font-size: 18px;
+	.brand {
+		font-size: 21px;
 		gap: 4px;
 	}
 
-	.wordmark img {
-		width: 32px;
+	.brand img {
+		width: 30px;
 	}
 
 	.header-tools {
@@ -975,8 +972,7 @@ a:hover,
 	}
 
 	.hero-logo {
-		font-size: 2.06vw;
-		margin-bottom: 24px;
+		width: 80vw;
 	}
 
 	.hero h1 {

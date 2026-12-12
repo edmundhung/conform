@@ -6,7 +6,7 @@ import {
 	MainNavigation,
 } from '~/components';
 import { Search } from '~/search';
-import hiker from '~/hiker.svg';
+import logo from '~/logo.svg';
 import { allLanguages, getLanguage } from '~/util';
 
 const menus: { [code: string]: Menu[] } = {
@@ -272,8 +272,8 @@ function Header({ chapter }: { chapter?: Menu }) {
 	return (
 		<header className="site-header">
 			<div className="shell flex items-center">
-				<Link to="/" className="wordmark" aria-label="Conform">
-					<img src={hiker} width="40" height="40" alt="" />
+				<Link to="/" className="brand">
+					<img src={logo} width="36" height="36" alt="" />
 					Conform
 				</Link>
 				<nav className="header-nav" aria-label={japanese ? 'メイン' : 'Main'}>

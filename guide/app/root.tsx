@@ -10,11 +10,15 @@ import {
 } from 'react-router';
 import type { Route } from './+types/root';
 import { Guide } from '~/layout';
+import logo from '~/logo.svg';
 import { getMetadata } from '~/util';
 import stylesUrl from '~/styles.css?url';
 
 export const links: Route.LinksFunction = () => {
-	return [{ rel: 'stylesheet', href: stylesUrl }];
+	return [
+		{ rel: 'stylesheet', href: stylesUrl },
+		{ rel: 'icon', type: 'image/svg+xml', href: logo },
+	];
 };
 
 export function loader({ context }: Route.LoaderArgs) {

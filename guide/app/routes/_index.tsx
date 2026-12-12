@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import type { Route } from './+types/_index';
 import { CopyButton, Fence, useRootLoaderData } from '~/components';
 import hiker from '~/hiker.svg';
-import { logo } from '~/util';
+import wordmark from '~/wordmark.svg';
 
 export const headers: Route.HeadersFunction = () => ({
 	'Cache-Control': 'public, max-age=60',
@@ -206,9 +206,13 @@ export default function Index() {
 				<div className="hero-copy shell">
 					<h1>
 						<span className="sr-only">Conform: </span>
-						<span className="hero-logo" aria-hidden>
-							{logo}
-						</span>
+						<img
+							className="hero-logo"
+							src={wordmark}
+							width="220"
+							height="43"
+							alt=""
+						/>
 						{japanese ? (
 							'React フォームを HTML らしく。'
 						) : (

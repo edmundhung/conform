@@ -11,4 +11,6 @@
   <path fill="#ffa86b" d="M20 20h3v2h-3zm10 0h3v2h-3z"/>
   <path fill="#fffdee" d="M12 23h4v3h-4zm22 2h3v2h-3z"/>
   <path fill="#193e32" d="M9 21h7v2h-4v3h4v2h-5v-2H9z"/>
+  <path fill="#193e32" d="M11 0h5v1h2v1h1V1h2V0h6v3h-1v1h-2v1h-4v2h-2V5h-4V4h-2V3h-1z"/>
+  <path fill="#91b359" d="M13 1h3v1h1v2h-2V3h-2zm7 2h2V1h3v2h-2v1h-3z"/>
 </svg>
