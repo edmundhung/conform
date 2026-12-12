@@ -9,9 +9,15 @@ export default defineConfig({
 		tsconfigPaths: true,
 		alias: [
 			{
-				find: /^@conform-to\/(.+)$/,
+				find: /^@conform-to\/(react|dom)(\/future)?$/,
 				replacement: fileURLToPath(
-					new URL('../packages/conform-$1/index.ts', import.meta.url),
+					new URL('../packages/conform-$1$2/index.ts', import.meta.url),
+				),
+			},
+			{
+				find: '@conform-to/zod/v4/future',
+				replacement: fileURLToPath(
+					new URL('../packages/conform-zod/v4/future.ts', import.meta.url),
 				),
 			},
 		],

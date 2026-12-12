@@ -1,24 +1,42 @@
-import { getFormProps, getInputProps, useForm } from '@conform-to/react';
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router';
+import { useState } from 'react';
+import { data, Link } from 'react-router';
 import type { Route } from './+types/_index';
 import { Arrow, CopyButton, Fence, useRootLoaderData } from '~/components';
 import computer from '~/computer.svg';
-import zod from '~/demo/zod.ts?raw';
-import valibot from '~/demo/valibot.ts?raw';
-import yup from '~/demo/yup.ts?raw';
+import { TicketForm } from '~/demo/form';
+import formSource from '~/demo/form.tsx?raw';
+import { messages } from '~/demo/messages';
+import { ticketPrice } from '~/demo/schema';
+import schemaSource from '~/demo/schema.ts?raw';
+import { checkTickets } from '~/demo/server';
+import serverSource from '~/demo/server.ts?raw';
+import { getMetadata } from '~/util';
 
-export const headers: Route.HeadersFunction = () => ({
-	'Cache-Control': 'public, max-age=60',
-	'Cloudflare-CDN-Cache-Control': 'max-age=3600',
-});
+export const headers: Route.HeadersFunction = ({
+	actionHeaders,
+	errorHeaders,
+}) =>
+	actionHeaders.has('Cache-Control') || errorHeaders
+		? new Headers({ 'Cache-Control': 'no-store' })
+		: {
+				'Cache-Control': 'public, max-age=60',
+				'Cloudflare-CDN-Cache-Control': 'max-age=3600',
+			};
+
+export async function action({ request, context }: Route.ActionArgs) {
+	const { language } = getMetadata(context);
+	const text = language.code === 'ja' ? messages.ja : messages.en;
+	const result = checkTickets(await request.formData(), text);
+
+	return data(result, { headers: { 'Cache-Control': 'no-store' } });
+}
 
 export const meta: Route.MetaFunction = ({ matches }) => {
 	const japanese = matches[0].loaderData?.language.code === 'ja';
 	return [
 		{
 			title: japanese
-				? 'Conform | React のためのフォームバリデーション'
+				? 'Conform | React フォームを HTML らしく。'
 				: 'Conform | React forms, the HTML way',
 		},
 		{ name: 'description', content: japanese ? copy.ja.intro : copy.en.intro },
@@ -28,90 +46,89 @@ export const meta: Route.MetaFunction = ({ matches }) => {
 const copy = {
 	en: {
 		intro:
-			'Build accessible React forms that work before JavaScript loads. Share one schema between the browser and server.',
+			'Conform is a type-safe form library for React. Use native HTML inputs and share validation between browser and server, without managing every field in React state.',
 		start: 'Get started',
 		tryDemo: 'Try it live',
 		features: [
 			[
-				'Type-safe fields',
-				'Conform infers field names and values from your schema. Rename a field and TypeScript flags the old name.',
+				'HTML first',
+				'Start with a form that submits before JavaScript loads. Add instant feedback and live updates when React takes over.',
 			],
 			[
-				'Your choice of schema',
-				'Use Zod, Valibot, or Yup to turn form data into typed values. Switch libraries without rewriting your inputs.',
+				'Types from your schema',
+				'Conform infers field names and submission types from Zod, Valibot, or any library that implements Standard Schema.',
 			],
 			[
-				'WebMCP for agents',
-				'Add two HTML attributes so agents in supported browsers can fill out the same form your visitors use.',
+				'Client and server together',
+				'Check the format of an email in the browser and whether it’s taken on the server. Both errors appear next to the same input.',
 			],
 		],
-		gist: 'Try it live.',
+		gist: 'Try it yourself.',
 		example:
-			'Validate the ticket count to see a string become a number. Try 6, then fix it to watch the error clear.',
-		tickets: 'Tickets',
-		validate: 'Validate',
-		hint: '1 to 5 tickets per person.',
-		range: 'Enter a whole number from 1 to 5.',
-		loading: 'Loading validator…',
-		noScript: 'Enable JavaScript to try the live example.',
-		tool: 'Validate a sample ticket count from 1 to 5 without booking anything.',
-		unavailable: 'Could not load the validator. Refresh the page to try again.',
-		show: 'Show full example',
+			'Enter 6 tickets to see an instant error. Submit 4 to check availability on the server, then try 2 to complete the reservation.',
+		code: 'Example code',
+		tabs: ['React', 'Schema', 'Server'],
+		show: 'Show full component',
 		hide: 'Show less',
+		more: 'Beyond the basics.',
 		tutorial: 'Follow the tutorial',
-		schema: 'Schema library',
+		guides: [
+			['Dynamic fields', 'Add, remove, and reorder items in a list.'],
+			['Multi-step forms', 'Keep values as you move between steps.'],
+			['Custom controls', 'Connect your own components to native forms.'],
+			[
+				'WebMCP for agents',
+				'Let agents fill out the same form in supported browsers.',
+			],
+		],
 	},
 	ja: {
 		intro:
-			'Conform は、Web 標準に基づいて HTML フォームを段階的に強化する、React のための型安全なフォームバリデーションライブラリです。',
+			'Conform は React のための型安全なフォームライブラリです。HTML 標準の入力欄を使い、クライアントとサーバーでバリデーションを共有できます。入力のたびに React で値を管理する必要はありません。',
 		start: 'はじめる',
 		tryDemo: 'デモを試す',
 		features: [
 			[
-				'型安全なフィールド',
-				'フィールド名と値の型をスキーマから推論します。名前を変更すると、修正が必要な箇所を TypeScript が教えてくれます。',
+				'HTML からはじめる',
+				'JavaScript の読み込み前でも送信できるフォームに、React で入力時のエラー表示やリアルタイムの更新を加えられます。',
 			],
 			[
-				'選べるスキーマ',
-				'Zod、Valibot、Yup でフォームデータを型付きの値に変換できます。ライブラリを切り替えても、入力欄はそのままです。',
+				'スキーマから型を推論',
+				'Zod や Valibot などの Standard Schema 対応スキーマを useForm に渡すと、フィールド名や送信する値の型を推論できます。',
 			],
 			[
-				'WebMCP とエージェント',
-				'HTML 属性を 2 つ追加するだけで、対応ブラウザでは AI エージェントもユーザーと同じフォームに入力できます。',
+				'クライアントとサーバーの連携',
+				'メールアドレスの形式はブラウザで、登録済みかどうかはサーバーで確認。どちらのエラーも同じ入力欄のそばに表示できます。',
 			],
 		],
 		gist: '試してみよう。',
 		example:
-			'HTML フォームの文字列がスキーマによって数値に変換されます。6 を入力してエラーも確認してみましょう。',
-		tickets: 'チケットの枚数',
-		validate: '確認する',
-		hint: 'お一人様 1〜5 枚まで。',
-		range: '1 から 5 までの整数を入力してください。',
-		loading: '読み込み中…',
-		noScript: 'デモを試すには JavaScript を有効にしてください。',
-		tool: 'チケットの枚数が 1 から 5 までかを確認する例です。予約は行いません。',
-		unavailable: '読み込めませんでした。ページを再読み込みしてください。',
-		show: 'コード全体を表示',
+			'6 枚と入力してブラウザでのエラーを確認しましょう。次に 4 枚で送信するとサーバーが残り枚数を確認します。2 枚なら予約できます。',
+		code: 'サンプルコード',
+		tabs: ['React', 'スキーマ', 'サーバー'],
+		show: 'コンポーネント全体を表示',
 		hide: '折りたたむ',
+		more: 'さらに詳しく。',
 		tutorial: 'チュートリアルへ',
-		schema: 'スキーマライブラリ',
+		guides: [
+			['動的なフィールド', 'リストの項目を追加、削除、並べ替えできます。'],
+			[
+				'複数ステップのフォーム',
+				'ステップを移動しても入力した値を保持できます。',
+			],
+			[
+				'カスタムコントロール',
+				'独自のコンポーネントを HTML フォームと連携できます。',
+			],
+			[
+				'WebMCP とエージェント',
+				'対応ブラウザでは AI エージェントも同じフォームに入力できます。',
+			],
+		],
 	},
 };
 
 const features = [
-	{
-		to: '/api/react/useForm',
-		icon: (
-			<>
-				<path d="M11 5H1v22h10m14 0h10V5H25M3 8v17m34-17v21H27" />
-				<path
-					fill="var(--signal)"
-					stroke="none"
-					d="M8 14h4v3h3v2h2v-3h3v-3h3v-3h3V8h4v5h-3v3h-3v3h-3v3h-3v3h-4v-3h-3v-3H8z"
-				/>
-			</>
-		),
-	},
 	{
 		to: '#the-gist',
 		icon: (
@@ -123,10 +140,62 @@ const features = [
 		),
 	},
 	{
+		to: '/api/react/future/useForm',
+		icon: (
+			<>
+				<path d="M11 5H1v22h10m14 0h10V5H25M3 8v17h8M37 8v21H27" />
+				<path
+					fill="var(--signal)"
+					stroke="none"
+					d="M8 14h4v3h3v2h2v-3h3v-3h3v-3h3V8h4v5h-3v3h-3v3h-3v3h-3v3h-4v-3h-3v-3H8z"
+				/>
+			</>
+		),
+	},
+	{
+		to: '/api/react/future/report',
+		icon: (
+			<>
+				<path d="M1 6h16v13H1zM5 23h8m-4-4v4M24 6h15v8H24zM24 18h15v8H24zM27 10h3m-3 12h3" />
+				<path stroke="var(--signal)" d="M9 26v3h11V3h11v3m2 4h3m-3 12h3" />
+			</>
+		),
+	},
+];
+
+const guides = [
+	{
+		to: '/api/react/future/useIntent',
+		icon: (
+			<>
+				<path d="M1 3h4v4H1zM9 5h21M1 13h4v4H1zM9 15h15M1 23h4v4H1zM9 25h10" />
+				<path stroke="var(--signal)" d="M27 24h12m-6-6v12" />
+			</>
+		),
+	},
+	{
+		to: '/api/react/future/PreserveBoundary',
+		icon: (
+			<>
+				<path d="M1 3h24v18H1zM5 7h9M5 11h15M5 15h11M7 25h22V7m-16 22h20V11" />
+				<path stroke="var(--signal)" d="M18 7h3m13 21h6" />
+			</>
+		),
+	},
+	{
+		to: '/api/react/future/useControl',
+		icon: (
+			<>
+				<path d="M1 8h7m10 0h19M8 3h10v10H8zM1 23h20m10 0h6" />
+				<path stroke="var(--signal)" d="M21 18h10v10H21z" />
+			</>
+		),
+	},
+	{
 		to: 'https://developer.chrome.com/docs/ai/webmcp/declarative-api',
 		icon: (
 			<>
-				<path d="M5 9h28v18H5zM35 12v17H8M1 15v7m38-7v7M19 5v4M14 23h10" />
+				<path d="M5 9h28v18H5zM35 12v17H8M1 15v7m38-7v7M19 1v5M14 23h10" />
 				<path
 					stroke="var(--signal)"
 					strokeWidth="4"
@@ -137,162 +206,72 @@ const features = [
 	},
 ];
 
-const schemas = {
-	Zod: { code: zod, load: () => import('~/demo/zod') },
-	Valibot: { code: valibot, load: () => import('~/demo/valibot') },
-	Yup: { code: yup, load: () => import('~/demo/yup') },
-};
-
-type Library = keyof typeof schemas;
-type Validator = Awaited<ReturnType<(typeof schemas)[Library]['load']>>;
-
-function TicketForm({ library }: { library: Library }) {
-	const { language } = useRootLoaderData();
-	const text = language.code === 'ja' ? copy.ja : copy.en;
-	const [loaded, setLoaded] = useState<{
-		library: Library;
-		validator: Validator | null;
-	}>();
-	const validator = loaded?.library === library ? loaded.validator : undefined;
-	const [result, setResult] = useState<number>();
-	const [form, { tickets }] = useForm({
-		defaultValue: { tickets: 2 },
-		shouldValidate: validator ? 'onInput' : 'onSubmit',
-		onValidate: validator?.onValidate,
-		onSubmit(event, { submission }) {
-			event.preventDefault();
-			if (submission?.status === 'success') {
-				setResult(submission.value.tickets);
-			}
-		},
-	});
-	const tool = { toolname: 'validateTickets', tooldescription: text.tool };
-
-	useEffect(() => {
-		let active = true;
-		setResult(undefined);
-		schemas[library].load().then(
-			(module) => active && setLoaded({ library, validator: module }),
-			() => active && setLoaded({ library, validator: null }),
-		);
-		return () => {
-			active = false;
-		};
-	}, [library]);
-
+function Icon({ children }: { children: React.ReactNode }) {
 	return (
-		<form
-			{...getFormProps(form)}
-			{...(validator && tool)}
-			onSubmitCapture={(event) => event.preventDefault()}
-			className="ticket-form"
+		<svg
+			viewBox="0 0 40 32"
+			width="40"
+			height="32"
+			fill="none"
+			stroke="currentColor"
+			strokeWidth="2"
+			shapeRendering="crispEdges"
+			aria-hidden
 		>
-			<label htmlFor={tickets.id}>{text.tickets}</label>
-			<fieldset disabled={!validator}>
-				<input
-					{...getInputProps(tickets, { type: 'number' })}
-					min={1}
-					max={5}
-					required
-					onInput={() => setResult(undefined)}
-				/>
-				<button type="submit" className="get-started">
-					{text.validate} <Arrow />
-				</button>
-			</fieldset>
-			<div role="status" id={tickets.errorId}>
-				<noscript>{text.noScript}</noscript>
-				{validator === undefined ? (
-					<span className="loading">{text.loading}</span>
-				) : validator === null ? (
-					<span>{text.unavailable}</span>
-				) : tickets.errors ? (
-					<span>{text.range}</span>
-				) : result !== undefined ? (
-					<code>
-						{JSON.stringify(tickets.value)} <b>string</b> <Arrow /> {result}{' '}
-						<b>number</b>
-					</code>
-				) : (
-					text.hint
-				)}
-			</div>
-		</form>
+			{children}
+		</svg>
 	);
 }
 
-function Example() {
-	const { language } = useRootLoaderData();
-	const text = language.code === 'ja' ? copy.ja : copy.en;
-	const [library, setLibrary] = useState<Library>('Zod');
+const sources = [formSource, schemaSource, serverSource].map((code) =>
+	code.trim().replaceAll('\t', '  '),
+);
+
+function Example({ locale }: { locale: keyof typeof copy }) {
+	const text = copy[locale];
+	const [tab, setTab] = useState(0);
 	const [expanded, setExpanded] = useState(false);
-	const schema = schemas[library].code.trim().replaceAll('\t', '  ');
-	const code = `import { useState } from 'react';
-import { useForm, getFormProps, getInputProps } from '@conform-to/react';
-${schema}
+	const preview = `const { form, fields } = useForm(schema, {
+  lastResult,
+  shouldValidate: 'onInput',
+});
+const { email, tickets } = fields;
+const total = useFormData(form.id, (data) =>
+  Number(data.get(tickets.name)) * ${ticketPrice},
+);
 
-export default function TicketForm() {
-  const [result, setResult] = useState<number>();
-  const [form, { tickets }] = useForm({
-    defaultValue: { tickets: 2 },
-    shouldValidate: 'onInput',
-    onValidate,
-    onSubmit(event, { submission }) {
-      event.preventDefault();
-      if (submission?.status === 'success') {
-        setResult(submission.value.tickets);
-      }
-    },
-  });
-
-  const tool = {
-    toolname: 'validateTickets',
-    tooldescription: 'Validate a ticket count from 1 to 5.',
-  };
-
-  return (
-    <form {...getFormProps(form)} {...tool}>
-      <label htmlFor={tickets.id}>Tickets</label>
-      <input
-        {...getInputProps(tickets, { type: 'number' })}
-        min={1} max={5} required
-        onInput={() => setResult(undefined)}
-      />
-      <button>Validate</button>
-      <div role="status" id={tickets.errorId}>
-        {tickets.errors ?? (result !== undefined && (
-          <code>{JSON.stringify(tickets.value)} string → {result} number</code>
-        ))}
-      </div>
-    </form>
-  );
-}`;
+return (
+  <form method="post" {...form.props}>
+    <input type="email" name={email.name} />
+    {email.errors}
+    <input type="number" name={tickets.name} />
+    {tickets.errors}
+    <output>\${total}</output>
+    <button>${messages[locale].reserve}</button>
+  </form>
+);`;
 
 	return (
 		<section id="the-gist" className="example shell">
 			<div>
 				<h2>{text.gist}</h2>
 				<p>{text.example}</p>
-				<TicketForm library={library} />
-				<Link to="/tutorial">
-					{text.tutorial} <Arrow />
-				</Link>
+				<TicketForm text={messages[locale]} />
 			</div>
-			<div className="demo-code">
+			<div className="demo-code" data-expanded={expanded}>
 				<Fence
 					language="tsx"
 					toolbar={
-						<div
-							className="schema-picker"
-							role="group"
-							aria-label={text.schema}
-						>
-							{(Object.keys(schemas) as Library[]).map((name) => (
+						<div className="source-picker" role="group" aria-label={text.code}>
+							{text.tabs.map((name, index) => (
 								<button
 									key={name}
 									type="button"
-									aria-pressed={library === name}
-									onClick={() => setLibrary(name)}
+									aria-pressed={index === tab}
+									onClick={() => {
+										setTab(index);
+										setExpanded(false);
+									}}
 								>
 									{name}
 								</button>
@@ -300,26 +279,36 @@ export default function TicketForm() {
 						</div>
 					}
 				>
-					{expanded ? code : schema}
+					{tab === 0 && !expanded ? preview : sources[tab]}
 				</Fence>
-				<button
-					type="button"
-					className="toggle-code"
-					aria-expanded={expanded}
-					onClick={() => setExpanded(!expanded)}
-				>
-					<span aria-hidden>{expanded ? '−' : '+'}</span>
-					{expanded ? text.hide : text.show}
-				</button>
+				{tab === 0 && (
+					<button
+						type="button"
+						className="toggle-code"
+						aria-expanded={expanded}
+						onClick={() => setExpanded(!expanded)}
+					>
+						<span aria-hidden>{expanded ? '−' : '+'}</span>
+						{expanded ? text.hide : text.show}
+					</button>
+				)}
 			</div>
 		</section>
 	);
 }
 
+function guideLink(path: string, japanese: boolean) {
+	if (japanese && path.startsWith('/api/') && !path.endsWith('/useControl')) {
+		return `https://conform.guide${path}`;
+	}
+	return path;
+}
+
 export default function Index() {
 	const { language } = useRootLoaderData();
 	const japanese = language.code === 'ja';
-	const text = japanese ? copy.ja : copy.en;
+	const locale = japanese ? 'ja' : 'en';
+	const text = copy[locale];
 	const command = 'npm i @conform-to/react';
 
 	return (
@@ -362,26 +351,36 @@ export default function Index() {
 			<section className="features shell" id={japanese ? '特徴' : 'features'}>
 				{features.map(({ to, icon }, index) => (
 					<div key={to}>
-						<svg
-							viewBox="0 0 40 32"
-							width="40"
-							height="32"
-							fill="none"
-							stroke="currentColor"
-							strokeWidth="2"
-							shapeRendering="crispEdges"
-							aria-hidden
-						>
-							{icon}
-						</svg>
+						<Icon>{icon}</Icon>
 						<h2>
-							<Link to={to}>{text.features[index][0]}</Link>
+							<Link to={guideLink(to, japanese)}>
+								{text.features[index][0]}
+							</Link>
 						</h2>
 						<p>{text.features[index][1]}</p>
 					</div>
 				))}
 			</section>
-			<Example />
+			<Example locale={locale} />
+			<section className="more-guides shell">
+				<h2>{text.more}</h2>
+				<div>
+					{guides.map(({ to, icon }, index) => (
+						<Link key={to} to={guideLink(to, japanese)}>
+							<Icon>{icon}</Icon>
+							<div>
+								<h3>
+									{text.guides[index][0]} <Arrow />
+								</h3>
+								<p>{text.guides[index][1]}</p>
+							</div>
+						</Link>
+					))}
+				</div>
+				<Link className="tutorial" to="/tutorial">
+					{text.tutorial} <Arrow />
+				</Link>
+			</section>
 		</>
 	);
 }
