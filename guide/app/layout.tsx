@@ -1,5 +1,6 @@
 import { Link, useLocation } from 'react-router';
 import {
+	Arrow,
 	type Menu,
 	useRootLoaderData,
 	usePageLoaderData,
@@ -290,17 +291,18 @@ function Header({ chapter }: { chapter?: Menu }) {
 					<Search menus={menus[language.code]} />
 					<label className="language flex items-center">
 						<svg
-							viewBox="0 0 24 24"
+							viewBox="0 0 18 18"
 							width="18"
 							height="18"
-							fill="none"
-							stroke="currentColor"
-							strokeWidth="1.7"
+							fill="currentColor"
+							shapeRendering="crispEdges"
 							aria-hidden
 						>
-							<circle cx="12" cy="12" r="9.5" />
-							<ellipse cx="12" cy="12" rx="4.2" ry="9.5" />
-							<path d="M2.5 12h19" />
+							<path
+								fillRule="evenodd"
+								d="M6 1h6v1h2v2h2v2h1v6h-1v2h-2v2h-2v1H6v-1H4v-2H2v-2H1V6h1V4h2V2h2zM6 3v1H4v2H3v6h1v2h2v1h6v-1h2v-2h1V6h-1V4h-2V3z"
+							/>
+							<path d="M2 8h14v2H2zM7 2h1v2H7v10h1v2H7v-2H6V4h1zm4 0h-1v2h1v10h-1v2h1v-2h1V4h-1z" />
 						</svg>
 						<select
 							aria-label={japanese ? '言語' : 'Language'}
@@ -409,13 +411,17 @@ export function Guide({ children }: { children: React.ReactNode }) {
 						>
 							{previous && (
 								<Link to={previous.to} rel="prev">
-									<span>← {japanese ? '前へ' : 'Previous'}</span>
+									<span>
+										<Arrow /> {japanese ? '前へ' : 'Previous'}
+									</span>
 									{previous.title}
 								</Link>
 							)}
 							{next && (
 								<Link to={next.to} rel="next">
-									<span>{japanese ? '次へ' : 'Next'} →</span>
+									<span>
+										{japanese ? '次へ' : 'Next'} <Arrow />
+									</span>
 									{next.title}
 								</Link>
 							)}

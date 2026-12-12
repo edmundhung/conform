@@ -15,6 +15,7 @@
 	--wash: #f1eee6;
 	--line: #d6d2c9;
 	--sans: 'Geist Variable', system-ui, sans-serif;
+	--pixel: 'Geist Pixel Variable', var(--sans);
 	--mono:
 		ui-monospace, 'SFMono-Regular', Menlo, Consolas, 'Liberation Mono',
 		monospace;
@@ -41,8 +42,7 @@ kbd {
 }
 
 code,
-pre,
-.code-bar {
+pre {
 	font-family: var(--mono);
 }
 
@@ -134,7 +134,7 @@ a:hover,
 	align-items: center;
 	gap: 10px;
 	border: 1px solid var(--line);
-	border-radius: 4px;
+	border-radius: 2px;
 }
 
 .search-trigger {
@@ -148,18 +148,20 @@ a:hover,
 
 .search-trigger kbd {
 	margin-left: auto;
-	line-height: 19px;
+	font-family: var(--pixel);
+	line-height: 17px;
 	width: 20px;
 	border: 1px solid var(--line);
-	border-radius: 3px;
+	border-radius: 2px;
+	box-shadow: 0 2px var(--line);
 	background: var(--wash);
 }
 
 .search-dialog,
 .page-links nav {
-	border: 1px solid var(--line);
-	border-radius: 6px;
-	box-shadow: 0 6px 24px #2423201c;
+	border: 1px solid var(--ink);
+	border-radius: 2px;
+	box-shadow: 4px 4px var(--ink);
 	color: var(--ink);
 	background: var(--paper);
 }
@@ -177,7 +179,7 @@ a:hover,
 	flex: 1;
 	min-width: 0;
 	border: 1px solid var(--line);
-	border-radius: 4px;
+	border-radius: 2px;
 	box-shadow: none;
 }
 
@@ -228,7 +230,7 @@ a:hover,
 .hero h1,
 .example h2,
 .markdown h1 {
-	font-family: 'Geist Pixel Variable', var(--sans);
+	font-family: var(--pixel);
 	font-weight: 400;
 	letter-spacing: -0.04em;
 }
@@ -278,6 +280,7 @@ a:hover,
 	padding: 0 21px;
 	background: var(--ink);
 	border-color: var(--ink);
+	box-shadow: 3px 3px var(--signal);
 	color: var(--paper);
 	font-size: 15px;
 	font-weight: 500;
@@ -285,7 +288,13 @@ a:hover,
 
 .get-started:hover {
 	background: var(--accent);
+	border-color: var(--accent);
 	color: white;
+}
+
+.get-started:active {
+	transform: translate(3px, 3px);
+	box-shadow: none;
 }
 
 .get-started svg {
@@ -325,8 +334,8 @@ a:hover,
 	background: var(--ink);
 	color: white;
 	padding: 6px 9px;
-	border-radius: 4px;
-	font-size: 13px;
+	border-radius: 2px;
+	font: 400 13px/1.5 var(--sans);
 	white-space: nowrap;
 }
 
@@ -377,6 +386,12 @@ a:hover,
 	margin: 20px 0;
 }
 
+.example a svg,
+.page-turns svg {
+	display: inline-block;
+	vertical-align: -0.15em;
+}
+
 .example a,
 .markdown a:not(.heading-link) {
 	color: var(--accent);
@@ -398,9 +413,8 @@ a:hover,
 }
 
 .schema-picker button {
-	padding-block: 12px;
+	padding-block: 10px;
 	color: var(--text);
-	font-size: 14px;
 	border-bottom: 2px solid transparent;
 }
 
@@ -479,13 +493,12 @@ a:hover,
 .page-links summary::after {
 	content: '+';
 	margin-left: auto;
-	font-size: 16px;
-	line-height: 1;
-	font-weight: 400;
+	font: 400 20px/1 var(--pixel);
 	color: var(--text);
 }
 
-.docs-layout details[open] > summary::after {
+.docs-sidebar nav details[open] > summary::after,
+.page-links[open] summary::after {
 	content: '−';
 }
 
@@ -493,11 +506,23 @@ a:hover,
 .page-links a {
 	display: block;
 	padding: 6px 10px;
-	border-radius: 4px;
+	border-radius: 2px;
 }
 
 .docs-sidebar a {
+	position: relative;
 	padding-left: 36px;
+}
+
+.docs-sidebar a[aria-current]::before {
+	content: '';
+	position: absolute;
+	left: 15px;
+	top: 12px;
+	width: 6px;
+	height: 10px;
+	background: var(--signal);
+	clip-path: path('M0 0h2v2h2v2h2v2H4v2H2v2H0z');
 }
 
 .docs-layout nav a:hover,
@@ -662,6 +687,10 @@ a:hover,
 	margin-bottom: 6px;
 }
 
+.page-turns [rel='prev'] svg {
+	transform: scaleX(-1);
+}
+
 .page-turns [rel='next'] {
 	margin-left: auto;
 	text-align: right;
@@ -672,7 +701,7 @@ a:hover,
 	min-width: 0;
 	margin: 1.5rem 0;
 	border: 1px solid var(--line);
-	border-radius: 4px;
+	border-radius: 2px;
 	background: #f6f4ee;
 }
 
@@ -683,12 +712,22 @@ a:hover,
 .code-bar {
 	display: flex;
 	align-items: center;
-	gap: 16px;
+	gap: 10px;
 	border-bottom: 1px solid var(--line);
 	padding: 0 7px 0 16px;
-	font-size: 13px;
-	font-weight: 500;
+	font: 400 16px/1.5 var(--pixel);
 	color: var(--text);
+}
+
+.code-bar::before {
+	content: '';
+	width: 14px;
+	height: 14px;
+	background-image: repeating-conic-gradient(
+		var(--line) 0 25%,
+		transparent 0 50%
+	);
+	background-size: 4px 4px;
 }
 
 .code-bar .copy-button {
@@ -777,11 +816,6 @@ a:hover,
 		color: inherit;
 	}
 
-	.search-trigger svg {
-		width: 20px;
-		height: 20px;
-	}
-
 	.search-trigger span,
 	.search-trigger kbd {
 		display: none;
@@ -847,10 +881,6 @@ a:hover,
 
 	.docs-sidebar > details summary {
 		padding-inline: 0;
-	}
-
-	.docs-sidebar > details[open] summary::after {
-		content: none;
 	}
 
 	.docs-sidebar nav {

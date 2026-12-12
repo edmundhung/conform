@@ -51,16 +51,18 @@ export function Search({ menus }: { menus: Menu[] }) {
 				onClick={() => dialog.current?.showModal()}
 			>
 				<svg
-					width="17"
-					height="17"
-					viewBox="0 0 20 20"
-					fill="none"
-					stroke="currentColor"
-					strokeWidth="1.7"
+					width="18"
+					height="18"
+					viewBox="0 0 18 18"
+					fill="currentColor"
+					shapeRendering="crispEdges"
 					aria-hidden
 				>
-					<circle cx="8.5" cy="8.5" r="6" />
-					<path d="m13 13 5 5" />
+					<path
+						fillRule="evenodd"
+						d="M4 1h6v1h2v2h1v6h-1v2h-2v1H4v-1H2v-2H1V4h1V2h2zM4 3v1H3v6h1v1h6v-1h1V4h-1V3z"
+					/>
+					<path d="M10 10h3v2h2v2h2v3h-3v-2h-2v-2h-2z" />
 				</svg>
 				<span>{label}</span>
 				<kbd>/</kbd>

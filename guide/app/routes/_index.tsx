@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import type { Route } from './+types/_index';
-import { CopyButton, Fence, useRootLoaderData } from '~/components';
+import { Arrow, CopyButton, Fence, useRootLoaderData } from '~/components';
 import computer from '~/computer.svg';
 
 export const headers: Route.HeadersFunction = () => ({
@@ -77,8 +77,9 @@ const features = [
 		to: '/validation',
 		icon: (
 			<>
-				<path d="M6 2h24v19H6zM2 7v18h24M16 2v5M6 7h24M9 4h1m2 0h1" />
-				<path stroke="var(--signal)" d="M12 14h12m-6-4v8" />
+				<path d="M1 5h30v22H1zM1 11h30M4 8h2m2 0h2m3 0h15" />
+				<path d="M33 12v17H4" />
+				<path stroke="var(--signal)" d="M10 19h12m-6-5v10M32 5h8m-4-4v8" />
 			</>
 		),
 	},
@@ -86,8 +87,12 @@ const features = [
 		to: '/api/react/useForm',
 		icon: (
 			<>
-				<path d="M11 3H3v21h8m10 0h8V3h-8" />
-				<path stroke="var(--signal)" d="m9 13 5 5 9-10" />
+				<path d="M11 5H1v22h10m14 0h10V5H25M3 8v17m34-17v21H27" />
+				<path
+					fill="var(--signal)"
+					stroke="none"
+					d="M8 14h4v3h3v2h2v-3h3v-3h3v-3h3V8h4v5h-3v3h-3v3h-3v3h-3v3h-4v-3h-3v-3H8z"
+				/>
 			</>
 		),
 	},
@@ -95,8 +100,10 @@ const features = [
 		to: '/accessibility',
 		icon: (
 			<>
-				<path d="M2 5h28v18H2zM5 9h2m2 0h2m2 0h2m2 0h2m2 0h2m2 0h2M5 13h4m2 0h2m2 0h2m2 0h2m2 0h4M5 18h2m18 0h2" />
-				<path stroke="var(--signal)" d="M9 18h14" />
+				<path d="M1 9h36v18H1zM39 12v17H3M19 9V5h10V1h-6" />
+				<path d="M4 13h30M4 17h30" strokeDasharray="3 2" />
+				<path d="M4 22h4m21 0h5" />
+				<path stroke="var(--signal)" strokeWidth="3" d="M10 21.5h17" />
 			</>
 		),
 	},
@@ -155,7 +162,7 @@ export default function EmailForm() {
 				<h2>{text.gist}</h2>
 				<p>{text.example}</p>
 				<Link to="/tutorial">
-					{text.tutorial} <span aria-hidden>→</span>
+					{text.tutorial} <Arrow />
 				</Link>
 			</div>
 			<Fence
@@ -204,15 +211,7 @@ export default function Index() {
 					<div className="hero-actions flex flex-wrap items-center gap-4">
 						<Link to="/installation" className="get-started">
 							{text.start}
-							<svg
-								viewBox="0 0 16 16"
-								width="16"
-								height="16"
-								fill="currentColor"
-								aria-hidden
-							>
-								<path d="M1 7h10V6H9V4H7V2h3v2h2v2h2v1h1v2h-1v1h-2v2h-2v2H7v-2h2v-2h2V9H1z" />
-							</svg>
+							<Arrow />
 						</Link>
 						<div className="install-command">
 							<span aria-hidden>$</span>
@@ -233,12 +232,13 @@ export default function Index() {
 				{features.map(({ to, icon }, index) => (
 					<div key={to}>
 						<svg
-							viewBox="0 0 32 28"
-							width="32"
-							height="28"
+							viewBox="0 0 40 32"
+							width="40"
+							height="32"
 							fill="none"
 							stroke="currentColor"
 							strokeWidth="2"
+							shapeRendering="crispEdges"
 							aria-hidden
 						>
 							{icon}

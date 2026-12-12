@@ -75,6 +75,21 @@ export function Aside({ children }: { children: React.ReactNode }) {
 	return <aside className="hidden">{children}</aside>;
 }
 
+export function Arrow() {
+	return (
+		<svg
+			viewBox="0 0 16 16"
+			width="16"
+			height="16"
+			fill="currentColor"
+			shapeRendering="crispEdges"
+			aria-hidden
+		>
+			<path d="M1 7h10V6H9V4H7V2h3v2h2v2h2v1h1v2h-1v1h-2v2h-2v2H7v-2h2v-2h2V9H1z" />
+		</svg>
+	);
+}
+
 export function CopyButton({ text }: { text: string }) {
 	const { language } = useRootLoaderData();
 	const [status, setStatus] = React.useState<'idle' | 'copied' | 'error'>(
@@ -114,16 +129,21 @@ export function CopyButton({ text }: { text: string }) {
 			<svg
 				width="18"
 				height="18"
-				viewBox="0 0 20 20"
-				fill="none"
-				stroke="currentColor"
-				strokeWidth="1.6"
+				viewBox="0 0 18 18"
+				fill="currentColor"
+				shapeRendering="crispEdges"
 				aria-hidden
 			>
 				{status === 'copied' ? (
-					<path d="m3 10 5 5 9-10" />
+					<path
+						fill="var(--accent)"
+						d="M1 8h3v2h2v1h1V9h2V7h2V5h2V3h4v3h-2v2h-2v2h-2v2H9v2H5v-2H3v-2H1z"
+					/>
 				) : (
-					<path d="M7 7h10v10H7zM13 5V3H3v10h2" />
+					<path
+						fillRule="evenodd"
+						d="M1 1h11v3h-2V3H3v7h1v2H1zM6 6h11v11H6zM8 8v7h7V8z"
+					/>
 				)}
 			</svg>
 			<span role="status">{status !== 'idle' && labels[status]}</span>
@@ -261,12 +281,14 @@ export function MainNavigation({
 								width="16"
 								height="14"
 								viewBox="0 0 16 14"
-								fill="none"
-								stroke="currentColor"
-								strokeWidth="1.4"
+								fill="currentColor"
+								shapeRendering="crispEdges"
 								aria-hidden
 							>
-								<path d="M1 12.5v-11h5l2 2h7v9zM1 6h14" />
+								<path
+									fillRule="evenodd"
+									d="M0 1h7v1h1v1h7v2h1v8H1v-1H0zM1 2v3h13V4H7V3H6V2zM1 6v5h13V6z"
+								/>
 							</svg>
 							{nav.title}
 						</summary>
