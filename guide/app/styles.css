@@ -1,12 +1,5 @@
 @import '@fontsource-variable/geist';
-
-@font-face {
-	font-family: 'Jersey 10';
-	src: url('@fontsource/jersey-10/files/jersey-10-latin-400-normal.woff2')
-		format('woff2');
-	font-display: swap;
-	size-adjust: 130%;
-}
+@import '@fontsource-variable/geist-pixel';
 
 @tailwind base;
 @tailwind components;
@@ -233,9 +226,9 @@ a:hover,
 
 .hero h1,
 .example h2 {
-	font-family: 'Jersey 10', 'Geist Variable', system-ui, sans-serif;
+	font-family: 'Geist Pixel Variable', 'Geist Variable', system-ui, sans-serif;
 	font-weight: 400;
-	word-spacing: -0.06em;
+	letter-spacing: -0.04em;
 }
 
 .hero h1 {

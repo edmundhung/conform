@@ -859,9 +859,9 @@ importers:
       '@fontsource-variable/geist':
         specifier: 5.3.0
         version: 5.3.0
-      '@fontsource/jersey-10':
-        specifier: 5.3.1
-        version: 5.3.1
+      '@fontsource-variable/geist-pixel':
+        specifier: 5.3.2
+        version: 5.3.2
       '@markdoc/markdoc':
         specifier: ^0.5.11
         version: 0.5.11(@types/react@19.2.18)(react@19.3.1)
@@ -3137,11 +3137,11 @@ packages:
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
 
+  '@fontsource-variable/geist-pixel@5.3.2':
+    resolution: {integrity: sha512-h0Wyhl8TOypHiENDeqFDlppnpKX4yM+d9iMHNypQVvPyoJt/TWrz0Awkkg1ScOMIM1qk0/jSfN2OupTF+uovLQ==}
+
   '@fontsource-variable/geist@5.3.0':
     resolution: {integrity: sha512-j0m+vLQuG5XAYoHtGCVu0spvlGreR3EzpECUVzkFmI1mTVnAO38l/NEPDCFgZ177JxzYJCLSmTQibIiYPilGrA==}
-
-  '@fontsource/jersey-10@5.3.1':
-    resolution: {integrity: sha512-tJhUYIMt3QXXpifrnu30Vd3INe4Pp6ReY8oNITJeNDXlyyN+BXGclkRDnvBHpfaMonF1LDol3uWXaNuYxii2Uw==}
 
   '@headlessui/react@1.7.19':
     resolution: {integrity: sha512-Ll+8q3OlMJfJbAKM/+/Y2q6PPYbryqNTXDbryx7SXLIDamkF6iQFbriYHga0dY44PvDhvvBWCx1Xj4U5+G4hOw==}
@@ -13967,9 +13967,9 @@ snapshots:
 
   '@floating-ui/utils@0.2.12': {}
 
-  '@fontsource-variable/geist@5.3.0': {}
+  '@fontsource-variable/geist-pixel@5.3.2': {}
 
-  '@fontsource/jersey-10@5.3.1': {}
+  '@fontsource-variable/geist@5.3.0': {}
 
   '@headlessui/react@1.7.19(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
     dependencies:
