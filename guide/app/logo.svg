@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 172 32" fill="#232325" fill-rule="evenodd">
+  <title>Conform</title>
+  <defs>
+    <path id="o" d="M4 8H14V10H16V12H18V22H16V24H14V26H4V24H2V22H0V12H2V10H4ZM6 12V14H4V20H6V22H12V20H14V14H12V12Z"/>
+    <path id="angle" fill="#e7522d" d="M9 8H13V12H10V14H7V16H5V18H7V20H10V22H13V26H9V24H6V22H3V20H0V14H3V12H6V10H9Z"/>
+  </defs>
+  <path id="c" d="M4 8H16V12H6V14H4V20H6V22H16V26H4V24H2V22H0V12H2V10H4Z"/>
+  <use href="#o" x="19"/>
+  <path id="n" transform="translate(40)" d="M0 8H4V10H6V8H14V10H16V12H18V26H14V14H12V12H6V14H4V26H0Z"/>
+  <use href="#angle" x="60"/>
+  <path id="f" transform="translate(75)" d="M8 0H16V4H10V6H8V8H15V12H8V26H4V12H0V8H4V4H6V2H8Z"/>
+  <use href="#o" x="92"/>
+  <path id="r" transform="translate(113)" d="M0 8H4V10H6V8H14V12H8V14H6V16H4V26H0Z"/>
+  <path id="m" transform="translate(129)" d="M0 8H4V10H6V8H12V10H16V8H24V10H26V12H28V26H24V14H22V12H18V14H16V26H12V14H10V12H6V14H4V26H0Z"/>
+  <use href="#angle" transform="translate(172) scale(-1 1)"/>
+</svg>

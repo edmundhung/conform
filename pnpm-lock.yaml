@@ -856,6 +856,18 @@ importers:
 
   guide:
     dependencies:
+      '@conform-to/react':
+        specifier: workspace:*
+        version: link:../packages/conform-react
+      '@conform-to/zod':
+        specifier: workspace:*
+        version: link:../packages/conform-zod
+      '@fontsource-variable/geist':
+        specifier: 5.3.0
+        version: 5.3.0
+      '@fontsource-variable/geist-pixel':
+        specifier: 5.3.2
+        version: 5.3.2
       '@markdoc/markdoc':
         specifier: ^0.5.11
         version: 0.5.11(@types/react@19.2.18)(react@19.3.1)
@@ -871,6 +883,9 @@ importers:
       react-syntax-highlighter:
         specifier: ^15.5.0
         version: 15.5.0(react@19.3.1)
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       '@cloudflare/vite-plugin':
         specifier: 2.0.1
@@ -3130,6 +3145,9 @@ packages:
 
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
+
+  '@fontsource-variable/geist-pixel@5.3.2':
+    resolution: {integrity: sha512-h0Wyhl8TOypHiENDeqFDlppnpKX4yM+d9iMHNypQVvPyoJt/TWrz0Awkkg1ScOMIM1qk0/jSfN2OupTF+uovLQ==}
 
   '@fontsource-variable/geist@5.3.0':
     resolution: {integrity: sha512-j0m+vLQuG5XAYoHtGCVu0spvlGreR3EzpECUVzkFmI1mTVnAO38l/NEPDCFgZ177JxzYJCLSmTQibIiYPilGrA==}
@@ -13957,6 +13975,8 @@ snapshots:
       tabbable: 6.5.0
 
   '@floating-ui/utils@0.2.12': {}
+
+  '@fontsource-variable/geist-pixel@5.3.2': {}
 
   '@fontsource-variable/geist@5.3.0': {}
 

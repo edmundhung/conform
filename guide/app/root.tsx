@@ -10,11 +10,15 @@ import {
 } from 'react-router';
 import type { Route } from './+types/root';
 import { Guide } from '~/layout';
+import favicon from '~/favicon.svg';
 import { getMetadata } from '~/util';
 import stylesUrl from '~/styles.css?url';
 
 export const links: Route.LinksFunction = () => {
-	return [{ rel: 'stylesheet', href: stylesUrl }];
+	return [
+		{ rel: 'stylesheet', href: stylesUrl },
+		{ rel: 'icon', type: 'image/svg+xml', href: favicon },
+	];
 };
 
 export function loader({ context }: Route.LoaderArgs) {
@@ -61,7 +65,7 @@ function Document({ children }: { children: React.ReactNode }) {
 				<Meta />
 				<Links />
 			</head>
-			<body className="antialiased bg-zinc-900 text-zinc-50">
+			<body className="antialiased">
 				{children}
 				<ScrollRestoration />
 				<Scripts />

@@ -91,6 +91,20 @@ export async function getFileContent(
 	context: AppLoadContext,
 	path: string,
 ): Promise<string> {
+	if (import.meta.env.DEV && !getGitHubToken(context)) {
+		const documents = import.meta.glob<string>('../../docs/**/*.md', {
+			query: '?raw',
+			import: 'default',
+		});
+		const read = documents[`../../${path}`];
+
+		if (!read) {
+			throw notFound();
+		}
+
+		return read();
+	}
+
 	const { ref, owner, repo } = getMetadata(context);
 	const file = await downloadFile({
 		auth: getGitHubToken(context),
@@ -151,12 +165,3 @@ export function formatTitle(title: string | null | undefined): string {
 export function notFound() {
 	return new Response('Not found', { status: 404, statusText: 'Not Found' });
 }
-
-export const logo = [
-	' ███████╗  ██████╗  ███╗  ██╗ ████████╗  ██████╗  ███████╗  ███╗ ███╗',
-	'██╔═════╝ ██╔═══██╗ ████╗ ██║ ██╔═════╝ ██╔═══██╗ ██╔═══██╗ ████████║',
-	'██║       ██║   ██║ ██╔██╗██║ ███████╗  ██║   ██║ ███████╔╝ ██╔██╔██║',
-	'██║       ██║   ██║ ██║╚████║ ██╔════╝  ██║   ██║ ██╔═══██╗ ██║╚═╝██║',
-	'╚███████╗ ╚██████╔╝ ██║ ╚███║ ██║       ╚██████╔╝ ██║   ██║ ██║   ██║',
-	' ╚══════╝  ╚═════╝  ╚═╝  ╚══╝ ╚═╝        ╚═════╝  ╚═╝   ╚═╝ ╚═╝   ╚═╝',
-].join('\n');
