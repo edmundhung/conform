@@ -225,7 +225,8 @@ a:hover,
 }
 
 .hero h1,
-.example h2 {
+.example h2,
+.markdown h1 {
 	font-family: 'Geist Pixel Variable', 'Geist Variable', system-ui, sans-serif;
 	font-weight: 400;
 	letter-spacing: -0.04em;
@@ -554,8 +555,6 @@ a:hover,
 .markdown h1 {
 	padding-top: 12px;
 	margin-bottom: 24px;
-	letter-spacing: -0.04em;
-	font-weight: 600;
 }
 
 .markdown :is(h1, h2, h3, h4, h5, h6, strong, summary) {

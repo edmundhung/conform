@@ -189,6 +189,14 @@ export function Heading({
 	children: React.ReactNode;
 }) {
 	const HeadingTag = `h${level}` as 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
+	const title =
+		level === 1 && typeof children === 'string'
+			? children
+					.split(/(?<=[a-z])(?=[A-Z])|(?<=_)/)
+					.flatMap((word, index) =>
+						index ? [<wbr key={index} />, word] : [word],
+					)
+			: children;
 
 	return (
 		<HeadingTag id={id}>
@@ -197,7 +205,7 @@ export function Heading({
 					{children} <span aria-hidden>#</span>
 				</RouterLink>
 			) : (
-				children
+				title
 			)}
 		</HeadingTag>
 	);
