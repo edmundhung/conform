@@ -274,7 +274,7 @@ function Header({ chapter }: { chapter?: Menu }) {
 		<header className="site-header">
 			<div className="shell flex items-center">
 				<Link to="/" className="brand">
-					<img src={logo} width="155" height="22" alt="Conform" />
+					<img src={logo} width="172" height="32" alt="Conform" />
 				</Link>
 				<nav className="header-nav" aria-label={japanese ? 'メイン' : 'Main'}>
 					{links.map(({ title, to }) => (

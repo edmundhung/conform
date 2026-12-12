@@ -1,28 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 155 22" fill="#242320" fill-rule="evenodd">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 172 32" fill="#242320" fill-rule="evenodd">
   <title>Conform</title>
-  <g id="c">
-    <path d="M3 0H17V4H5V16H17V20H3V17H0V3H3Z"/>
-    <path fill="#e7522d" d="M18 2H19V6H7V16H6V5H18ZM18 18H19V22H5V21H18Z"/>
-  </g>
-  <g id="o" transform="translate(21)">
-    <path d="M3 0H15V3H18V17H15V20H3V17H0V3H3ZM5 4V16H13V4Z"/>
-    <path fill="#e7522d" d="M6 5H13V6H7V16H6ZM19 5H20V19H17V22H5V21H16V18H19Z"/>
-  </g>
-  <g id="n" transform="translate(44)">
-    <path d="M0 0H6V3H9V7H12V11H13V0H18V20H12V17H9V13H6V9H5V20H0Z"/>
-    <path fill="#e7522d" d="M6 14H7V22H2V21H6ZM19 2H20V22H14V21H19Z"/>
-  </g>
-  <g id="f" transform="translate(67)">
-    <path d="M0 0H17V4H5V8H15V12H5V20H0Z"/>
-    <path fill="#e7522d" d="M18 2H19V6H7V8H6V5H18ZM16 10H17V14H7V22H2V21H6V13H16Z"/>
-  </g>
-  <use href="#o" x="66"/>
-  <g id="r" transform="translate(110)">
-    <path d="M0 0H15V3H18V10H15V13H16V16H18V20H13V17H11V14H9V13H5V20H0ZM5 4V9H13V4Z"/>
-    <path fill="#e7522d" d="M6 5H13V6H7V9H6ZM19 5H20V12H16V11H19ZM6 14H9V15H7V22H2V21H6ZM19 18H20V22H15V21H19Z"/>
-  </g>
-  <g id="m" transform="translate(133)">
-    <path d="M0 0H7V4H9V7H11V4H13V0H20V20H15V8H13V11H11V14H9V11H7V8H5V20H0Z"/>
-    <path fill="#e7522d" d="M6 12H7V22H2V21H6ZM21 2H22V22H17V21H21ZM10 15H13V16H10Z"/>
-  </g>
+  <defs>
+    <path id="o" d="M4 8H14V10H16V12H18V22H16V24H14V26H4V24H2V22H0V12H2V10H4ZM6 12V14H4V20H6V22H12V20H14V14H12V12Z"/>
+    <path id="angle" fill="#e7522d" d="M9 8H13V12H10V14H7V16H5V18H7V20H10V22H13V26H9V24H6V22H3V20H0V14H3V12H6V10H9Z"/>
+  </defs>
+  <path id="c" d="M4 8H16V12H6V14H4V20H6V22H16V26H4V24H2V22H0V12H2V10H4Z"/>
+  <use href="#o" x="19"/>
+  <path id="n" transform="translate(40)" d="M0 8H4V10H6V8H14V10H16V12H18V26H14V14H12V12H6V14H4V26H0Z"/>
+  <use href="#angle" x="60"/>
+  <path id="f" transform="translate(75)" d="M8 0H16V4H10V6H8V8H15V12H8V26H4V12H0V8H4V4H6V2H8Z"/>
+  <use href="#o" x="92"/>
+  <path id="r" transform="translate(113)" d="M0 8H4V10H6V8H14V12H8V14H6V16H4V26H0Z"/>
+  <path id="m" transform="translate(129)" d="M0 8H4V10H6V8H12V10H16V8H24V10H26V12H28V26H24V14H22V12H18V14H16V26H12V14H10V12H6V14H4V26H0Z"/>
+  <use href="#angle" transform="translate(172) scale(-1 1)"/>
 </svg>
