@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="#242320">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="#232325">
   <title>Conform</title>
   <style>
     @media (prefers-color-scheme: dark) {
-      svg { fill: #fcfaf4 }
+      svg { fill: #fbfbfb }
       g { fill: #ff754e }
     }
   </style>

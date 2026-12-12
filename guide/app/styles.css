@@ -7,13 +7,13 @@
 
 :root {
 	color-scheme: light;
-	--paper: #fcfaf4;
-	--ink: #242320;
-	--text: #575550;
+	--paper: #fbfbfb;
+	--ink: #232325;
+	--text: #555559;
 	--accent: #b43a19;
 	--signal: #e7522d;
-	--wash: #f1eee6;
-	--line: #d6d2c9;
+	--wash: #efeff0;
+	--line: #d7d7da;
 	--sans: 'Geist Variable', system-ui, sans-serif;
 	--pixel: 'Geist Pixel Variable', var(--sans);
 	--mono:
@@ -28,7 +28,7 @@
 }
 
 ::selection {
-	background: #ffcfb5;
+	background: #ffdad0;
 	color: var(--ink);
 }
 
@@ -172,7 +172,7 @@ a:hover,
 }
 
 .search-dialog::backdrop {
-	background: rgb(36 35 32 / 25%);
+	background: rgb(35 35 37 / 25%);
 }
 
 .search-dialog input[type='search'] {
@@ -398,7 +398,7 @@ a:hover,
 	font-weight: 500;
 	text-decoration: underline;
 	text-underline-offset: 3px;
-	text-decoration-color: #df9a86;
+	text-decoration-color: #db9c90;
 }
 
 .example a:hover,
@@ -533,7 +533,7 @@ a:hover,
 .docs-sidebar a[aria-current],
 .page-links a:is([aria-current], :hover) {
 	color: var(--accent);
-	background: #fbeadf;
+	background: #f8ece9;
 	font-weight: 600;
 }
 
@@ -579,7 +579,7 @@ a:hover,
 .markdown {
 	font-size: 17px;
 	line-height: 1.72;
-	color: #3c3a36;
+	color: #3b3b3e;
 	overflow-wrap: anywhere;
 }
 
@@ -702,7 +702,7 @@ a:hover,
 	margin: 1.5rem 0;
 	border: 1px solid var(--line);
 	border-radius: 2px;
-	background: #f6f4ee;
+	background: #f5f5f6;
 }
 
 .example .code-block {
@@ -717,17 +717,6 @@ a:hover,
 	padding: 0 7px 0 16px;
 	font: 400 16px/1.5 var(--pixel);
 	color: var(--text);
-}
-
-.code-bar::before {
-	content: '';
-	width: 14px;
-	height: 14px;
-	background-image: repeating-conic-gradient(
-		var(--line) 0 25%,
-		transparent 0 50%
-	);
-	background-size: 4px 4px;
 }
 
 .code-bar .copy-button {
@@ -755,7 +744,7 @@ a:hover,
 
 .token.comment,
 .linenumber {
-	color: #716d64;
+	color: #6b6b72;
 }
 
 .token.keyword,
@@ -894,7 +883,7 @@ a:hover,
 		background: var(--paper);
 		padding: 16px var(--gutter) 28px;
 		border-block: 1px solid var(--line);
-		box-shadow: 0 12px 16px #24232012;
+		box-shadow: 0 12px 16px #23232512;
 	}
 
 	.docs-sidebar > details:not([open]) + nav {
