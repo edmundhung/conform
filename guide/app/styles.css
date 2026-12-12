@@ -39,7 +39,8 @@ kbd {
 }
 
 code,
-pre {
+pre,
+.code-bar {
 	font-family: var(--mono);
 }
 
@@ -232,6 +233,26 @@ a:hover,
 .hero h1 {
 	font-size: clamp(48px, 6vw, 80px);
 	line-height: 1.05;
+}
+
+.hero h1 code {
+	white-space: nowrap;
+	font-size: 0.97em;
+	font-weight: 700;
+	letter-spacing: -0.05em;
+}
+
+.hero h1 svg {
+	display: inline-block;
+	vertical-align: 0.09em;
+	width: 0.35em;
+	margin-right: 0.05em;
+	color: var(--signal);
+}
+
+.hero h1 svg:last-child {
+	margin: 0 0 0 0.12em;
+	transform: scaleX(-1);
 }
 
 :lang(ja) .hero h1 {
@@ -885,7 +906,7 @@ a:hover,
 	}
 
 	.hero h1 {
-		font-size: min(12.5vw, 68px);
+		font-size: min(12vw, 68px);
 	}
 
 	:lang(ja) .hero h1 {

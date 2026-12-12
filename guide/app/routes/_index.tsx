@@ -183,6 +183,12 @@ export default function EmailForm() {
 	);
 }
 
+const bracket = (
+	<svg viewBox="0 0 10 16" fill="currentColor" aria-hidden>
+		<path d="M10 0H7V2H5V4H3V6H0V10H3V12H5V14H7V16H10V12H8V10H6V9H4V7H6V6H8V4H10Z" />
+	</svg>
+);
+
 export default function Index() {
 	const { language } = useRootLoaderData();
 	const japanese = language.code === 'ja';
@@ -196,7 +202,11 @@ export default function Index() {
 					<h1>
 						{japanese ? 'React フォームを' : 'React forms,'}
 						<br />
-						{japanese ? 'HTML らしく。' : 'the HTML way.'}
+						{!japanese && 'the '}
+						<code>
+							{bracket}HTML{bracket}
+						</code>
+						{japanese ? ' らしく。' : ' way.'}
 					</h1>
 					<p>{text.intro}</p>
 					<div className="hero-actions flex flex-wrap items-center gap-4">
