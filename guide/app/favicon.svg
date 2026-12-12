@@ -6,7 +6,7 @@
       g { fill: #ff754e }
     }
   </style>
-  <g fill="#e7522d">
+  <g fill="#e7522d" transform="translate(0 1)">
     <path id="angle" d="M2 4H4V6H3V7H2V9H3V10H4V12H2V10H1V9H0V7H1V6H2Z"/>
     <use href="#angle" transform="translate(16) scale(-1 1)"/>
   </g>
