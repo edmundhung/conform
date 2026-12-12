@@ -117,16 +117,13 @@ export function CopyButton({ text }: { text: string }) {
 				viewBox="0 0 20 20"
 				fill="none"
 				stroke="currentColor"
-				strokeWidth="1.5"
+				strokeWidth="1.6"
 				aria-hidden
 			>
 				{status === 'copied' ? (
 					<path d="m3 10 5 5 9-10" />
 				) : (
-					<>
-						<rect x="7" y="7" width="10" height="10" rx="1.5" />
-						<path d="M13 5v-.5A1.5 1.5 0 0 0 11.5 3h-7A1.5 1.5 0 0 0 3 4.5v7A1.5 1.5 0 0 0 4.5 13H5" />
-					</>
+					<path d="M7 7h10v10H7zM13 5V3H3v10h2" />
 				)}
 			</svg>
 			<span role="status">{status !== 'idle' && labels[status]}</span>
@@ -137,19 +134,29 @@ export function CopyButton({ text }: { text: string }) {
 export function Fence({
 	language,
 	children,
+	toolbar,
 }: {
 	language: string;
 	children: string;
+	toolbar?: React.ReactNode;
 }): React.ReactNode {
 	const code = children.trim();
+	const multiline = code.includes('\n');
 
 	return (
 		<div className="code-block">
-			<CopyButton text={code} />
+			{multiline || toolbar ? (
+				<div className="code-bar">
+					{toolbar ?? language}
+					<CopyButton key={code} text={code} />
+				</div>
+			) : (
+				<CopyButton text={code} />
+			)}
 			<ReactSyntaxHighlighter
 				language={language}
 				useInlineStyles={false}
-				showLineNumbers={code.includes('\n')}
+				showLineNumbers={multiline}
 			>
 				{code}
 			</ReactSyntaxHighlighter>
@@ -189,8 +196,6 @@ export function Heading({
 				<RouterLink to={`#${id}`} className="heading-link">
 					{children} <span aria-hidden>#</span>
 				</RouterLink>
-			) : level === 1 ? (
-				<span>{children}</span>
 			) : (
 				children
 			)}
@@ -243,7 +248,20 @@ export function MainNavigation({
 							nav.links[0].to === '/api/react/useForm'
 						}
 					>
-						<summary>{nav.title}</summary>
+						<summary>
+							<svg
+								width="16"
+								height="14"
+								viewBox="0 0 16 14"
+								fill="none"
+								stroke="currentColor"
+								strokeWidth="1.4"
+								aria-hidden
+							>
+								<path d="M1 12.5v-11h5l2 2h7v9zM1 6h14" />
+							</svg>
+							{nav.title}
+						</summary>
 						<ul>
 							{nav.links.map((link) => (
 								<li key={link.to}>

@@ -273,7 +273,7 @@ function Header({ chapter }: { chapter?: Menu }) {
 		<header className="site-header">
 			<div className="shell flex items-center">
 				<Link to="/" className="brand">
-					<img src={logo} width="36" height="36" alt="" />
+					<img src={logo} width="32" height="32" alt="" />
 					Conform
 				</Link>
 				<nav className="header-nav" aria-label={japanese ? 'メイン' : 'Main'}>

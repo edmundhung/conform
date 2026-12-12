@@ -2,8 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import type { Route } from './+types/_index';
 import { CopyButton, Fence, useRootLoaderData } from '~/components';
-import hiker from '~/hiker.svg';
-import wordmark from '~/wordmark.svg';
+import computer from '~/computer.svg';
 
 export const headers: Route.HeadersFunction = () => ({
 	'Cache-Control': 'public, max-age=60',
@@ -25,12 +24,12 @@ export const meta: Route.MetaFunction = ({ matches }) => {
 const copy = {
 	en: {
 		intro:
-			'Build type-safe forms with native HTML. Share one validation schema between your server and React components.',
+			'Conform brings type-safe validation to native HTML forms. Share one schema between your server and React components.',
 		start: 'Get started',
 		features: [
 			[
 				'Progressive enhancement',
-				'Start with a native HTML form that works without JavaScript. Add client-side validation when you need it.',
+				'Start with a form that works without JavaScript. Add client-side validation when you need it.',
 			],
 			[
 				'Type-safe by default',
@@ -38,7 +37,7 @@ const copy = {
 			],
 			[
 				'Accessible by design',
-				'Connect labels, inputs, and error messages with built-in helpers that handle IDs and ARIA attributes.',
+				'Connect inputs, labels, and errors with helpers that handle IDs and ARIA attributes.',
 			],
 		],
 		gist: 'Choose your schema.',
@@ -78,13 +77,8 @@ const features = [
 		to: '/validation',
 		icon: (
 			<>
-				<path d="M3 5h6v1h2v2h1V5h2V3h3V2h6v6h-1v2h-2v2h-6v2h-1v4h3v1h2v2h2v1H4v-1h2v-2h2v-1h3v-4H6v-1H4v-2H2V9H1V5z" />
-				<path
-					fill="#8bac52"
-					d="M3 7h5v1h2v2h1v2H6v-1H5V9H3zm11-1h2V5h2V4h3v3h-1v2h-2v1h-4z"
-				/>
-				<path fill="#df9250" d="M8 20h8v1H8z" />
-				<path fill="#e6eb97" d="M4 7h4v1H4zm14-3h3v1h-3z" />
+				<path d="M6 2h24v19H6zM2 7v18h24M16 2v5M6 7h24M9 4h1m2 0h1" />
+				<path stroke="var(--signal)" d="M12 14h12m-6-4v8" />
 			</>
 		),
 	},
@@ -92,13 +86,8 @@ const features = [
 		to: '/api/react/useForm',
 		icon: (
 			<>
-				<path d="M3 4h5V3h2V2h4v1h2v1h5v11h-2v3h-2v2h-2v1h-2v1h-2v-1H9v-1H7v-2H5v-3H3z" />
-				<path
-					fill="#f7ba59"
-					d="M5 6h4V5h2V4h2v1h2v1h4v8h-2v3h-2v1h-2v1h-2v-1H9v-1H7v-3H5z"
-				/>
-				<path fill="#ffe5a0" d="M5 6h4V5h2V4h1v14H9v-1H7v-3H5z" />
-				<path d="M7 11h2v1h1v1h1v-2h2V9h2V8h2v3h-2v2h-2v2h-3v-1H8v-1H7z" />
+				<path d="M11 3H3v21h8m10 0h8V3h-8" />
+				<path stroke="var(--signal)" d="m9 13 5 5 9-10" />
 			</>
 		),
 	},
@@ -106,12 +95,8 @@ const features = [
 		to: '/accessibility',
 		icon: (
 			<>
-				<path d="M1 7h2V5h2V4h5v1h1v1h2V5h1V4h5v1h2v2h2v7h-2v2h-2v2h-3v2h-2v2h-4v-2H8v-2H5v-2H3v-2H1z" />
-				<path
-					fill="#ea865b"
-					d="M3 8h2V6h4v1h1v1h4V7h1V6h4v2h2v5h-2v2h-2v1h-2v2h-2v2h-2v-2H9v-2H7v-1H5v-2H3z"
-				/>
-				<path fill="#ffcca3" d="M5 8h3v1H6v2H5z" />
+				<path d="M2 5h28v18H2zM5 9h2m2 0h2m2 0h2m2 0h2m2 0h2m2 0h2M5 13h4m2 0h2m2 0h2m2 0h2m2 0h4M5 18h2m18 0h2" />
+				<path stroke="var(--signal)" d="M9 18h14" />
 			</>
 		),
 	},
@@ -173,23 +158,27 @@ export default function EmailForm() {
 					{text.tutorial} <span aria-hidden>→</span>
 				</Link>
 			</div>
-			<div className="min-w-0">
-				<div className="schema-picker" role="group" aria-label={text.schema}>
-					{(Object.keys(schemas) as Array<keyof typeof schemas>).map((name) => (
-						<button
-							key={name}
-							type="button"
-							aria-pressed={library === name}
-							onClick={() => setLibrary(name)}
-						>
-							{name}
-						</button>
-					))}
-				</div>
-				<Fence key={library} language="tsx">
-					{code}
-				</Fence>
-			</div>
+			<Fence
+				language="tsx"
+				toolbar={
+					<div className="schema-picker" role="group" aria-label={text.schema}>
+						{(Object.keys(schemas) as Array<keyof typeof schemas>).map(
+							(name) => (
+								<button
+									key={name}
+									type="button"
+									aria-pressed={library === name}
+									onClick={() => setLibrary(name)}
+								>
+									{name}
+								</button>
+							),
+						)}
+					</div>
+				}
+			>
+				{code}
+			</Fence>
 		</section>
 	);
 }
@@ -202,27 +191,25 @@ export default function Index() {
 
 	return (
 		<>
-			<section className="hero">
-				<div className="hero-copy shell">
+			<section className="hero shell">
+				<div>
 					<h1>
-						<span className="sr-only">Conform: </span>
-						<img
-							className="hero-logo"
-							src={wordmark}
-							width="220"
-							height="43"
-							alt=""
-						/>
 						{japanese ? (
-							'React フォームを HTML らしく。'
+							<>
+								React フォームを
+								<br />
+								HTML らしく。
+							</>
 						) : (
 							<>
-								React forms, <em>the HTML way.</em>
+								React forms,
+								<br />
+								<em>the HTML way.</em>
 							</>
 						)}
 					</h1>
 					<p>{text.intro}</p>
-					<div className="hero-actions flex justify-center items-center gap-4">
+					<div className="hero-actions flex flex-wrap items-center gap-4">
 						<Link to="/installation" className="get-started">
 							{text.start}
 							<svg
@@ -242,19 +229,24 @@ export default function Index() {
 						</div>
 					</div>
 				</div>
-				<div className="hero-art" aria-hidden>
-					<img className="hiker" src={hiker} alt="" width="40" height="40" />
-				</div>
+				<img
+					className="hero-art"
+					src={computer}
+					alt=""
+					width="500"
+					height="390"
+				/>
 			</section>
 			<section className="features shell" id={japanese ? '特徴' : 'features'}>
 				{features.map(({ to, icon }, index) => (
 					<div key={to}>
 						<svg
-							viewBox="0 0 24 24"
-							shapeRendering="crispEdges"
-							width="42"
-							height="42"
-							fill="currentColor"
+							viewBox="0 0 32 28"
+							width="32"
+							height="28"
+							fill="none"
+							stroke="currentColor"
+							strokeWidth="2"
 							aria-hidden
 						>
 							{icon}
