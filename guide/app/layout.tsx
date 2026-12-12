@@ -6,6 +6,7 @@ import {
 	usePageLoaderData,
 	MainNavigation,
 } from '~/components';
+import { Search } from '~/search';
 import { allLanguages, getLanguage, logo } from '~/util';
 
 const menus: { [code: string]: Menu[] } = {
@@ -13,7 +14,7 @@ const menus: { [code: string]: Menu[] } = {
 		{
 			title: 'Getting Started',
 			links: [
-				{ title: 'Overview', to: '/' },
+				{ title: 'Overview', to: '/overview' },
 				{ title: 'Installation', to: '/installation' },
 				{ title: 'Tutorial', to: '/tutorial' },
 				{ title: 'Upgrading to v1', to: '/upgrading-v1' },
@@ -157,7 +158,8 @@ const menus: { [code: string]: Menu[] } = {
 		{
 			title: 'はじめに',
 			links: [
-				{ title: '概要', to: '/' },
+				{ title: '概要', to: '/overview' },
+				{ title: 'インストール', to: '/installation' },
 				{ title: 'チュートリアル', to: '/tutorial' },
 				{ title: 'v1 へのアップグレード', to: '/upgrading-v1' },
 				{ title: 'GitHub', to: 'https://github.com/edmundhung/conform' },
@@ -249,88 +251,125 @@ const menus: { [code: string]: Menu[] } = {
 	],
 };
 
-export function Guide({
-	children,
-}: {
-	children: React.ReactNode;
-}): React.ReactNode {
+function Header() {
+	const { owner, repo, language } = useRootLoaderData();
+	const location = useLocation();
+	const japanese = language.code === 'ja';
+	const links = [
+		{ title: japanese ? 'ドキュメント' : 'Docs', to: '/overview' },
+		{ title: japanese ? 'ガイド' : 'Guides', to: '/validation' },
+		{
+			title: japanese ? 'API リファレンス' : 'API Reference',
+			to: '/api/react/useForm',
+		},
+	];
+
+	return (
+		<header className="site-header">
+			<div className="shell flex items-center">
+				<Link to="/" className="wordmark" aria-label="Conform">
+					{logo}
+				</Link>
+				<nav className="header-nav" aria-label={japanese ? 'メイン' : 'Main'}>
+					{links.map(({ title, to }) => (
+						<Link key={to} to={to}>
+							{title}
+						</Link>
+					))}
+				</nav>
+				<div className="header-tools ml-auto flex items-center">
+					<Search menus={menus[language.code]} />
+					<label className="language flex items-center">
+						<svg
+							viewBox="0 0 24 24"
+							width="18"
+							height="18"
+							fill="none"
+							stroke="currentColor"
+							strokeWidth="1.7"
+							aria-hidden
+						>
+							<circle cx="12" cy="12" r="9.5" />
+							<ellipse cx="12" cy="12" rx="4.2" ry="9.5" />
+							<path d="M2.5 12h19" />
+						</svg>
+						<select
+							aria-label={japanese ? '言語' : 'Language'}
+							value={language.code}
+							onChange={(event) => {
+								const selected = getLanguage(event.currentTarget.value);
+								window.location.href = `https://${selected.domain}${location.pathname}${location.search}${location.hash}`;
+							}}
+						>
+							{allLanguages.map(({ code, label }) => (
+								<option key={code} value={code}>
+									{label.toUpperCase()}
+								</option>
+							))}
+						</select>
+					</label>
+					<a href={`https://github.com/${owner}/${repo}`} aria-label="GitHub">
+						<svg
+							viewBox="0 0 24 24"
+							width="22"
+							height="22"
+							fill="currentColor"
+							aria-hidden
+						>
+							<path d="M12 .7a11.6 11.6 0 0 0-3.67 22.6c.58.1.79-.25.79-.56v-2.16c-3.23.7-3.91-1.38-3.91-1.38-.53-1.35-1.29-1.7-1.29-1.7-1.05-.72.08-.71.08-.71 1.17.08 1.78 1.2 1.78 1.2 1.03 1.78 2.71 1.27 3.37.98.1-.75.4-1.27.74-1.56-2.58-.3-5.29-1.29-5.29-5.74 0-1.27.45-2.31 1.2-3.12-.12-.3-.52-1.48.11-3.08 0 0 .98-.31 3.19 1.19a11 11 0 0 1 5.8 0c2.22-1.5 3.19-1.19 3.19-1.19.63 1.6.23 2.78.11 3.08a4.5 4.5 0 0 1 1.2 3.12c0 4.46-2.72 5.44-5.3 5.73.42.36.79 1.06.79 2.15v3.19c0 .31.21.67.8.56A11.6 11.6 0 0 0 12 .7Z" />
+						</svg>
+					</a>
+				</div>
+			</div>
+		</header>
+	);
+}
+
+export function Guide({ children }: { children: React.ReactNode }) {
 	const { owner, repo, ref, language } = useRootLoaderData();
 	const { file, toc } = usePageLoaderData() ?? {};
 	const location = useLocation();
-
-	const sidemenus: Menu[] = [];
-
-	if (toc && toc.links.length > 0) {
-		sidemenus.push({
-			title: 'On this page',
-			links: toc.links.map((link) => ({
+	const japanese = language.code === 'ja';
+	const pageMenu = {
+		title: japanese ? 'このページの内容' : 'On this page',
+		links:
+			toc?.links.map((link) => ({
 				title: link.title,
 				to: `${location.pathname}${location.search}${link.to}`,
-			})),
-		});
-	}
-
-	if (file) {
-		sidemenus.push({
-			title: 'Related links',
-			links: [
-				{
-					title: 'Edit this page',
-					to: `https://github.com/${owner}/${repo}/edit/${ref}/${file}`,
-				},
-			],
-		});
-	}
+			})) ?? [],
+	};
 
 	return (
-		<div className="xl:container mx-auto xl:grid xl:grid-cols-5 gap-10 px-8 relative">
-			<header className="bg-zinc-900 sticky top-0 max-h-screen z-10 flex flex-col">
-				<div className="py-6 xl:py-10 flex items-end justify-between">
-					<Link
-						className="font-mono inline-block text-[.20rem] leading-[.25rem] 2xl:text-[.3rem] 2xl:leading-[.3rem] whitespace-pre"
-						title="Conform"
-						to="/"
-					>
-						{logo}
-					</Link>
-					<select
-						className="bg-zinc-900 text-xs rounded-md py-1 pl-1 pr-8 ml-4 mb-1"
-						defaultValue={language.code}
-						onChange={(e) => {
-							const selectedLanguage = getLanguage(e.currentTarget.value);
-							window.location.href = `//${selectedLanguage.domain}${location.pathname}${location.search}`;
-						}}
-					>
-						{allLanguages.map(({ code, label }) => (
-							<option key={code} value={code}>
-								{label}
-							</option>
-						))}
-					</select>
+		<>
+			<a href="#main" className="skip-link">
+				{japanese ? '本文へ移動' : 'Skip to content'}
+			</a>
+			<Header />
+			{file ? (
+				<div className="shell docs-layout">
+					<MainNavigation menus={menus[language.code]} />
+					<main id="main" className="min-w-0">
+						{children}
+					</main>
+					<aside className="page-links">
+						{pageMenu.links.length > 0 && (
+							<Navigation menus={[pageMenu]} label={pageMenu.title} />
+						)}
+						<a href={`https://github.com/${owner}/${repo}/edit/${ref}/${file}`}>
+							{japanese ? 'このページを編集' : 'Edit this page'}{' '}
+							<span aria-hidden>↗</span>
+						</a>
+					</aside>
 				</div>
-				<MainNavigation menus={menus[language.code]} />
-			</header>
-			<main className="xl:col-span-3 mt-20">{children}</main>
-			<footer className="xl:col-span-1 top-0 sticky py-4 xl:flex xl:flex-col xl:h-screen -mx-8 px-8 mt-8 xl:mt-0 border-t xl:border-t-0 border-dotted">
-				<div className="pt-2 pb-4 hidden xl:block xl:invisible">
-					<button className="flex items-center justify-between w-full gap-4 px-2.5 py-2 rounded-sm border border-zinc-500 text-zinc-500 hover:text-zinc-400 hover:border-zinc-400">
-						<div className="line-clamp-1 text-left">
-							Type{' "'}
-							<kbd className="text-white">/</kbd>
-							{'" to search'}
-						</div>
-						<div className="-mt-1 rotate-45 text-2xl" aria-hidden>
-							&#9906;
-						</div>
-					</button>
-				</div>
-				<div className="py-4 flex-1 xl:overflow-y-auto">
-					<Navigation menus={sidemenus} />
-				</div>
-				<div className="py-4 text-sm">
-					&copy; {new Date().getFullYear()} Edmund Hung
-				</div>
+			) : (
+				<main id="main" className="shell">
+					{children}
+				</main>
+			)}
+			<footer className="shell site-footer flex items-center justify-between">
+				<span>© {new Date().getFullYear()} Edmund Hung</span>
+				<a href={`https://github.com/${owner}/${repo}`}>GitHub ↗</a>
 			</footer>
-		</div>
+		</>
 	);
 }

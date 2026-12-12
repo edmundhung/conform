@@ -61,7 +61,7 @@ function Document({ children }: { children: React.ReactNode }) {
 				<Meta />
 				<Links />
 			</head>
-			<body className="antialiased bg-zinc-900 text-zinc-50">
+			<body className="antialiased">
 				{children}
 				<ScrollRestoration />
 				<Scripts />

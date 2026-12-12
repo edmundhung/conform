@@ -73,28 +73,6 @@ export function parse(markdown: string) {
 					title: { type: String },
 				},
 			},
-			paragraph: {
-				render: 'Paragraph',
-			},
-			list: {
-				render: 'List',
-				attributes: {
-					ordered: { type: Boolean },
-				},
-			},
-			item: {
-				render: 'Item',
-			},
-			code: {
-				transform(node) {
-					const { content, ...attributes } = node.attributes;
-
-					return new Tag('Code', attributes, [content]);
-				},
-			},
-			strong: {
-				render: 'Strong',
-			},
 		},
 		tags: {
 			aside: {
