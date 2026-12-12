@@ -189,6 +189,8 @@ export function Heading({
 				<RouterLink to={`#${id}`} className="heading-link">
 					{children} <span aria-hidden>#</span>
 				</RouterLink>
+			) : level === 1 ? (
+				<span>{children}</span>
 			) : (
 				children
 			)}
@@ -196,21 +198,16 @@ export function Heading({
 	);
 }
 
-export function MainNavigation({ menus }: { menus: Menu[] }) {
+export function MainNavigation({
+	menus,
+	chapter,
+}: {
+	menus: Menu[];
+	chapter?: Menu;
+}) {
 	const location = useLocation();
 	const { language } = useRootLoaderData();
 	const detailsRef = useRef<HTMLDetailsElement>(null);
-	const currentPage = menus.reduce((result, menu) => {
-		if (!result) {
-			const link = menu.links.find((link) => link.to === location.pathname);
-
-			if (link) {
-				return `${menu.title} / ${link.title}`;
-			}
-		}
-
-		return result;
-	}, '');
 
 	useSafeLayoutEffect(() => {
 		if (detailsRef.current) {
@@ -222,46 +219,49 @@ export function MainNavigation({ menus }: { menus: Menu[] }) {
 		<div className="docs-sidebar">
 			<details ref={detailsRef}>
 				<summary>
-					{currentPage || (language.code === 'ja' ? 'メニュー' : 'Menu')}
+					<svg
+						width="16"
+						height="16"
+						viewBox="0 0 16 16"
+						fill="currentColor"
+						aria-hidden
+					>
+						<path d="M1 2h14v2H1zm0 5h14v2H1zm0 5h14v2H1z" />
+					</svg>
+					{language.code === 'ja' ? 'メニュー' : 'Menu'}
 				</summary>
 			</details>
-			<Navigation
-				menus={menus}
-				label={language.code === 'ja' ? 'ドキュメント' : 'Documentation'}
-			/>
+			<nav
+				aria-label={language.code === 'ja' ? 'ドキュメント' : 'Documentation'}
+			>
+				{menus.map((nav) => (
+					<details
+						key={nav.title}
+						open={
+							nav === chapter ||
+							!nav.links[0].to.startsWith('/api/') ||
+							nav.links[0].to === '/api/react/useForm'
+						}
+					>
+						<summary>{nav.title}</summary>
+						<ul>
+							{nav.links.map((link) => (
+								<li key={link.to}>
+									<RouterLink
+										to={link.to}
+										aria-current={
+											link.to === location.pathname ? 'page' : undefined
+										}
+									>
+										{link.title}
+									</RouterLink>
+								</li>
+							))}
+						</ul>
+					</details>
+				))}
+			</nav>
 		</div>
-	);
-}
-
-export function Navigation({ menus, label }: { menus: Menu[]; label: string }) {
-	const { pathname, search, hash } = useLocation();
-
-	return (
-		<nav aria-label={label}>
-			{menus.map((nav) => (
-				<div key={nav.title}>
-					<h2>{nav.title}</h2>
-					<ul>
-						{nav.links.map((link) => (
-							<li key={link.to}>
-								<RouterLink
-									to={link.to}
-									aria-current={
-										link.to === pathname
-											? 'page'
-											: link.to === pathname + search + hash
-												? 'location'
-												: undefined
-									}
-								>
-									{link.title}
-								</RouterLink>
-							</li>
-						))}
-					</ul>
-				</div>
-			))}
-		</nav>
 	);
 }
 

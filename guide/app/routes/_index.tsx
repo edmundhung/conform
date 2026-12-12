@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import type { Route } from './+types/_index';
 import { CopyButton, Fence, useRootLoaderData } from '~/components';
-import computer from '~/computer.svg';
+import hiker from '~/hiker.svg';
+import { logo } from '~/util';
 
 export const headers: Route.HeadersFunction = () => ({
 	'Cache-Control': 'public, max-age=60',
@@ -24,7 +25,7 @@ export const meta: Route.MetaFunction = ({ matches }) => {
 const copy = {
 	en: {
 		intro:
-			'Conform adds type-safe validation to native HTML forms. Share one schema between your server and React components.',
+			'Build type-safe forms with native HTML. Share one validation schema between your server and React components.',
 		start: 'Get started',
 		features: [
 			[
@@ -75,15 +76,44 @@ const copy = {
 const features = [
 	{
 		to: '/validation',
-		path: 'M9 1h2v1h2v1h2v1h2v1h2v2h-2v1h-2v1h-2v1h-2v1H9v-1H7V9H5V8H3V7H1V5h2V4h2V3h2V2h2zm-8 9V8h2v1h2v1h2v1h2v1h2v-1h2v-1h2V9h2V8h2v2h-2v1h-2v1h-2v1h-2v1H9v-1H7v-1H5v-1H3v-1zm0 4v-2h2v1h2v1h2v1h2v1h2v-1h2v-1h2v-1h2v-1h2v2h-2v1h-2v1h-2v1h-2v1H9v-1H7v-1H5v-1H3v-1z',
+		icon: (
+			<>
+				<path d="M3 5h6v1h2v2h1V5h2V3h3V2h6v6h-1v2h-2v2h-6v2h-1v4h3v1h2v2h2v1H4v-1h2v-2h2v-1h3v-4H6v-1H4v-2H2V9H1V5z" />
+				<path
+					fill="#8bac52"
+					d="M3 7h5v1h2v2h1v2H6v-1H5V9H3zm11-1h2V5h2V4h3v3h-1v2h-2v1h-4z"
+				/>
+				<path fill="#df9250" d="M8 20h8v1H8z" />
+				<path fill="#e6eb97" d="M4 7h4v1H4zm14-3h3v1h-3z" />
+			</>
+		),
 	},
 	{
 		to: '/api/react/useForm',
-		path: 'M5 5h2v2H5v2H3v2h2v2h2v2H5v-2H3v-2H1V9h2V7h2zm8 0h2v2h2v2h2v2h-2v2h-2v2h-2v-2h2v-2h2V9h-2V7h-2zM11 3h2v3h-1v3h-1v2h-1v3H9v3H7v-3h1v-3h1V9h1V6h1z',
+		icon: (
+			<>
+				<path d="M3 4h5V3h2V2h4v1h2v1h5v11h-2v3h-2v2h-2v1h-2v1h-2v-1H9v-1H7v-2H5v-3H3z" />
+				<path
+					fill="#f7ba59"
+					d="M5 6h4V5h2V4h2v1h2v1h4v8h-2v3h-2v1h-2v1h-2v-1H9v-1H7v-3H5z"
+				/>
+				<path fill="#ffe5a0" d="M5 6h4V5h2V4h1v14H9v-1H7v-3H5z" />
+				<path d="M7 11h2v1h1v1h1v-2h2V9h2V8h2v3h-2v2h-2v2h-3v-1H8v-1H7z" />
+			</>
+		),
 	},
 	{
 		to: '/accessibility',
-		path: 'M9 1h2v1h1v2h-1v1H9V4H8V2h1zM2 6h3v1h10V6h3v2h-3v1h-3v3h1v2h1v2h1v2h-3v-2h-1v-2H9v2H8v2H5v-2h1v-2h1v-2h1V9H5V8H2z',
+		icon: (
+			<>
+				<path d="M1 7h2V5h2V4h5v1h1v1h2V5h1V4h5v1h2v2h2v7h-2v2h-2v2h-3v2h-2v2h-4v-2H8v-2H5v-2H3v-2H1z" />
+				<path
+					fill="#ea865b"
+					d="M3 8h2V6h4v1h1v1h4V7h1V6h4v2h2v5h-2v2h-2v1h-2v2h-2v2h-2v-2H9v-2H7v-1H5v-2H3z"
+				/>
+				<path fill="#ffcca3" d="M5 8h3v1H6v2H5z" />
+			</>
+		),
 	},
 ];
 
@@ -135,7 +165,7 @@ export default function EmailForm() {
 }`;
 
 	return (
-		<section id="the-gist" className="example ruled">
+		<section id="the-gist" className="example shell">
 			<div>
 				<h2>{text.gist}</h2>
 				<p>{text.example}</p>
@@ -173,37 +203,32 @@ export default function Index() {
 	return (
 		<>
 			<section className="hero">
-				<div>
+				<div className="hero-copy shell">
 					<h1>
+						<span className="sr-only">Conform: </span>
+						<span className="hero-logo" aria-hidden>
+							{logo}
+						</span>
 						{japanese ? (
-							<>
-								React フォームを
-								<br />
-								HTML らしく。
-							</>
+							'React フォームを HTML らしく。'
 						) : (
 							<>
-								React forms,
-								<br />
-								the HTML way.
+								React forms, <em>the HTML way.</em>
 							</>
 						)}
-						<span className="cursor" aria-hidden />
 					</h1>
 					<p>{text.intro}</p>
-					<div className="hero-actions flex flex-wrap items-center gap-4">
+					<div className="hero-actions flex justify-center items-center gap-4">
 						<Link to="/installation" className="get-started">
 							{text.start}
 							<svg
-								viewBox="0 0 20 20"
-								width="18"
-								height="18"
-								fill="none"
-								stroke="currentColor"
-								strokeWidth="1.8"
+								viewBox="0 0 16 16"
+								width="16"
+								height="16"
+								fill="currentColor"
 								aria-hidden
 							>
-								<path d="M2 10h15m-6-6 6 6-6 6" />
+								<path d="M1 7h10V6H9V4H7V2h3v2h2v2h2v1h1v2h-1v1h-2v2h-2v2H7v-2h2v-2h2V9H1z" />
 							</svg>
 						</Link>
 						<div className="install-command">
@@ -213,21 +238,22 @@ export default function Index() {
 						</div>
 					</div>
 				</div>
-				<div className="hero-art">
-					<img src={computer} alt="" width="500" height="390" />
+				<div className="hero-art" aria-hidden>
+					<img className="hiker" src={hiker} alt="" width="40" height="40" />
 				</div>
 			</section>
-			<section className="features ruled" id={japanese ? '特徴' : 'features'}>
-				{features.map(({ to, path }, index) => (
+			<section className="features shell" id={japanese ? '特徴' : 'features'}>
+				{features.map(({ to, icon }, index) => (
 					<div key={to}>
 						<svg
-							viewBox="0 0 20 20"
-							width="36"
-							height="36"
+							viewBox="0 0 24 24"
+							shapeRendering="crispEdges"
+							width="42"
+							height="42"
 							fill="currentColor"
 							aria-hidden
 						>
-							<path d={path} />
+							{icon}
 						</svg>
 						<h2>
 							<Link to={to}>{text.features[index][0]}</Link>

@@ -1,13 +1,13 @@
 import { Link, useLocation } from 'react-router';
 import {
 	type Menu,
-	Navigation,
 	useRootLoaderData,
 	usePageLoaderData,
 	MainNavigation,
 } from '~/components';
 import { Search } from '~/search';
-import { allLanguages, getLanguage, logo } from '~/util';
+import hiker from '~/hiker.svg';
+import { allLanguages, getLanguage } from '~/util';
 
 const menus: { [code: string]: Menu[] } = {
 	en: [
@@ -251,10 +251,15 @@ const menus: { [code: string]: Menu[] } = {
 	],
 };
 
-function Header() {
+function Header({ chapter }: { chapter?: Menu }) {
 	const { owner, repo, language } = useRootLoaderData();
 	const location = useLocation();
 	const japanese = language.code === 'ja';
+	const currentSection = location.pathname.startsWith('/api/')
+		? '/api/react/useForm'
+		: location.pathname.startsWith('/integration/')
+			? '/validation'
+			: chapter?.links[0].to;
 	const links = [
 		{ title: japanese ? 'ドキュメント' : 'Docs', to: '/overview' },
 		{ title: japanese ? 'ガイド' : 'Guides', to: '/validation' },
@@ -268,11 +273,16 @@ function Header() {
 		<header className="site-header">
 			<div className="shell flex items-center">
 				<Link to="/" className="wordmark" aria-label="Conform">
-					{logo}
+					<img src={hiker} width="40" height="40" alt="" />
+					Conform
 				</Link>
 				<nav className="header-nav" aria-label={japanese ? 'メイン' : 'Main'}>
 					{links.map(({ title, to }) => (
-						<Link key={to} to={to}>
+						<Link
+							key={to}
+							to={to}
+							aria-current={currentSection === to ? 'true' : undefined}
+						>
 							{title}
 						</Link>
 					))}
@@ -330,41 +340,91 @@ export function Guide({ children }: { children: React.ReactNode }) {
 	const { file, toc } = usePageLoaderData() ?? {};
 	const location = useLocation();
 	const japanese = language.code === 'ja';
-	const pageMenu = {
-		title: japanese ? 'このページの内容' : 'On this page',
-		links:
-			toc?.links.map((link) => ({
-				title: link.title,
-				to: `${location.pathname}${location.search}${link.to}`,
-			})) ?? [],
-	};
+	const sections = menus[language.code];
+	const chapter = sections.find((section) =>
+		section.links.some((link) => link.to === location.pathname),
+	);
+	const outline = japanese ? 'このページの内容' : 'On this page';
+	const pages = sections
+		.flatMap((section) => section.links)
+		.filter((link) => link.to.startsWith('/'));
+	const index = pages.findIndex((page) => page.to === location.pathname);
+	const previous = pages[index - 1];
+	const next = index >= 0 ? pages[index + 1] : null;
 
 	return (
 		<>
 			<a href="#main" className="skip-link">
 				{japanese ? '本文へ移動' : 'Skip to content'}
 			</a>
-			<Header />
+			<Header chapter={chapter} />
 			{file ? (
-				<div className="shell docs-layout">
-					<MainNavigation menus={menus[language.code]} />
-					<main id="main" className="min-w-0">
-						{children}
-					</main>
-					<aside className="page-links">
-						{pageMenu.links.length > 0 && (
-							<Navigation menus={[pageMenu]} label={pageMenu.title} />
+				<div className="docs-layout shell">
+					<MainNavigation menus={sections} chapter={chapter} />
+					<div className="chapter-bar">
+						<span>{chapter?.title}</span>
+						{toc && toc.links.length > 0 && (
+							<details
+								key={location.key}
+								className="page-links"
+								onBlur={(event) => {
+									if (!event.currentTarget.contains(event.relatedTarget))
+										event.currentTarget.open = false;
+								}}
+								onKeyDown={(event) => {
+									if (event.key === 'Escape') {
+										event.currentTarget.open = false;
+										event.currentTarget.querySelector('summary')?.focus();
+									}
+								}}
+							>
+								<summary>{outline}</summary>
+								<nav aria-label={outline}>
+									{toc.links.map(({ to, title }) => (
+										<Link
+											key={to}
+											to={`${location.search}${to}`}
+											aria-current={
+												location.hash === to ? 'location' : undefined
+											}
+										>
+											{title}
+										</Link>
+									))}
+								</nav>
+							</details>
 						)}
-						<a href={`https://github.com/${owner}/${repo}/edit/${ref}/${file}`}>
+					</div>
+					<main id="main" className="reader">
+						{children}
+						<a
+							className="edit-link"
+							href={`https://github.com/${owner}/${repo}/edit/${ref}/${file}`}
+						>
 							{japanese ? 'このページを編集' : 'Edit this page'}{' '}
 							<span aria-hidden>↗</span>
 						</a>
-					</aside>
+						<nav
+							className="page-turns"
+							aria-label={japanese ? '前後のページ' : 'Previous and next pages'}
+						>
+							{previous && (
+								<Link to={previous.to} rel="prev">
+									<span>← {japanese ? '前へ' : 'Previous'}</span>
+									{previous.title}
+								</Link>
+							)}
+							{next && (
+								<Link to={next.to} rel="next">
+									<span>{japanese ? '次へ' : 'Next'} →</span>
+									{next.title}
+								</Link>
+							)}
+						</nav>
+					</main>
 				</div>
 			) : (
-				<main id="main" className="shell">
-					{children}
-				</main>
+				<main id="main">{children}</main>
 			)}
 			<footer className="shell site-footer flex items-center justify-between">
 				<span>© {new Date().getFullYear()} Edmund Hung</span>
