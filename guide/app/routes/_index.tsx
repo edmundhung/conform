@@ -72,13 +72,17 @@ const copy = {
 		hide: 'Show less',
 		more: 'Beyond the basics.',
 		tutorial: 'Follow the tutorial',
-		guides: [
-			['Dynamic fields', 'Add, remove, and reorder items in a list.'],
-			['Multi-step forms', 'Keep values as you move between steps.'],
-			['Custom controls', 'Connect your own components to native forms.'],
+		chromeDocs: 'Chrome docs',
+		patterns: [
+			['Dynamic fields', 'Add a name field for each guest.'],
+			[
+				'Multi-step forms',
+				'Keep the ticket count as you move on to guest details.',
+			],
+			['Custom controls', 'Use a custom switch to opt in to event reminders.'],
 			[
 				'WebMCP for agents',
-				'Let agents fill out the same form in supported browsers.',
+				'In supported browsers, an agent can fill in the form for you to review.',
 			],
 		],
 	},
@@ -110,19 +114,20 @@ const copy = {
 		hide: '折りたたむ',
 		more: 'さらに詳しく。',
 		tutorial: 'チュートリアルへ',
-		guides: [
-			['動的なフィールド', 'リストの項目を追加、削除、並べ替えできます。'],
+		chromeDocs: 'Chrome ドキュメント',
+		patterns: [
+			['動的なフィールド', '参加者の人数に合わせて氏名欄を追加できます。'],
 			[
 				'複数ステップのフォーム',
-				'ステップを移動しても入力した値を保持できます。',
+				'参加者情報の入力に進んでも、選んだチケットの枚数を保持できます。',
 			],
 			[
 				'カスタムコントロール',
-				'独自のコンポーネントを HTML フォームと連携できます。',
+				'独自のスイッチでイベントのリマインダーをオンにできます。',
 			],
 			[
 				'WebMCP とエージェント',
-				'対応ブラウザでは AI エージェントも同じフォームに入力できます。',
+				'対応ブラウザでは、AI エージェントが入力した予約内容を自分で確認して送信できます。',
 			],
 		],
 	},
@@ -133,9 +138,12 @@ const features = [
 		to: '#the-gist',
 		icon: (
 			<>
-				<path d="M1 5h30v22H1zM1 11h30M4 8h2m2 0h2m3 0h15M33 12v17H4" />
-				<path d="M12 15H9v3H7v2h2v3h3m8 0h3v-3h2v-2h-2v-3h-3" />
-				<path stroke="var(--signal)" d="M32 5h8m-4-4v8M14 19h4" />
+				<path d="M12 8H9v3H6v3H3v4h3v3h3v3h3M28 8h3v3h3v3h3v4h-3v3h-3v3h-3" />
+				<path
+					stroke="var(--signal)"
+					strokeWidth="3"
+					d="M24 4v5h-2v5h-2v4h-2v5h-2v5"
+				/>
 			</>
 		),
 	},
@@ -143,12 +151,8 @@ const features = [
 		to: '/api/react/future/useForm',
 		icon: (
 			<>
-				<path d="M11 5H1v22h10m14 0h10V5H25M3 8v17h8M37 8v21H27" />
-				<path
-					fill="var(--signal)"
-					stroke="none"
-					d="M8 14h4v3h3v2h2v-3h3v-3h3v-3h3V8h4v5h-3v3h-3v3h-3v3h-3v3h-4v-3h-3v-3H8z"
-				/>
+				<path d="M20 10v12M5 22v-6h30v6M1 22h8v7H1zM16 22h8v7h-8zM31 22h8v7h-8z" />
+				<path stroke="var(--signal)" d="M14 3h12v7H14z" />
 			</>
 		),
 	},
@@ -163,8 +167,9 @@ const features = [
 	},
 ];
 
-const guides = [
+const patterns = [
 	{
+		reference: 'useIntent',
 		to: '/api/react/future/useIntent',
 		icon: (
 			<>
@@ -174,7 +179,8 @@ const guides = [
 		),
 	},
 	{
-		to: '/api/react/future/PreserveBoundary',
+		reference: 'PreserveBoundary',
+		to: '/api/react/future/PreserveBoundary#examples',
 		icon: (
 			<>
 				<path d="M1 3h24v18H1zM5 7h9M5 11h15M5 15h11M7 25h22V7m-16 22h20V11" />
@@ -183,7 +189,8 @@ const guides = [
 		),
 	},
 	{
-		to: '/api/react/future/useControl',
+		reference: 'useControl',
+		to: '/api/react/future/useControl#example',
 		icon: (
 			<>
 				<path d="M1 8h7m10 0h19M8 3h10v10H8zM1 23h20m10 0h6" />
@@ -298,7 +305,11 @@ return (
 }
 
 function guideLink(path: string, japanese: boolean) {
-	if (japanese && path.startsWith('/api/') && !path.endsWith('/useControl')) {
+	if (
+		japanese &&
+		path.startsWith('/api/') &&
+		!path.startsWith('/api/react/future/useControl')
+	) {
 		return `https://conform.guide${path}`;
 	}
 	return path;
@@ -362,21 +373,21 @@ export default function Index() {
 				))}
 			</section>
 			<Example locale={locale} />
-			<section className="more-guides shell">
+			<section className="patterns shell">
 				<h2>{text.more}</h2>
-				<div>
-					{guides.map(({ to, icon }, index) => (
-						<Link key={to} to={guideLink(to, japanese)}>
+				<ul>
+					{patterns.map(({ to, icon, reference }, index) => (
+						<li key={to}>
 							<Icon>{icon}</Icon>
-							<div>
-								<h3>
-									{text.guides[index][0]} <Arrow />
-								</h3>
-								<p>{text.guides[index][1]}</p>
-							</div>
-						</Link>
+							<h3>{text.patterns[index][0]}</h3>
+							<p>{text.patterns[index][1]}</p>
+							<Link to={guideLink(to, japanese)}>
+								{reference ?? text.chromeDocs}{' '}
+								{reference ? <Arrow /> : <span aria-hidden>↗</span>}
+							</Link>
+						</li>
 					))}
-				</div>
+				</ul>
 				<Link className="tutorial" to="/tutorial">
 					{text.tutorial} <Arrow />
 				</Link>

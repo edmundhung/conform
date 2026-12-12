@@ -229,7 +229,7 @@ a:hover,
 
 .hero h1,
 .example h2,
-.more-guides h2,
+.patterns h2,
 .markdown h1 {
 	font-family: var(--pixel);
 	font-weight: 400;
@@ -352,7 +352,7 @@ a:hover,
 
 .features,
 .example,
-.more-guides {
+.patterns {
 	display: grid;
 	column-gap: 6%;
 	padding-block: 52px 60px;
@@ -368,7 +368,7 @@ a:hover,
 }
 
 .features h2,
-.more-guides h3 {
+.patterns h3 {
 	font-size: 20px;
 	font-weight: 600;
 	line-height: 1.25;
@@ -377,7 +377,7 @@ a:hover,
 
 .features p,
 .example p,
-.more-guides p {
+.patterns p {
 	margin-top: 12px;
 	font-size: 16px;
 	line-height: 1.65;
@@ -386,12 +386,12 @@ a:hover,
 }
 
 .example,
-.more-guides {
+.patterns {
 	grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr);
 }
 
 .example h2,
-.more-guides h2,
+.patterns h2,
 .markdown h1 {
 	font-size: clamp(36px, 3.5vw, 48px);
 	line-height: 1.1;
@@ -494,43 +494,51 @@ a:hover,
 	background: var(--wash);
 }
 
-.more-guides {
+.patterns {
 	grid-template-rows: auto 1fr;
 	row-gap: 22px;
 	align-items: start;
 }
 
-.more-guides > div {
+.patterns ul {
 	grid-column: 2;
 	grid-row: span 2;
 }
 
-.more-guides > div a {
-	display: flex;
+.patterns li {
+	display: grid;
+	grid-template-columns: auto 1fr auto;
 	align-items: center;
-	gap: 22px;
+	column-gap: 22px;
 }
 
-.more-guides > div a + a {
+.patterns li + li {
 	margin-top: 18px;
 	border-top: 1px solid var(--line);
 	padding-top: 18px;
 }
 
-.more-guides > div a > svg {
-	flex: none;
+.patterns li > svg {
+	grid-row: span 2;
 }
 
-.more-guides h3 svg {
-	margin-left: 4px;
+.patterns li a {
+	grid-area: 1 / 3;
+	font: 14px/1.5 var(--mono);
 	color: var(--accent);
 }
 
-.more-guides p {
+.patterns li a:hover {
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+.patterns p {
+	grid-column: 2 / -1;
 	margin-top: 4px;
 }
 
-.more-guides h3 svg,
+.patterns a svg,
 .tutorial svg,
 .page-turns svg {
 	display: inline-block;
@@ -559,14 +567,26 @@ a:hover,
 }
 
 .source-picker {
+	--tab-space: clamp(12px, 1.2vw, 16px);
 	display: flex;
-	gap: clamp(14px, 2vw, 24px);
+	gap: calc(2 * var(--tab-space));
 }
 
 .source-picker button {
+	position: relative;
 	padding-block: 10px;
 	color: var(--text);
 	border-bottom: 2px solid transparent;
+}
+
+.source-picker button + button::before {
+	content: '';
+	position: absolute;
+	inset-inline-start: calc(-1 * var(--tab-space));
+	top: 50%;
+	height: 14px;
+	transform: translateY(-50%);
+	border-inline-start: 1px solid var(--line);
 }
 
 .source-picker button:hover,
@@ -985,12 +1005,12 @@ a:hover,
 	}
 
 	.example,
-	.more-guides {
+	.patterns {
 		grid-template-columns: minmax(0, 1fr);
 		gap: 32px;
 	}
 
-	.more-guides > div {
+	.patterns ul {
 		grid-area: auto;
 	}
 }
@@ -1127,7 +1147,7 @@ a:hover,
 	}
 
 	.example,
-	.more-guides {
+	.patterns {
 		padding-block: 44px;
 	}
 }
@@ -1142,13 +1162,20 @@ a:hover,
 
 @media (max-width: 580px) {
 	.source-picker {
+		--tab-space: 9px;
 		font-size: 14px;
-		gap: 12px;
 	}
 
-	.more-guides > div a {
-		gap: 18px;
+	.patterns li {
+		grid-template-columns: auto 1fr;
+		column-gap: 18px;
 		align-items: start;
+	}
+
+	.patterns li a {
+		grid-area: 3 / 2;
+		justify-self: start;
+		margin-top: 6px;
 	}
 
 	.code-block .linenumber {
