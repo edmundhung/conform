@@ -522,18 +522,30 @@ a[href$='#the-gist'] .icon {
 .ticket-stub {
 	display: grid;
 	grid-template-columns: 1fr auto;
+	column-gap: theme('spacing.4');
 	align-items: center;
 	border-top: 1px dashed var(--line);
 	padding-block: theme('spacing.4');
 }
 
 .ticket-stub output {
+	@apply truncate;
 	font: 2rem/1 var(--pixel);
 	letter-spacing: -0.04em;
 }
 
 .ticket-stub button {
 	grid-area: 1 / 2 / 3;
+	display: grid;
+	place-items: center;
+}
+
+.ticket-stub button span {
+	grid-area: 1 / 1;
+}
+
+.ticket-stub button [aria-hidden='true'] {
+	visibility: hidden;
 }
 
 .ticket-stub button:disabled {
@@ -546,9 +558,10 @@ a[href$='#the-gist'] .icon {
 	flex-direction: column;
 	align-self: start;
 	min-width: 0;
-	max-height: max(
+	height: clamp(
 		16rem,
-		100dvh - var(--header-height) - 2 * var(--section-space)
+		100svh - var(--header-height) - 2 * var(--section-space),
+		38rem
 	);
 }
 
@@ -629,7 +642,6 @@ a[href$='#the-gist'] .icon {
 }
 
 .stack-picker select {
-	field-sizing: content;
 	min-height: var(--control-height);
 	padding: 0 theme('spacing.5') 0 0;
 	background-position: right center;
@@ -1024,6 +1036,7 @@ a[href$='#the-gist'] .icon {
 }
 
 .demo-code .code-block {
+	flex: 1;
 	min-height: 0;
 }
 
@@ -1033,8 +1046,9 @@ a[href$='#the-gist'] .icon {
 }
 
 .demo-code pre {
-	max-height: 32rem;
+	flex: 1;
 	overflow: auto;
+	scrollbar-gutter: stable;
 }
 
 .code-bar {

@@ -75,7 +75,8 @@ export function TicketForm({ text }: { text: TicketCopy }) {
 						: '—'}
 				</output>
 				<button type="submit" disabled={pending} className="get-started">
-					{pending ? text.pending : text.reserve}
+					<span aria-hidden={pending}>{text.reserve}</span>
+					{pending && <span>{text.pending}</span>}
 				</button>
 			</div>
 			<div role="status">

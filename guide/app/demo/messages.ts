@@ -8,8 +8,8 @@ export const messages = {
 		pending: 'Checking…',
 		invalidEmail: 'Enter a valid email address.',
 		invalidCount: 'Enter a whole number from 1 to 5.',
-		availability: 'Only 3 tickets left. Try a smaller number.',
-		success: 'Success! Your demo reservation went through.',
+		availability: 'Only 3 tickets left. Try 3 or fewer.',
+		success: 'Success! Demo reservation confirmed.',
 		note: 'Demo only. No bookings or emails.',
 	},
 	ja: {
