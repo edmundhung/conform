@@ -34,7 +34,7 @@
 		"lint-staged": "^13.1.2",
 		"oxlint": "^1.61.0",
 		"oxfmt": "^0.46.0",
-		"pkg-pr-new": "^0.0.92",
+		"pkg-pr-new": "^0.0.95",
 		"typescript": "^5.8.3",
 		"vitest": "^4.1.11",
 		"yup": "^0.32.11"
