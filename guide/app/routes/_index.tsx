@@ -71,12 +71,17 @@ const copy = {
 			],
 			[
 				'Client and server together',
-				'Check the format of an email in the browser and whether it’s taken on the server. Both errors appear next to the same input.',
+				'Run the same schema in the browser and on the server. Add server-only checks for things like ticket availability.',
 			],
 		],
 		gist: 'Try it yourself.',
-		example:
-			'Enter 6 tickets, then leave the field to see an error. Change it to 4 and watch the error clear as you type. Submit to check availability, then try 2 to finish.',
+		example: (
+			<>
+				Enter 6 tickets and leave the field to test the schema’s limit of 5. Now
+				submit 4 to check availability on the server. One line displays both
+				errors: <code>fields.tickets.errors</code>.
+			</>
+		),
 		code: 'Example code',
 		tabs: { form: 'Form', schema: 'Schema', server: 'Server' },
 		framework: 'Framework',
@@ -107,12 +112,18 @@ const copy = {
 			],
 			[
 				'クライアントとサーバーの連携',
-				'メールアドレスの形式はブラウザで、登録済みかどうかはサーバーで確認。どちらのエラーも同じ入力欄のそばに表示できます。',
+				'ブラウザとサーバーで同じスキーマを使えます。チケットの残り枚数の確認など、サーバー側だけで行うチェックも追加できます。',
 			],
 		],
 		gist: '試してみよう。',
-		example:
-			'6 枚と入力して入力欄からフォーカスを外すとエラーが表示されます。4 枚に直すとすぐにエラーが消えます。送信して残り枚数を確認し、次に 2 枚で予約してみましょう。',
+		example: (
+			<>
+				6 枚と入力して入力欄からフォーカスを外すと、スキーマの上限の 5
+				枚を超えているためエラーが出ます。次に 4
+				枚で送信すると、サーバーが残り枚数を確認します。どちらのエラーも{' '}
+				<code>fields.tickets.errors</code> の 1 行で表示できます。
+			</>
+		),
 		code: 'サンプルコード',
 		tabs: { form: 'フォーム', schema: 'スキーマ', server: 'サーバー' },
 		framework: 'フレームワーク',

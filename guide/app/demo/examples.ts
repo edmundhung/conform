@@ -24,22 +24,21 @@ const { form, fields } = useForm(schema, {
   constraint,
   shouldValidate: 'onBlur',
   shouldRevalidate: 'onInput',${expanded ? "\n  defaultValue: { email: 'hello@example.com', tickets: 2 }," : ''}
-});
-const { email, tickets } = fields;
-const count = useFormData(form.id, (data) => data.get(tickets.name)${expanded ? ', {\n  fallback: tickets.defaultValue,\n}' : ''});
-const total = tickets.valid && count ? \`$\${Number(count) * ${ticketPrice}}\` : '—';`;
+});`;
 
 	if (!expanded) {
 		return `${setup}
 
 return (
   <${tag} {...form.props} ${submit}>
-    <input type="email" name={email.name} required={email.required} />
-    {email.errors}
-    <input type="number" name={tickets.name}
-      min={tickets.min} max={tickets.max} required={tickets.required} />
-    {tickets.errors}
-    <output>{total}</output>
+    <input type="email" name={fields.email.name} />
+    {fields.email.errors}
+
+    <input type="number" name={fields.tickets.name}
+      min={fields.tickets.min}
+      max={fields.tickets.max} />
+    {fields.tickets.errors}
+
     <button>${text.reserve}</button>
   </${tag}>
 );`;
@@ -59,34 +58,48 @@ import { schema, constraint } from './schema';
 
 export default function TicketForm() {
   ${setup.replaceAll('\n', '\n  ')}
+  const count = useFormData(
+    form.id,
+    (data) => data.get(fields.tickets.name),
+    { fallback: fields.tickets.defaultValue },
+  );
+  const total = fields.tickets.valid && count
+    ? \`$\${Number(count) * ${ticketPrice}}\`
+    : '—';
 
   return (
     <${tag} {...form.props} ${submit}>
-      <label htmlFor={email.id}>${text.email}</label>
+      <label htmlFor={fields.email.id}>${text.email}</label>
       <input
         type="email"
-        id={email.id}
-        name={email.name}
-        defaultValue={email.defaultValue}
-        aria-invalid={email.ariaInvalid}
-        aria-describedby={email.ariaDescribedBy}
-        required={email.required}
+        id={fields.email.id}
+        name={fields.email.name}
+        defaultValue={fields.email.defaultValue}
+        aria-invalid={fields.email.ariaInvalid}
+        aria-describedby={fields.email.ariaDescribedBy}
+        required={fields.email.required}
       />
-      <div id={email.errorId} role="alert">{email.errors}</div>
-      <label htmlFor={tickets.id}>${text.tickets}</label>
+      <div id={fields.email.errorId} role="alert">
+        {fields.email.errors}
+      </div>
+
+      <label htmlFor={fields.tickets.id}>${text.tickets}</label>
       <input
         type="number"
-        id={tickets.id}
-        name={tickets.name}
-        defaultValue={tickets.defaultValue}
-        aria-invalid={tickets.ariaInvalid}
-        aria-describedby={tickets.ariaDescribedBy}
-        min={tickets.min}
-        max={tickets.max}
-        required={tickets.required}
+        id={fields.tickets.id}
+        name={fields.tickets.name}
+        defaultValue={fields.tickets.defaultValue}
+        aria-invalid={fields.tickets.ariaInvalid}
+        aria-describedby={fields.tickets.ariaDescribedBy}
+        min={fields.tickets.min}
+        max={fields.tickets.max}
+        required={fields.tickets.required}
       />
-      <div id={tickets.errorId} role="alert">{tickets.errors}</div>
-      <output htmlFor={tickets.id}>{total}</output>
+      <div id={fields.tickets.errorId} role="alert">
+        {fields.tickets.errors}
+      </div>
+
+      <output htmlFor={fields.tickets.id}>{total}</output>
       <button>${text.reserve}</button>
       <div role="status">
         {lastResult?.error === null && '${text.success}'}
@@ -155,8 +168,13 @@ ${action}
   ${validate}
 
   if (result.${valibot ? 'output' : 'data'}.tickets > 3) {
-    const tickets = ['${text.availability}'];
-    return report(submission, { error: { fieldErrors: { tickets } } });
+    return report(submission, {
+      error: {
+        fieldErrors: {
+          tickets: ['${text.availability}'],
+        },
+      },
+    });
   }
 
   return report(submission, { error: null });

@@ -21,12 +21,11 @@ export function TicketForm({ text }: { text: TicketCopy }) {
 		shouldRevalidate: 'onInput',
 		customState: { confirmed },
 	});
-	const { email, tickets } = fields;
-	const count = useFormData(form.id, (data) => data.get(tickets.name), {
-		fallback: tickets.defaultValue,
+	const count = useFormData(form.id, (data) => data.get(fields.tickets.name), {
+		fallback: fields.tickets.defaultValue,
 	});
 	const total =
-		tickets.valid && count ? `$${Number(count) * ticketPrice}` : '—';
+		fields.tickets.valid && count ? `$${Number(count) * ticketPrice}` : '—';
 	const pending = fetcher.state !== 'idle';
 
 	return (
@@ -36,43 +35,43 @@ export function TicketForm({ text }: { text: TicketCopy }) {
 			action="?index#the-gist"
 			className="ticket-form"
 		>
-			<label htmlFor={email.id}>{text.email}</label>
+			<label htmlFor={fields.email.id}>{text.email}</label>
 			<input
-				id={email.id}
+				id={fields.email.id}
 				type="email"
-				name={email.name}
-				defaultValue={email.defaultValue}
-				aria-invalid={email.ariaInvalid}
-				aria-describedby={email.ariaDescribedBy}
+				name={fields.email.name}
+				defaultValue={fields.email.defaultValue}
+				aria-invalid={fields.email.ariaInvalid}
+				aria-describedby={fields.email.ariaDescribedBy}
 				autoComplete="off"
-				required={email.required}
+				required={fields.email.required}
 			/>
-			<div id={email.errorId} role="alert">
-				{email.errors}
+			<div id={fields.email.errorId} role="alert">
+				{fields.email.errors}
 			</div>
-			<label htmlFor={tickets.id}>
+			<label htmlFor={fields.tickets.id}>
 				{text.tickets}{' '}
 				<span>
 					${ticketPrice} {text.each}
 				</span>
 			</label>
 			<input
-				id={tickets.id}
+				id={fields.tickets.id}
 				type="number"
-				name={tickets.name}
-				defaultValue={tickets.defaultValue}
-				aria-invalid={tickets.ariaInvalid}
-				aria-describedby={tickets.ariaDescribedBy}
-				min={tickets.min}
-				max={tickets.max}
-				required={tickets.required}
+				name={fields.tickets.name}
+				defaultValue={fields.tickets.defaultValue}
+				aria-invalid={fields.tickets.ariaInvalid}
+				aria-describedby={fields.tickets.ariaDescribedBy}
+				min={fields.tickets.min}
+				max={fields.tickets.max}
+				required={fields.tickets.required}
 			/>
-			<div id={tickets.errorId} role="alert">
-				{tickets.errors}
+			<div id={fields.tickets.errorId} role="alert">
+				{fields.tickets.errors}
 			</div>
 			<div className="ticket-stub">
-				<label htmlFor={tickets.descriptionId}>{text.total}</label>
-				<output id={tickets.descriptionId} htmlFor={tickets.id}>
+				<label htmlFor={fields.tickets.descriptionId}>{text.total}</label>
+				<output id={fields.tickets.descriptionId} htmlFor={fields.tickets.id}>
 					{total}
 				</output>
 				<button type="submit" disabled={pending} className="get-started">
