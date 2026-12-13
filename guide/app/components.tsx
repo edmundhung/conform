@@ -2,7 +2,9 @@ import type { RenderableTreeNodes } from '@markdoc/markdoc';
 import { renderers } from '@markdoc/markdoc';
 import {
 	Link as RouterLink,
+	type LinkProps,
 	useLocation,
+	useResolvedPath,
 	useRouteLoaderData,
 } from 'react-router';
 import * as React from 'react';
@@ -26,6 +28,19 @@ export function useRootLoaderData() {
 
 export function usePageLoaderData() {
 	return useRouteLoaderData<typeof pageLoader>('routes/$');
+}
+
+export const CurrentSection = React.createContext<Section['id']>('api');
+
+export function DocLink(props: LinkProps) {
+	const section = React.useContext(CurrentSection);
+	const { pathname } = useResolvedPath(props.to, { relative: props.relative });
+	return (
+		<RouterLink
+			{...props}
+			state={pathname === '/installation' ? { section } : undefined}
+		/>
+	);
 }
 
 export function Sandbox({
@@ -215,9 +230,9 @@ export function Heading({
 	return (
 		<HeadingTag id={id}>
 			{id ? (
-				<RouterLink to={`${search}#${id}`} className="heading-link">
+				<DocLink to={`${search}#${id}`} className="heading-link">
 					{children} <span aria-hidden>#</span>
-				</RouterLink>
+				</DocLink>
 			) : (
 				title
 			)}
@@ -232,14 +247,12 @@ function NavigationLinks({ links }: { links: Menu['links'] }) {
 		<ul>
 			{links.map((link) => (
 				<li key={link.to}>
-					<RouterLink
+					<DocLink
 						to={link.to}
-						aria-current={
-							link.to.split('?')[0] === location.pathname ? 'page' : undefined
-						}
+						aria-current={link.to === location.pathname ? 'page' : undefined}
 					>
 						{link.title}
-					</RouterLink>
+					</DocLink>
 				</li>
 			))}
 		</ul>
@@ -375,7 +388,7 @@ export function Link({
 		.replace(/^\.\//, '../');
 
 	return (
-		<RouterLink
+		<DocLink
 			className={className}
 			to={to.startsWith('#') ? `${search}${to}` : to}
 			title={title}
@@ -383,7 +396,7 @@ export function Link({
 			relative="path"
 		>
 			{children}
-		</RouterLink>
+		</DocLink>
 	);
 }
 

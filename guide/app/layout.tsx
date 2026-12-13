@@ -1,6 +1,9 @@
+import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import {
 	Arrow,
+	CurrentSection,
+	DocLink,
 	useRootLoaderData,
 	usePageLoaderData,
 	MainNavigation,
@@ -30,6 +33,7 @@ function Header({ current }: { current?: Section }) {
 						<Link
 							key={section.title}
 							to={section.links[0].to}
+							replace={section === current ? undefined : false}
 							aria-current={section === current ? 'true' : undefined}
 						>
 							{section.title}
@@ -37,7 +41,7 @@ function Header({ current }: { current?: Section }) {
 					))}
 				</nav>
 				<div className="header-tools ml-auto flex items-center">
-					<Search menus={sections.flatMap(getSearchMenus)} />
+					<Search menus={getSearchMenus(sections, current?.id ?? 'api')} />
 					<a href={`https://github.com/${owner}/${repo}`} aria-label="GitHub">
 						<svg
 							viewBox="0 0 24 24"
@@ -59,14 +63,21 @@ export function Guide({ children }: { children: React.ReactNode }) {
 	const { owner, repo, ref, language } = useRootLoaderData();
 	const { file, toc } = usePageLoaderData() ?? {};
 	const location = useLocation();
+	const [hydrated, setHydrated] = useState(false);
+	useEffect(() => {
+		setHydrated(true);
+	}, []);
+
 	const japanese = language.code === 'ja';
 	const sections = navigation[language.code];
+	const installationSection =
+		hydrated && location.state?.section === 'guides' ? 'guides' : 'api';
 	const { section, chapter, previous, next } =
-		getNavigation(sections, location.pathname, location.search) ?? {};
+		getNavigation(sections, location.pathname, installationSection) ?? {};
 	const outline = japanese ? 'このページの内容' : 'On this page';
 
 	return (
-		<>
+		<CurrentSection value={section?.id ?? 'api'}>
 			<a href="#main" className="skip-link">
 				{japanese ? '本文へ移動' : 'Skip to content'}
 			</a>
@@ -94,15 +105,17 @@ export function Guide({ children }: { children: React.ReactNode }) {
 								<summary>{outline}</summary>
 								<nav aria-label={outline}>
 									{toc.links.map(({ to, title }) => (
-										<Link
+										<DocLink
 											key={to}
 											to={`${location.search}${to}`}
 											aria-current={
-												location.hash === to ? 'location' : undefined
+												hydrated && location.hash === to
+													? 'location'
+													: undefined
 											}
 										>
 											{title}
-										</Link>
+										</DocLink>
 									))}
 								</nav>
 							</details>
@@ -122,20 +135,20 @@ export function Guide({ children }: { children: React.ReactNode }) {
 							aria-label={japanese ? '前後のページ' : 'Previous and next pages'}
 						>
 							{previous && (
-								<Link to={previous.to} rel="prev">
+								<DocLink to={previous.to} rel="prev">
 									<span>
 										<Arrow /> {japanese ? '前へ' : 'Previous'}
 									</span>
 									{previous.title}
-								</Link>
+								</DocLink>
 							)}
 							{next && (
-								<Link to={next.to} rel="next">
+								<DocLink to={next.to} rel="next">
 									<span>
 										{japanese ? '次へ' : 'Next'} <Arrow />
 									</span>
 									{next.title}
-								</Link>
+								</DocLink>
 							)}
 						</nav>
 					</main>
@@ -147,6 +160,6 @@ export function Guide({ children }: { children: React.ReactNode }) {
 				<span>© {new Date().getFullYear()} Edmund Hung</span>
 				<a href={`https://github.com/${owner}/${repo}`}>GitHub ↗</a>
 			</footer>
-		</>
+		</CurrentSection>
 	);
 }

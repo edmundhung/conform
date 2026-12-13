@@ -9,10 +9,9 @@ export interface Menu {
 export type Group = Menu | { title: string; categories: Menu[] };
 
 export interface Section extends Menu {
+	id: 'guides' | 'api';
 	groups: Group[];
 }
-
-const guideInstallation = '/installation?section=guides';
 
 function getMenus(groups: Group[]): Menu[] {
 	return groups.flatMap((group) =>
@@ -25,35 +24,38 @@ function getMenus(groups: Group[]): Menu[] {
 	);
 }
 
-export function getSearchMenus(section: Section): Menu[] {
-	return [
+export function getSearchMenus(
+	sections: Section[],
+	current: Section['id'],
+): Menu[] {
+	return sections.flatMap((section) => [
 		{
 			title: section.title,
-			links: section.links.filter((link) => link.to !== guideInstallation),
+			links: section.links.filter(
+				(link) => link.to !== '/installation' || section.id === current,
+			),
 		},
 		...getMenus(section.groups),
-	];
+	]);
 }
 
 export function getNavigation(
 	sections: Section[],
 	pathname: string,
-	search: string,
+	installationSection: Section['id'],
 ) {
-	const path =
-		pathname === '/installation' &&
-		new URLSearchParams(search).get('section') === 'guides'
-			? guideInstallation
-			: pathname;
 	for (const section of sections) {
+		if (pathname === '/installation' && section.id !== installationSection)
+			continue;
+
 		const menus = getMenus([section, ...section.groups]);
 		const chapter = menus.find((menu) =>
-			menu.links.some((link) => link.to === path),
+			menu.links.some((link) => link.to === pathname),
 		);
 		if (!chapter) continue;
 
 		const pages = menus.flatMap((menu) => menu.links);
-		const index = pages.findIndex((page) => page.to === path);
+		const index = pages.findIndex((page) => page.to === pathname);
 		return {
 			section,
 			chapter,
@@ -116,11 +118,12 @@ const yupV1 = apiLinks('yup', ['parseWithYup', 'getYupConstraint']);
 export const navigation: Record<string, Section[]> = {
 	en: [
 		{
+			id: 'guides',
 			title: 'Guides',
 			links: [
 				{ title: 'Overview', to: '/overview' },
 				{ title: 'Tutorial', to: '/tutorial' },
-				{ title: 'Installation', to: guideInstallation },
+				{ title: 'Installation', to: '/installation' },
 				{ title: 'Upgrading to v1', to: '/upgrading-v1' },
 			],
 			groups: [
@@ -146,6 +149,7 @@ export const navigation: Record<string, Section[]> = {
 			],
 		},
 		{
+			id: 'api',
 			title: 'API Reference',
 			links: [{ title: 'Installation', to: '/installation' }],
 			groups: [
@@ -204,11 +208,12 @@ export const navigation: Record<string, Section[]> = {
 	],
 	ja: [
 		{
+			id: 'guides',
 			title: 'ガイド',
 			links: [
 				{ title: '概要', to: '/overview' },
 				{ title: 'チュートリアル', to: '/tutorial' },
-				{ title: 'インストール', to: guideInstallation },
+				{ title: 'インストール', to: '/installation' },
 				{ title: 'v1 へのアップグレード', to: '/upgrading-v1' },
 			],
 			groups: [
@@ -240,6 +245,7 @@ export const navigation: Record<string, Section[]> = {
 			],
 		},
 		{
+			id: 'api',
 			title: 'API リファレンス',
 			links: [{ title: 'インストール', to: '/installation' }],
 			groups: [

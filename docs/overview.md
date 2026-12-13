@@ -3,7 +3,7 @@
 Conform lets you build React forms with native HTML inputs. Start with a form that works before JavaScript loads, then use the same validation rules to give people feedback as they type.
 
 - [Tutorial](./tutorial.md) Build a contact form with inline validation using Remix and Zod.
-- [Installation](./installation.md?section=guides) Choose your packages and browse the API reference.
+- [Installation](./installation.md) Choose your packages and browse the API reference.
 - [Upgrading to v1](./upgrading-v1.md) Update an existing project from Conform v0 to v1.
 
 ## Concept

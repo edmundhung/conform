@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
-import { useRootLoaderData } from '~/components';
+import { DocLink, useRootLoaderData } from '~/components';
 import type { Menu } from '~/navigation';
 
 export function Search({ menus }: { menus: Menu[] }) {
@@ -98,9 +97,9 @@ export function Search({ menus }: { menus: Menu[] }) {
 						</p>
 					)}
 					{results.map(({ to, title, group }) => (
-						<Link key={to} to={to} onClick={() => dialog.current?.close()}>
+						<DocLink key={to} to={to} onClick={() => dialog.current?.close()}>
 							{title} <span>{group}</span>
-						</Link>
+						</DocLink>
 					))}
 				</div>
 			</dialog>
