@@ -24,8 +24,6 @@ export function TicketForm({ text }: { text: TicketCopy }) {
 	const count = useFormData(form.id, (data) => data.get(fields.tickets.name), {
 		fallback: fields.tickets.defaultValue,
 	});
-	const total =
-		fields.tickets.valid && count ? `$${Number(count) * ticketPrice}` : '—';
 	const pending = fetcher.state !== 'idle';
 
 	return (
@@ -72,7 +70,9 @@ export function TicketForm({ text }: { text: TicketCopy }) {
 			<div className="ticket-stub">
 				<label htmlFor={fields.tickets.descriptionId}>{text.total}</label>
 				<output id={fields.tickets.descriptionId} htmlFor={fields.tickets.id}>
-					{total}
+					{fields.tickets.valid && count
+						? `$${Number(count) * ticketPrice}`
+						: '—'}
 				</output>
 				<button type="submit" disabled={pending} className="get-started">
 					{pending ? text.pending : text.reserve}

@@ -63,9 +63,6 @@ export default function TicketForm() {
     (data) => data.get(fields.tickets.name),
     { fallback: fields.tickets.defaultValue },
   );
-  const total = fields.tickets.valid && count
-    ? \`$\${Number(count) * ${ticketPrice}}\`
-    : '—';
 
   return (
     <${tag} {...form.props} ${submit}>
@@ -99,7 +96,11 @@ export default function TicketForm() {
         {fields.tickets.errors}
       </div>
 
-      <output htmlFor={fields.tickets.id}>{total}</output>
+      <output htmlFor={fields.tickets.id}>
+        {fields.tickets.valid && count
+          ? \`$\${Number(count) * ${ticketPrice}}\`
+          : '—'}
+      </output>
       <button>${text.reserve}</button>
       <div role="status">
         {lastResult?.error === null && '${text.success}'}
