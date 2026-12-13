@@ -842,27 +842,6 @@ a:hover,
 	border-bottom-color: var(--signal);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-	.docs-sidebar nav a {
-		transition: color 150ms ease;
-	}
-
-	.docs-sidebar nav a::before {
-		transition: border-bottom-color 150ms ease;
-	}
-
-	.page-outline {
-		animation: reveal-outline 150ms ease-out;
-	}
-}
-
-@keyframes reveal-outline {
-	from {
-		opacity: 0;
-		transform: translateY(calc(-1 * theme('spacing.1')));
-	}
-}
-
 .chapter-bar {
 	display: flex;
 	align-items: center;
