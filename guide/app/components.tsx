@@ -362,12 +362,10 @@ function useRevealPage(current?: string) {
 				item && item.height <= bottom - top
 					? item
 					: (target ?? active).getBoundingClientRect();
-			if (link.top < top || link.bottom > bottom) {
-				const start = group?.getBoundingClientRect().top ?? link.top;
-				nav.scrollTop +=
-					link.bottom - start <= bottom - panel.top
-						? start - panel.top
-						: link.top - top - (bottom - top - link.height) / 2;
+			if (link.top < top) {
+				nav.scrollTop += link.top - top;
+			} else if (link.bottom > bottom) {
+				nav.scrollTop += link.bottom - bottom;
 			}
 		};
 		reveal();

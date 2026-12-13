@@ -9,6 +9,7 @@ import {
 	isRouteErrorResponse,
 } from 'react-router';
 import type { Route } from './+types/root';
+import geist from '@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?url';
 import { Guide } from '~/layout';
 import favicon from '~/favicon.svg';
 import { getMetadata } from '~/util';
@@ -16,6 +17,13 @@ import stylesUrl from '~/styles.css?url';
 
 export const links: Route.LinksFunction = () => {
 	return [
+		{
+			rel: 'preload',
+			as: 'font',
+			type: 'font/woff2',
+			crossOrigin: 'anonymous',
+			href: geist,
+		},
 		{ rel: 'stylesheet', href: stylesUrl },
 		{ rel: 'icon', type: 'image/svg+xml', href: favicon },
 	];

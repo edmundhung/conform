@@ -1,12 +1,25 @@
-@import '@fontsource-variable/geist';
-@import '@fontsource-variable/geist-pixel';
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+@font-face {
+	font-family: 'Geist Variable';
+	font-weight: 100 900;
+	font-display: optional;
+	src: url('@fontsource-variable/geist/files/geist-latin-wght-normal.woff2')
+		format('woff2');
+}
+
+@font-face {
+	font-family: 'Geist Pixel Variable';
+	font-weight: 400;
+	src: url('@fontsource-variable/geist-pixel/files/geist-pixel-latin-elsh-normal.woff2?inline')
+		format('woff2');
+}
+
 :root {
 	color-scheme: light;
+	scrollbar-gutter: stable;
 	--paper: #fbfbfb;
 	--ink: #232325;
 	--prose: #3b3b3e;
@@ -242,6 +255,7 @@ a:hover,
 .search-results {
 	--panel-inset: theme('spacing.2');
 	overflow-y: auto;
+	scrollbar-gutter: stable;
 	overscroll-behavior: contain;
 	scroll-padding-block: var(--panel-inset);
 	padding: var(--panel-inset);
@@ -692,6 +706,7 @@ a[href$='#the-gist'] .icon {
 .docs-sidebar nav {
 	max-height: calc(100dvh - 2 * var(--header-height));
 	overflow-y: auto;
+	scrollbar-gutter: stable;
 	scrollbar-width: thin;
 	padding-inline-end: theme('spacing.4');
 	padding-block-end: theme('spacing.6');
