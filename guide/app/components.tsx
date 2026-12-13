@@ -222,24 +222,26 @@ function useVisibleSection(toc?: Menu) {
 			const top = parseFloat(getComputedStyle(root).scrollPaddingTop) || 0;
 			const bottom = window.innerHeight;
 			const atEnd = Math.ceil(window.scrollY) >= root.scrollHeight - bottom;
-			let largest = 0;
 			let next: string | undefined;
 
 			for (const section of sections) {
 				const rect = section.getBoundingClientRect();
-				const visible = Math.min(rect.bottom, bottom) - Math.max(rect.top, top);
-				if (visible <= 0) continue;
+				if (rect.top >= bottom) break;
+				if (rect.bottom <= top) continue;
 
 				const to = `#${section.id}`;
-				const aligned = Math.round(rect.top) === Math.round(top);
-				if (to === hash && (aligned || (atEnd && rect.top > top))) {
-					next = to;
-					break;
+				if (atEnd) {
+					if (to === hash && Math.round(rect.top) >= Math.round(top)) {
+						next = to;
+						break;
+					}
+					if (!next || window.scrollY > 0) next = to;
+					continue;
 				}
-				if (visible > largest || (atEnd && window.scrollY > 0)) {
-					largest = visible;
-					next = to;
-				}
+
+				next = to;
+				const readingHeight = Math.min(rect.height, bottom - top);
+				if (rect.bottom - top >= readingHeight / 2) break;
 			}
 			setCurrent(next);
 		};
