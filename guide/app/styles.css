@@ -422,8 +422,8 @@ a:hover,
 }
 
 .ticket-form [role='alert'] {
-	min-height: 24px;
-	padding-top: 3px;
+	min-height: 32px;
+	padding-block: 4px 7px;
 	font-size: 14px;
 	color: var(--accent);
 }
@@ -443,6 +443,7 @@ a:hover,
 
 .ticket-stub button {
 	grid-area: 1 / 2 / 3;
+	margin-right: 3px;
 }
 
 .ticket-stub button:disabled {
@@ -960,8 +961,8 @@ a:hover,
 	overflow-wrap: anywhere;
 }
 
-.demo-code[data-expanded='true'] pre {
-	max-height: 520px;
+.demo-code pre {
+	max-height: clamp(180px, 100dvh - var(--header) - 112px, 520px);
 	overflow: auto;
 }
 
@@ -1075,6 +1076,11 @@ a:hover,
 		font-size: 16px;
 	}
 
+	.features h2,
+	.patterns h3 {
+		font-size: 18px;
+	}
+
 	.features p {
 		font-size: 15px;
 	}
@@ -1085,8 +1091,27 @@ a:hover,
 		gap: 32px;
 	}
 
+	.ticket-form {
+		max-width: none;
+	}
+
 	.patterns ul {
 		grid-area: auto;
+	}
+}
+
+@media (min-width: 700px) and (max-width: 960px) {
+	.demo-intro {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		grid-template-rows: auto 1fr;
+		column-gap: 6%;
+		align-items: start;
+	}
+
+	.ticket-form {
+		grid-column: 2;
+		grid-row: 1 / 3;
 	}
 }
 
@@ -1214,6 +1239,7 @@ a:hover,
 
 	.features svg {
 		grid-row: span 2;
+		margin-bottom: 0;
 	}
 
 	.features p {
@@ -1223,6 +1249,10 @@ a:hover,
 	.example,
 	.patterns {
 		padding-block: 44px;
+	}
+
+	.patterns li {
+		column-gap: 18px;
 	}
 }
 
@@ -1246,7 +1276,6 @@ a:hover,
 
 	.patterns li {
 		grid-template-columns: auto 1fr;
-		column-gap: 18px;
 		align-items: start;
 	}
 

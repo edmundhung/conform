@@ -260,12 +260,12 @@ return (
 
 	return (
 		<section id="the-gist" className="example shell">
-			<div>
+			<div className="demo-intro">
 				<h2>{text.gist}</h2>
 				<p>{text.example}</p>
 				<TicketForm text={messages[locale]} />
 			</div>
-			<div className="demo-code" data-expanded={expanded}>
+			<div className="demo-code">
 				<Fence
 					language="tsx"
 					toolbar={

@@ -182,6 +182,7 @@ export function Fence({
 				<CopyButton text={code} />
 			)}
 			<ReactSyntaxHighlighter
+				key={code}
 				language={language}
 				useInlineStyles={false}
 				showLineNumbers={multiline}
