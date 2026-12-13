@@ -65,6 +65,12 @@ kbd {
 	font-family: inherit;
 }
 
+.icon {
+	display: inline-block;
+	flex: none;
+	vertical-align: middle;
+}
+
 code,
 pre {
 	font-family: var(--mono);
@@ -351,8 +357,6 @@ a:hover,
 }
 
 .hero p svg {
-	display: inline-block;
-	vertical-align: -0.1em;
 	transform: rotate(90deg);
 }
 
@@ -560,8 +564,8 @@ a:hover,
 	font-size: var(--text-small);
 }
 
-.toggle-code span {
-	font: var(--text-title)/1 var(--pixel);
+.toggle-code .icon,
+.copy-button:has([role='status']:not(:empty)) {
 	color: var(--accent);
 }
 
@@ -610,13 +614,6 @@ a:hover,
 
 .patterns p {
 	grid-column: 2 / -1;
-}
-
-.patterns a svg,
-.tutorial svg,
-.page-turns svg {
-	display: inline-block;
-	vertical-align: -0.15em;
 }
 
 .hero p a,
@@ -920,14 +917,13 @@ a:hover,
 	letter-spacing: -0.04em;
 }
 
-.heading-link span {
-	font-size: 0.7em;
+.heading-link .icon {
 	color: var(--accent);
 	opacity: 0;
 }
 
-.heading-link:is(:hover, :focus-visible) span,
-:target > .heading-link span {
+.heading-link:is(:hover, :focus-visible) .icon,
+:target > .heading-link .icon {
 	opacity: 1;
 }
 

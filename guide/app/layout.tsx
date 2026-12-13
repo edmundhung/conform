@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import {
-	Arrow,
 	CurrentSection,
 	DocLink,
 	useRootLoaderData,
 	usePageLoaderData,
 	MainNavigation,
 } from '~/components';
+import { Icon } from '~/icon';
 import {
 	getSearchMenus,
 	getNavigation,
@@ -134,7 +134,7 @@ export function Guide({ children }: { children: React.ReactNode }) {
 							href={`https://github.com/${owner}/${repo}/edit/${ref}/${file}`}
 						>
 							{japanese ? 'このページを編集' : 'Edit this page'}{' '}
-							<span aria-hidden>↗</span>
+							<Icon name="external" />
 						</a>
 						<nav
 							className="page-turns"
@@ -143,7 +143,7 @@ export function Guide({ children }: { children: React.ReactNode }) {
 							{previous && (
 								<DocLink to={previous.to} rel="prev">
 									<span>
-										<Arrow /> {japanese ? '前へ' : 'Previous'}
+										<Icon name="arrow" /> {japanese ? '前へ' : 'Previous'}
 									</span>
 									{previous.title}
 								</DocLink>
@@ -151,7 +151,7 @@ export function Guide({ children }: { children: React.ReactNode }) {
 							{next && (
 								<DocLink to={next.to} rel="next">
 									<span>
-										{japanese ? '次へ' : 'Next'} <Arrow />
+										{japanese ? '次へ' : 'Next'} <Icon name="arrow" />
 									</span>
 									{next.title}
 								</DocLink>
@@ -164,7 +164,9 @@ export function Guide({ children }: { children: React.ReactNode }) {
 			)}
 			<footer className="shell site-footer">
 				<span>© {new Date().getFullYear()} Edmund Hung</span>
-				<a href={`https://github.com/${owner}/${repo}`}>GitHub ↗</a>
+				<a href={`https://github.com/${owner}/${repo}`}>
+					GitHub <Icon name="external" />
+				</a>
 			</footer>
 		</CurrentSection>
 	);

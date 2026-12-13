@@ -15,6 +15,7 @@ import css from 'react-syntax-highlighter/dist/esm/languages/prism/css';
 import type { loader as rootLoader } from '~/root';
 import type { loader as pageLoader } from '~/routes/$';
 import type { Group, Menu, Section } from '~/navigation';
+import { Icon } from '~/icon';
 
 const useSafeLayoutEffect =
 	typeof document === 'undefined' ? useEffect : useLayoutEffect;
@@ -82,21 +83,6 @@ export function Aside({ children }: { children: React.ReactNode }) {
 	return <aside className="hidden">{children}</aside>;
 }
 
-export function Arrow() {
-	return (
-		<svg
-			viewBox="0 0 16 16"
-			width="16"
-			height="16"
-			fill="currentColor"
-			shapeRendering="crispEdges"
-			aria-hidden
-		>
-			<path d="M1 7h10V6H9V4H7V2h3v2h2v2h2v1h1v2h-1v1h-2v2h-2v2H7v-2h2v-2h2V9H1z" />
-		</svg>
-	);
-}
-
 export function CopyButton({ text }: { text: string }) {
 	const { language } = useRootLoaderData();
 	const [status, setStatus] = React.useState<'idle' | 'copied' | 'error'>(
@@ -133,26 +119,7 @@ export function CopyButton({ text }: { text: string }) {
 				}
 			}}
 		>
-			<svg
-				width="18"
-				height="18"
-				viewBox="0 0 18 18"
-				fill="currentColor"
-				shapeRendering="crispEdges"
-				aria-hidden
-			>
-				{status === 'copied' ? (
-					<path
-						fill="var(--accent)"
-						d="M1 8h3v2h2v1h1V9h2V7h2V5h2V3h4v3h-2v2h-2v2h-2v2H9v2H5v-2H3v-2H1z"
-					/>
-				) : (
-					<path
-						fillRule="evenodd"
-						d="M1 1h11v3h-2V3H3v7h1v2H1zM6 6h11v11H6zM8 8v7h7V8z"
-					/>
-				)}
-			</svg>
+			<Icon name={status === 'copied' ? 'check' : 'copy'} />
 			<span role="status">{status !== 'idle' && labels[status]}</span>
 		</button>
 	);
@@ -232,7 +199,7 @@ export function Heading({
 		<HeadingTag id={id}>
 			{id ? (
 				<DocLink to={`${search}#${id}`} className="heading-link">
-					{children} <span aria-hidden>#</span>
+					{children} <Icon name="hash" />
 				</DocLink>
 			) : (
 				title
@@ -264,19 +231,7 @@ function NavigationGroup({ group }: { group: Group }) {
 	return (
 		<section>
 			<h2>
-				<svg
-					width="16"
-					height="14"
-					viewBox="0 0 16 14"
-					fill="currentColor"
-					shapeRendering="crispEdges"
-					aria-hidden
-				>
-					<path
-						fillRule="evenodd"
-						d="M0 1h7v1h1v1h7v2h1v8H1v-1H0zM1 2v3h13V4H7V3H6V2zM1 6v5h13V6z"
-					/>
-				</svg>
+				<Icon name="folder" />
 				{group.title}
 			</h2>
 			{'categories' in group ? (
@@ -349,15 +304,7 @@ export function MainNavigation({ section }: { section: Section }) {
 		>
 			<details ref={detailsRef} name="docs-navigation">
 				<summary>
-					<svg
-						width="16"
-						height="16"
-						viewBox="0 0 16 16"
-						fill="currentColor"
-						aria-hidden
-					>
-						<path d="M1 2h14v2H1zm0 5h14v2H1zm0 5h14v2H1z" />
-					</svg>
+					<Icon name="menu" />
 					{language.code === 'ja' ? 'メニュー' : 'Menu'}
 				</summary>
 			</details>

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { data, Link } from 'react-router';
 import type { Route } from './+types/_index';
-import { Arrow, CopyButton, Fence, useRootLoaderData } from '~/components';
+import { CopyButton, Fence, useRootLoaderData } from '~/components';
+import { Icon } from '~/icon';
 import computer from '~/computer.svg';
 import { TicketForm } from '~/demo/form';
 import formSource from '~/demo/form.tsx?raw';
@@ -213,7 +214,7 @@ const patterns = [
 	},
 ];
 
-function Icon({ children }: { children: React.ReactNode }) {
+function Illustration({ children }: { children: React.ReactNode }) {
 	return (
 		<svg
 			viewBox="0 0 40 32"
@@ -295,7 +296,7 @@ return (
 						aria-expanded={expanded}
 						onClick={() => setExpanded(!expanded)}
 					>
-						<span aria-hidden>{expanded ? '−' : '+'}</span>
+						<Icon name={expanded ? 'minus' : 'plus'} />
 						{expanded ? text.hide : text.show}
 					</button>
 				)}
@@ -336,13 +337,13 @@ export default function Index() {
 					<p>
 						{text.intro}{' '}
 						<a href="#the-gist">
-							{text.tryDemo} <Arrow />
+							{text.tryDemo} <Icon name="arrow" />
 						</a>
 					</p>
 					<div className="hero-actions">
 						<Link to="/overview" className="get-started">
 							{text.start}
-							<Arrow />
+							<Icon name="arrow" />
 						</Link>
 						<div className="install-command">
 							<span aria-hidden>$</span>
@@ -362,7 +363,7 @@ export default function Index() {
 			<section className="features shell" id={japanese ? '特徴' : 'features'}>
 				{features.map(({ to, icon }, index) => (
 					<div key={to}>
-						<Icon>{icon}</Icon>
+						<Illustration>{icon}</Illustration>
 						<h2>
 							<Link to={guideLink(to, japanese)}>
 								{text.features[index][0]}
@@ -378,18 +379,18 @@ export default function Index() {
 				<ul>
 					{patterns.map(({ to, icon, reference }, index) => (
 						<li key={to}>
-							<Icon>{icon}</Icon>
+							<Illustration>{icon}</Illustration>
 							<h3>{text.patterns[index][0]}</h3>
 							<p>{text.patterns[index][1]}</p>
 							<Link to={guideLink(to, japanese)}>
 								{reference ?? text.chromeDocs}{' '}
-								{reference ? <Arrow /> : <span aria-hidden>↗</span>}
+								<Icon name={reference ? 'arrow' : 'external'} />
 							</Link>
 						</li>
 					))}
 				</ul>
 				<Link className="tutorial" to="/tutorial">
-					{text.tutorial} <Arrow />
+					{text.tutorial} <Icon name="arrow" />
 				</Link>
 			</section>
 		</>
