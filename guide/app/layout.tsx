@@ -8,7 +8,6 @@ import {
 } from '~/components';
 import { Search } from '~/search';
 import logo from '~/logo.svg';
-import { allLanguages, getLanguage } from '~/util';
 
 const menus: { [code: string]: Menu[] } = {
 	en: [
@@ -289,36 +288,6 @@ function Header({ chapter }: { chapter?: Menu }) {
 				</nav>
 				<div className="header-tools ml-auto flex items-center">
 					<Search menus={menus[language.code]} />
-					<label className="language flex items-center">
-						<svg
-							viewBox="0 0 18 18"
-							width="18"
-							height="18"
-							fill="currentColor"
-							shapeRendering="crispEdges"
-							aria-hidden
-						>
-							<path
-								fillRule="evenodd"
-								d="M6 1h6v1h2v2h2v2h1v6h-1v2h-2v2h-2v1H6v-1H4v-2H2v-2H1V6h1V4h2V2h2zM6 3v1H4v2H3v6h1v2h2v1h6v-1h2v-2h1V6h-1V4h-2V3z"
-							/>
-							<path d="M2 8h14v2H2zM7 2h1v2H7v10h1v2H7v-2H6V4h1zm4 0h-1v2h1v10h-1v2h1v-2h1V4h-1z" />
-						</svg>
-						<select
-							aria-label={japanese ? '言語' : 'Language'}
-							value={language.code}
-							onChange={(event) => {
-								const selected = getLanguage(event.currentTarget.value);
-								window.location.href = `https://${selected.domain}${location.pathname}${location.search}${location.hash}`;
-							}}
-						>
-							{allLanguages.map(({ code, label }) => (
-								<option key={code} value={code}>
-									{label.toUpperCase()}
-								</option>
-							))}
-						</select>
-					</label>
 					<a href={`https://github.com/${owner}/${repo}`} aria-label="GitHub">
 						<svg
 							viewBox="0 0 24 24"

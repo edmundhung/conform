@@ -10,21 +10,18 @@ export const cloudflareContext = createContext<{
 
 interface Language {
 	code: string;
-	label: string;
 	docPath: string;
 	domain: string;
 }
 
-export const allLanguages: Language[] = [
+const allLanguages: Language[] = [
 	{
 		code: 'en',
-		label: 'en',
 		docPath: 'docs',
 		domain: 'conform.guide',
 	},
 	{
 		code: 'ja',
-		label: 'ja',
 		docPath: 'docs/ja',
 		domain: 'ja.conform.guide',
 	},
@@ -73,7 +70,7 @@ export function getLanguageCode(url: string): string | undefined {
 	return language?.code;
 }
 
-export function getLanguage(code: string | undefined): Language {
+function getLanguage(code: string | undefined): Language {
 	const language = allLanguages.find((lang) => lang.code === code);
 	return language ?? allLanguages[0]; // default to English
 }

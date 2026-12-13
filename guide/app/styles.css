@@ -47,7 +47,6 @@ pre {
 }
 
 a:hover,
-.language:hover,
 .search-trigger:hover,
 .copy-button:hover {
 	color: var(--accent);
@@ -106,25 +105,6 @@ a:hover,
 .header-nav a[aria-current] {
 	text-decoration: underline 2px var(--signal);
 	text-underline-offset: 6px;
-}
-
-.language {
-	position: relative;
-}
-
-.language svg {
-	position: absolute;
-	pointer-events: none;
-}
-
-.language select {
-	border: 0;
-	padding: 6px 18px 6px 25px;
-	font-size: 14px;
-	background-color: transparent;
-	background-size: 16px;
-	background-position: right center;
-	cursor: pointer;
 }
 
 .search-trigger,
@@ -1187,17 +1167,8 @@ a:hover,
 		margin-right: 12px;
 	}
 
-	.header-tools {
-		gap: 14px;
-	}
-
-	.header-tools > a,
-	.language svg {
+	.header-tools > a {
 		display: none;
-	}
-
-	.language select {
-		padding-left: 0;
 	}
 
 	.header-nav {
