@@ -6,16 +6,14 @@
 @tailwind utilities;
 
 :root {
-	color-scheme: light dark;
-	--paper: light-dark(#fbfbfb, #18181a);
-	--ink: light-dark(#232325, #f2f2f3);
-	--text: light-dark(#555559, #b8b8bf);
-	--accent: light-dark(#b43a19, #ff9476);
-	--signal: light-dark(#e7522d, #ff754e);
-	--wash: light-dark(#efeff0, #303034);
-	--line: light-dark(#d7d7da, #404045);
-	--active: light-dark(#f8ece9, #3b2622);
-	--shadow: light-dark(#232325, #080809);
+	color-scheme: light;
+	--paper: #fbfbfb;
+	--ink: #232325;
+	--text: #555559;
+	--accent: #b43a19;
+	--signal: #e7522d;
+	--wash: #efeff0;
+	--line: #d7d7da;
 	--sans: 'Geist Variable', system-ui, sans-serif;
 	--pixel: 'Geist Pixel Variable', var(--sans);
 	--mono:
@@ -23,7 +21,6 @@
 		monospace;
 	--header: 76px;
 	--gutter: clamp(22px, 5vw, 76px);
-	--shell-width: min(1160px, 100% - var(--gutter) * 2);
 	background: var(--paper);
 	color: var(--ink);
 	font-family: var(--sans);
@@ -31,7 +28,7 @@
 }
 
 ::selection {
-	background: light-dark(#ffdad0, #773621);
+	background: #ffdad0;
 	color: var(--ink);
 }
 
@@ -51,15 +48,13 @@ pre {
 
 a:hover,
 .language:hover,
-.theme-trigger:hover,
-.theme-trigger:has(+ :popover-open),
 .search-trigger:hover,
 .copy-button:hover {
 	color: var(--accent);
 }
 
 .shell {
-	width: var(--shell-width);
+	width: min(1160px, 100% - var(--gutter) * 2);
 	margin-inline: auto;
 }
 
@@ -73,7 +68,7 @@ a:hover,
 	top: 1rem;
 	left: 1rem;
 	padding: 0.5rem;
-	background: var(--paper);
+	background: white;
 }
 
 .site-header {
@@ -132,51 +127,6 @@ a:hover,
 	cursor: pointer;
 }
 
-.theme-trigger {
-	display: grid;
-	place-items: center;
-	flex: none;
-	width: 36px;
-	height: 36px;
-	margin-inline: -9px;
-}
-
-#theme-options {
-	inset: auto;
-	top: calc(var(--header) - 10px);
-	right: calc((100% - var(--shell-width)) / 2);
-	margin: 0;
-	padding: 6px;
-}
-
-#theme-options button {
-	display: flex;
-	align-items: center;
-	gap: 12px;
-	width: 100%;
-	padding: 9px 40px 9px 12px;
-	border-radius: 2px;
-}
-
-#theme-options button:hover {
-	background: var(--wash);
-}
-
-#theme-options button[aria-pressed='true'] {
-	color: var(--accent);
-	background: var(--active);
-}
-
-#theme-options button[aria-pressed='true']::after {
-	content: '';
-	position: absolute;
-	right: 18px;
-	width: 12px;
-	height: 10px;
-	background: currentColor;
-	clip-path: path('M0 4h2v2h2V4h2V2h2V0h4v2h-2v2H8v2H6v2H4v2H2V8H0z');
-}
-
 .search-trigger,
 .install-command,
 .get-started {
@@ -208,11 +158,10 @@ a:hover,
 }
 
 .search-dialog,
-#theme-options,
 .page-links nav {
-	border: 1px solid light-dark(var(--ink), #68686e);
+	border: 1px solid var(--ink);
 	border-radius: 2px;
-	box-shadow: 4px 4px var(--shadow);
+	box-shadow: 4px 4px var(--ink);
 	color: var(--ink);
 	background: var(--paper);
 }
@@ -223,22 +172,7 @@ a:hover,
 }
 
 .search-dialog::backdrop {
-	background: light-dark(rgb(35 35 37 / 25%), rgb(0 0 0 / 55%));
-}
-
-.search-dialog > div,
-.markdown :is(details, iframe, hr) {
-	border-color: var(--line);
-}
-
-.search-dialog input[type='search'],
-.ticket-form input {
-	color: var(--ink);
-	background-color: light-dark(white, #222225);
-}
-
-.search-dialog input::placeholder {
-	color: var(--text);
+	background: rgb(35 35 37 / 25%);
 }
 
 .search-dialog input[type='search'] {
@@ -366,7 +300,7 @@ a:hover,
 .get-started:hover {
 	background: var(--accent);
 	border-color: var(--accent);
-	color: var(--paper);
+	color: white;
 }
 
 .get-started:active {
@@ -409,7 +343,7 @@ a:hover,
 	bottom: 100%;
 	right: 0;
 	background: var(--ink);
-	color: var(--paper);
+	color: white;
 	padding: 6px 9px;
 	border-radius: 2px;
 	font: 400 13px/1.5 var(--sans);
@@ -618,7 +552,7 @@ a:hover,
 	font-weight: 500;
 	text-decoration: underline;
 	text-underline-offset: 3px;
-	text-decoration-color: light-dark(#db9c90, #a95a44);
+	text-decoration-color: #db9c90;
 }
 
 .hero p a:hover,
@@ -770,7 +704,7 @@ a:hover,
 .docs-sidebar a[aria-current],
 .page-links a:is([aria-current], :hover) {
 	color: var(--accent);
-	background: var(--active);
+	background: #f8ece9;
 	font-weight: 600;
 }
 
@@ -816,7 +750,7 @@ a:hover,
 .markdown {
 	font-size: 17px;
 	line-height: 1.72;
-	color: light-dark(#3b3b3e, #d7d7dc);
+	color: #3b3b3e;
 	overflow-wrap: anywhere;
 }
 
@@ -939,7 +873,7 @@ a:hover,
 	margin: 1.5rem 0;
 	border: 1px solid var(--line);
 	border-radius: 2px;
-	background: light-dark(#f5f5f6, #212124);
+	background: #f5f5f6;
 }
 
 .demo-code .code-block {
@@ -991,25 +925,25 @@ a:hover,
 
 .token.comment,
 .linenumber {
-	color: light-dark(#6b6b72, #a0a0ab);
+	color: #6b6b72;
 }
 
 .token.keyword,
 .token.tag,
 .token.boolean,
 .token.number {
-	color: light-dark(#a14420, #ff966f);
+	color: #a14420;
 }
 
 .token.function,
 .token.class-name,
 .token.attr-name {
-	color: light-dark(#785082, #d7aff1);
+	color: #785082;
 }
 
 .token.string,
 .token.attr-value {
-	color: light-dark(#286740, #99d7ac);
+	color: #286740;
 }
 
 @media (max-width: 1050px) {
@@ -1135,7 +1069,7 @@ a:hover,
 		background: var(--paper);
 		padding: 16px var(--gutter) 28px;
 		border-block: 1px solid var(--line);
-		box-shadow: 0 12px 16px light-dark(#23232512, #0005);
+		box-shadow: 0 12px 16px #23232512;
 	}
 
 	.docs-sidebar > details:not([open]) + nav {
@@ -1219,7 +1153,6 @@ a:hover,
 }
 
 @media (scripting: none) {
-	.theme-trigger,
 	.source-picker button[aria-pressed='false'],
 	.demo-code .toggle-code,
 	.copy-button {

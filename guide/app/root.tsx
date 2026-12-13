@@ -10,7 +10,6 @@ import {
 } from 'react-router';
 import type { Route } from './+types/root';
 import { Guide } from '~/layout';
-import { ThemeScript } from '~/theme';
 import favicon from '~/favicon.svg';
 import { getMetadata } from '~/util';
 import stylesUrl from '~/styles.css?url';
@@ -59,11 +58,10 @@ function Document({ children }: { children: React.ReactNode }) {
 	const data = useRouteLoaderData<typeof loader>('root');
 
 	return (
-		<html lang={data?.language.code ?? 'en'} suppressHydrationWarning>
+		<html lang={data?.language.code ?? 'en'}>
 			<head>
 				<meta charSet="utf-8" />
 				<meta name="viewport" content="width=device-width, initial-scale=1" />
-				<ThemeScript />
 				<Meta />
 				<Links />
 			</head>
