@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { type Menu, useRootLoaderData } from '~/components';
+import { useRootLoaderData } from '~/components';
+import type { Menu } from '~/navigation';
 
 export function Search({ menus }: { menus: Menu[] }) {
 	const { language } = useRootLoaderData();
@@ -11,14 +12,10 @@ export function Search({ menus }: { menus: Menu[] }) {
 	const terms = query.toLowerCase().trim().split(/\s+/);
 	const results = menus.flatMap((menu) =>
 		menu.links
-			.filter(
-				(link) =>
-					link.to.startsWith('/') &&
-					terms.every((term) =>
-						`${menu.title} ${link.title} ${link.to}`
-							.toLowerCase()
-							.includes(term),
-					),
+			.filter((link) =>
+				terms.every((term) =>
+					`${menu.title} ${link.title} ${link.to}`.toLowerCase().includes(term),
+				),
 			)
 			.map((link) => ({ ...link, group: menu.title })),
 	);
@@ -85,6 +82,7 @@ export function Search({ menus }: { menus: Menu[] }) {
 						onChange={(event) => setQuery(event.currentTarget.value)}
 						onKeyDown={(event) => {
 							if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+								event.preventDefault();
 								dialog.current?.querySelector('a')?.click();
 							}
 						}}

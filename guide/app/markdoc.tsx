@@ -4,7 +4,7 @@ import {
 	transform as markdocTransform,
 	Tag,
 } from '@markdoc/markdoc';
-import { type Menu } from '~/components';
+import type { Menu } from '~/navigation';
 
 function generateID(
 	children: RenderableTreeNode[],

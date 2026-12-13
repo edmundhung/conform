@@ -340,7 +340,7 @@ export default function Index() {
 						</a>
 					</p>
 					<div className="hero-actions flex flex-wrap items-center gap-4">
-						<Link to="/installation" className="get-started">
+						<Link to="/overview" className="get-started">
 							{text.start}
 							<Arrow />
 						</Link>

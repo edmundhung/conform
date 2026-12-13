@@ -12,14 +12,7 @@ import tsx from 'react-syntax-highlighter/dist/esm/languages/prism/tsx';
 import css from 'react-syntax-highlighter/dist/esm/languages/prism/css';
 import type { loader as rootLoader } from '~/root';
 import type { loader as pageLoader } from '~/routes/$';
-
-export interface Menu {
-	title: string;
-	links: Array<{
-		title: string;
-		to: string;
-	}>;
-}
+import type { Menu, Section } from '~/navigation';
 
 const useSafeLayoutEffect =
 	typeof document === 'undefined' ? useEffect : useLayoutEffect;
@@ -231,12 +224,52 @@ export function Heading({
 	);
 }
 
+function NavigationLinks({ links }: { links: Menu['links'] }) {
+	const location = useLocation();
+
+	return (
+		<ul>
+			{links.map((link) => (
+				<li key={link.to}>
+					<RouterLink
+						to={link.to}
+						aria-current={link.to === location.pathname ? 'page' : undefined}
+					>
+						{link.title}
+					</RouterLink>
+				</li>
+			))}
+		</ul>
+	);
+}
+
+function Folder({ title }: { title: string }) {
+	return (
+		<summary>
+			<svg
+				width="16"
+				height="14"
+				viewBox="0 0 16 14"
+				fill="currentColor"
+				shapeRendering="crispEdges"
+				aria-hidden
+			>
+				<path
+					fillRule="evenodd"
+					d="M0 1h7v1h1v1h7v2h1v8H1v-1H0zM1 2v3h13V4H7V3H6V2zM1 6v5h13V6z"
+				/>
+			</svg>
+			{title}
+		</summary>
+	);
+}
+
 export function MainNavigation({
-	menus,
+	section,
 	chapter,
 }: {
-	menus: Menu[];
-	chapter?: Menu;
+	section: Section;
+	chapter: Menu;
 }) {
 	const location = useLocation();
 	const { language } = useRootLoaderData();
@@ -264,50 +297,31 @@ export function MainNavigation({
 					{language.code === 'ja' ? 'メニュー' : 'Menu'}
 				</summary>
 			</details>
-			<nav
-				aria-label={language.code === 'ja' ? 'ドキュメント' : 'Documentation'}
-			>
-				{menus.map((nav) => (
+			<nav key={section.title} aria-label={section.title}>
+				<NavigationLinks links={section.links} />
+				{section.groups.map((nav) => (
 					<details
 						key={nav.title}
-						open={
-							nav === chapter ||
-							!nav.links[0].to.startsWith('/api/') ||
-							nav.links[0].to === '/api/react/useForm'
-						}
+						open={nav === chapter || (section === chapter && nav.expanded)}
 					>
-						<summary>
-							<svg
-								width="16"
-								height="14"
-								viewBox="0 0 16 14"
-								fill="currentColor"
-								shapeRendering="crispEdges"
-								aria-hidden
-							>
-								<path
-									fillRule="evenodd"
-									d="M0 1h7v1h1v1h7v2h1v8H1v-1H0zM1 2v3h13V4H7V3H6V2zM1 6v5h13V6z"
-								/>
-							</svg>
-							{nav.title}
-						</summary>
-						<ul>
-							{nav.links.map((link) => (
-								<li key={link.to}>
-									<RouterLink
-										to={link.to}
-										aria-current={
-											link.to === location.pathname ? 'page' : undefined
-										}
-									>
-										{link.title}
-									</RouterLink>
-								</li>
-							))}
-						</ul>
+						<Folder title={nav.title} />
+						<NavigationLinks links={nav.links} />
 					</details>
 				))}
+				{section.archive && (
+					<details
+						className="archive"
+						open={section.archive.groups.includes(chapter)}
+					>
+						<Folder title={section.archive.title} />
+						{section.archive.groups.map((group) => (
+							<div key={group.title}>
+								<strong>{group.title}</strong>
+								<NavigationLinks links={group.links} />
+							</div>
+						))}
+					</details>
+				)}
 			</nav>
 		</div>
 	);

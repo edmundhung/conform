@@ -1,273 +1,23 @@
 import { Link, useLocation } from 'react-router';
 import {
 	Arrow,
-	type Menu,
 	useRootLoaderData,
 	usePageLoaderData,
 	MainNavigation,
 } from '~/components';
+import {
+	getMenus,
+	getNavigation,
+	navigation,
+	type Section,
+} from '~/navigation';
 import { Search } from '~/search';
 import logo from '~/logo.svg';
 
-const menus: { [code: string]: Menu[] } = {
-	en: [
-		{
-			title: 'Getting Started',
-			links: [
-				{ title: 'Overview', to: '/overview' },
-				{ title: 'Installation', to: '/installation' },
-				{ title: 'Tutorial', to: '/tutorial' },
-				{ title: 'Upgrading to v1', to: '/upgrading-v1' },
-				{ title: 'GitHub', to: 'https://github.com/edmundhung/conform' },
-			],
-		},
-		{
-			title: 'Guides',
-			links: [
-				{ title: 'Validation', to: '/validation' },
-				{ title: 'Nested object and Array', to: '/complex-structures' },
-				{ title: 'Intent button', to: '/intent-button' },
-				{ title: 'Accessibility', to: '/accessibility' },
-				{ title: 'Checkbox and Radio Group', to: '/checkbox-and-radio-group' },
-				{ title: 'File Upload', to: '/file-upload' },
-			],
-		},
-		{
-			title: 'Integration',
-			links: [
-				{ title: 'UI Libraries', to: '/integration/ui-libraries' },
-				{ title: 'React Router', to: '/integration/react-router' },
-				{ title: 'Next.js', to: '/integration/nextjs' },
-			],
-		},
-		{
-			title: 'API Reference',
-			links: [
-				{ title: 'useForm', to: '/api/react/useForm' },
-				{ title: 'useField', to: '/api/react/useField' },
-				{ title: 'useFormMetadata', to: '/api/react/useFormMetadata' },
-				{ title: 'useInputControl', to: '/api/react/useInputControl' },
-				{ title: 'FormProvider', to: '/api/react/FormProvider' },
-				{ title: 'FormStateInput', to: '/api/react/FormStateInput' },
-			],
-		},
-		{
-			title: 'Future APIs',
-			links: [
-				{ title: 'useForm', to: '/api/react/future/useForm' },
-				{ title: 'useFormData', to: '/api/react/future/useFormData' },
-				{ title: 'useFormMetadata', to: '/api/react/future/useFormMetadata' },
-				{ title: 'useField', to: '/api/react/future/useField' },
-				{ title: 'useControl', to: '/api/react/future/useControl' },
-				{ title: 'useIntent', to: '/api/react/future/useIntent' },
-				{ title: 'parseSubmission', to: '/api/react/future/parseSubmission' },
-				{ title: 'report', to: '/api/react/future/report' },
-				{ title: 'getFieldValue', to: '/api/react/future/getFieldValue' },
-				{ title: 'configureForms', to: '/api/react/future/configureForms' },
-				{ title: 'isDirty', to: '/api/react/future/isDirty' },
-				{ title: 'BaseControl', to: '/api/react/future/BaseControl' },
-				{ title: 'FormProvider', to: '/api/react/future/FormProvider' },
-				{
-					title: 'PreserveBoundary',
-					to: '/api/react/future/PreserveBoundary',
-				},
-				{ title: 'defineIntent', to: '/api/react/future/defineIntent' },
-				{
-					title: 'defineCustomState',
-					to: '/api/react/future/defineCustomState',
-				},
-				{
-					title: 'resolveSubmission',
-					to: '/api/react/future/resolveSubmission',
-				},
-				{ title: 'memoize', to: '/api/react/future/memoize' },
-			],
-		},
-		{
-			title: 'Future APIs (Zod Schema)',
-			links: [
-				{ title: 'coerceFormValue', to: '/api/zod/future/coerceFormValue' },
-				{ title: 'coerceStructure', to: '/api/zod/future/coerceStructure' },
-				{
-					title: 'configureCoercion',
-					to: '/api/zod/future/configureCoercion',
-				},
-				{ title: 'formatResult', to: '/api/zod/future/formatResult' },
-				{ title: 'getConstraints', to: '/api/zod/future/getConstraints' },
-				{ title: 'isSchema', to: '/api/zod/future/isSchema' },
-			],
-		},
-		{
-			title: 'Future APIs (Valibot Schema)',
-			links: [
-				{ title: 'coerceFormValue', to: '/api/valibot/future/coerceFormValue' },
-				{ title: 'coerceStructure', to: '/api/valibot/future/coerceStructure' },
-				{
-					title: 'configureCoercion',
-					to: '/api/valibot/future/configureCoercion',
-				},
-				{ title: 'formatResult', to: '/api/valibot/future/formatResult' },
-				{ title: 'getConstraints', to: '/api/valibot/future/getConstraints' },
-				{ title: 'isSchema', to: '/api/valibot/future/isSchema' },
-			],
-		},
-		{
-			title: 'Utilities',
-			links: [
-				{ title: 'getFormProps', to: '/api/react/getFormProps' },
-				{ title: 'getFieldsetProps', to: '/api/react/getFieldsetProps' },
-				{ title: 'getInputProps', to: '/api/react/getInputProps' },
-				{ title: 'getSelectProps', to: '/api/react/getSelectProps' },
-				{ title: 'getTextareaProps', to: '/api/react/getTextareaProps' },
-				{ title: 'getCollectionProps', to: '/api/react/getCollectionProps' },
-			],
-		},
-		{
-			title: 'Zod Schema',
-			links: [
-				{ title: 'parseWithZod', to: '/api/zod/parseWithZod' },
-				{ title: 'coerceFormValue', to: '/api/zod/coerceFormValue' },
-				{ title: 'getZodConstraint', to: '/api/zod/getZodConstraint' },
-				{ title: 'conformZodMessage', to: '/api/zod/conformZodMessage' },
-			],
-		},
-		{
-			title: 'Valibot Schema',
-			links: [
-				{ title: 'parseWithValibot', to: '/api/valibot/parseWithValibot' },
-				{ title: 'coerceFormValue', to: '/api/valibot/coerceFormValue' },
-				{
-					title: 'getValibotConstraint',
-					to: '/api/valibot/getValibotConstraint',
-				},
-				{
-					title: 'conformValibotMessage',
-					to: '/api/valibot/conformValibotMessage',
-				},
-			],
-		},
-		{
-			title: 'Yup Schema',
-			links: [
-				{ title: 'parseWithYup', to: '/api/yup/parseWithYup' },
-				{ title: 'getYupConstraint', to: '/api/yup/getYupConstraint' },
-			],
-		},
-	],
-	ja: [
-		{
-			title: 'はじめに',
-			links: [
-				{ title: '概要', to: '/overview' },
-				{ title: 'インストール', to: '/installation' },
-				{ title: 'チュートリアル', to: '/tutorial' },
-				{ title: 'v1 へのアップグレード', to: '/upgrading-v1' },
-				{ title: 'GitHub', to: 'https://github.com/edmundhung/conform' },
-			],
-		},
-		{
-			title: 'ガイド',
-			links: [
-				{ title: 'バリデーション', to: '/validation' },
-				{ title: 'ネストされたオブジェクトと配列', to: '/complex-structures' },
-				{ title: 'インテントボタン', to: '/intent-button' },
-				{ title: 'アクセシビリティ', to: '/accessibility' },
-				{
-					title: 'チェックボックスとラジオグループ',
-					to: '/checkbox-and-radio-group',
-				},
-				{ title: 'ファイルのアップロード', to: '/file-upload' },
-			],
-		},
-		{
-			title: 'インテグレーション',
-			links: [
-				{ title: 'UI ライブラリ', to: '/integration/ui-libraries' },
-				{ title: 'React Router', to: '/integration/react-router' },
-				{ title: 'Next.js', to: '/integration/nextjs' },
-			],
-		},
-		{
-			title: 'API リファレンス',
-			links: [
-				{ title: 'useForm', to: '/api/react/useForm' },
-				{ title: 'useField', to: '/api/react/useField' },
-				{ title: 'useFormMetadata', to: '/api/react/useFormMetadata' },
-				{ title: 'useInputControl', to: '/api/react/useInputControl' },
-				{ title: 'FormProvider', to: '/api/react/FormProvider' },
-				{ title: 'FormStateInput', to: '/api/react/FormStateInput' },
-			],
-		},
-		{
-			title: 'Future APIs',
-			links: [
-				{ title: 'useControl', to: '/api/react/future/useControl' },
-				{ title: 'useFormData', to: '/api/react/future/useFormData' },
-				{ title: 'isDirty', to: '/api/react/future/isDirty' },
-			],
-		},
-		{
-			title: 'ユーティリティ',
-			links: [
-				{ title: 'getFormProps', to: '/api/react/getFormProps' },
-				{ title: 'getFieldsetProps', to: '/api/react/getFieldsetProps' },
-				{ title: 'getInputProps', to: '/api/react/getInputProps' },
-				{ title: 'getSelectProps', to: '/api/react/getSelectProps' },
-				{ title: 'getTextareaProps', to: '/api/react/getTextareaProps' },
-				{ title: 'getCollectionProps', to: '/api/react/getCollectionProps' },
-			],
-		},
-		{
-			title: 'Zod スキーマ',
-			links: [
-				{ title: 'parseWithZod', to: '/api/zod/parseWithZod' },
-				{ title: 'coerceFormValue', to: '/api/zod/coerceFormValue' },
-				{ title: 'getZodConstraint', to: '/api/zod/getZodConstraint' },
-				{ title: 'conformZodMessage', to: '/api/zod/conformZodMessage' },
-			],
-		},
-		{
-			title: 'Valibot スキーマ',
-			links: [
-				{ title: 'parseWithValibot', to: '/api/valibot/parseWithValibot' },
-				{ title: 'coerceFormValue', to: '/api/valibot/coerceFormValue' },
-				{
-					title: 'getValibotConstraint',
-					to: '/api/valibot/getValibotConstraint',
-				},
-				{
-					title: 'conformValibotMessage',
-					to: '/api/valibot/conformValibotMessage',
-				},
-			],
-		},
-		{
-			title: 'Yup スキーマ',
-			links: [
-				{ title: 'parseWithYup', to: '/api/yup/parseWithYup' },
-				{ title: 'getYupConstraint', to: '/api/yup/getYupConstraint' },
-			],
-		},
-	],
-};
-
-function Header({ chapter }: { chapter?: Menu }) {
+function Header({ current }: { current?: Section }) {
 	const { owner, repo, language } = useRootLoaderData();
-	const location = useLocation();
 	const japanese = language.code === 'ja';
-	const currentSection = location.pathname.startsWith('/api/')
-		? '/api/react/useForm'
-		: location.pathname.startsWith('/integration/')
-			? '/validation'
-			: chapter?.links[0].to;
-	const links = [
-		{ title: japanese ? 'ドキュメント' : 'Docs', to: '/overview' },
-		{ title: japanese ? 'ガイド' : 'Guides', to: '/validation' },
-		{
-			title: japanese ? 'API リファレンス' : 'API Reference',
-			to: '/api/react/useForm',
-		},
-	];
+	const sections = navigation[language.code];
 
 	return (
 		<header className="site-header">
@@ -276,18 +26,18 @@ function Header({ chapter }: { chapter?: Menu }) {
 					<img src={logo} width="172" height="32" alt="Conform" />
 				</Link>
 				<nav className="header-nav" aria-label={japanese ? 'メイン' : 'Main'}>
-					{links.map(({ title, to }) => (
+					{sections.map((section) => (
 						<Link
-							key={to}
-							to={to}
-							aria-current={currentSection === to ? 'true' : undefined}
+							key={section.title}
+							to={section.links[0].to}
+							aria-current={section === current ? 'true' : undefined}
 						>
-							{title}
+							{section.title}
 						</Link>
 					))}
 				</nav>
 				<div className="header-tools ml-auto flex items-center">
-					<Search menus={menus[language.code]} />
+					<Search menus={sections.flatMap(getMenus)} />
 					<a href={`https://github.com/${owner}/${repo}`} aria-label="GitHub">
 						<svg
 							viewBox="0 0 24 24"
@@ -310,27 +60,23 @@ export function Guide({ children }: { children: React.ReactNode }) {
 	const { file, toc } = usePageLoaderData() ?? {};
 	const location = useLocation();
 	const japanese = language.code === 'ja';
-	const sections = menus[language.code];
-	const chapter = sections.find((section) =>
-		section.links.some((link) => link.to === location.pathname),
-	);
+	const sections = navigation[language.code];
+	const { section, chapter, previous, next } =
+		getNavigation(sections, location.pathname) ?? {};
 	const outline = japanese ? 'このページの内容' : 'On this page';
-	const pages = sections
-		.flatMap((section) => section.links)
-		.filter((link) => link.to.startsWith('/'));
-	const index = pages.findIndex((page) => page.to === location.pathname);
-	const previous = pages[index - 1];
-	const next = index >= 0 ? pages[index + 1] : null;
 
 	return (
 		<>
 			<a href="#main" className="skip-link">
 				{japanese ? '本文へ移動' : 'Skip to content'}
 			</a>
-			<Header chapter={chapter} />
+			<Header current={section} />
 			{file ? (
 				<div className="docs-layout shell">
-					<MainNavigation menus={sections} chapter={chapter} />
+					<MainNavigation
+						section={section ?? sections[0]}
+						chapter={chapter ?? sections[0]}
+					/>
 					<div className="chapter-bar">
 						<span>{chapter?.title}</span>
 						{toc && toc.links.length > 0 && (
@@ -365,7 +111,7 @@ export function Guide({ children }: { children: React.ReactNode }) {
 							</details>
 						)}
 					</div>
-					<main id="main" className="reader">
+					<main id="main" className="reader" data-file={file}>
 						{children}
 						<a
 							className="edit-link"

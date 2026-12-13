@@ -617,8 +617,29 @@ a:hover,
 	cursor: pointer;
 }
 
-.docs-sidebar nav details + details {
+.docs-sidebar nav > ul {
+	padding-bottom: 14px;
+	border-bottom: 1px solid var(--line);
+	margin-bottom: 14px;
+	color: var(--ink);
+	font-weight: 500;
+}
+
+.docs-sidebar nav details[open] + details {
 	margin-top: 16px;
+}
+
+.docs-sidebar .archive {
+	border-top: 1px solid var(--line);
+	margin-top: 14px;
+	padding-top: 14px;
+}
+
+.docs-sidebar .archive strong {
+	display: block;
+	margin: 14px 0 4px 36px;
+	font-weight: 600;
+	color: var(--ink);
 }
 
 .docs-sidebar summary,
@@ -817,6 +838,49 @@ a:hover,
 	border-radius: 3px;
 }
 
+[data-file='docs/overview.md'] .markdown ul,
+[data-file='docs/installation.md'] .markdown ul {
+	padding: 0;
+	list-style: none;
+}
+
+[data-file='docs/overview.md'] .markdown li,
+[data-file='docs/installation.md'] .markdown li {
+	margin: 0;
+	padding: 14px 0;
+	border-top: 1px solid var(--line);
+	color: var(--text);
+	font-size: 16px;
+	line-height: 1.55;
+	text-wrap: pretty;
+}
+
+[data-file='docs/overview.md'] li {
+	display: grid;
+	grid-template-columns: 30% 1fr;
+	gap: 4px 20px;
+	align-items: baseline;
+}
+
+[data-file='docs/overview.md'] li a {
+	justify-self: start;
+}
+
+[data-file='docs/installation.md'] li {
+	display: flex;
+	align-items: baseline;
+	flex-wrap: wrap;
+	gap: 6px 18px;
+}
+
+[data-file='docs/installation.md'] li strong {
+	flex-basis: 100%;
+}
+
+[data-file='docs/installation.md'] li a {
+	font: 14px/1.6 var(--mono);
+}
+
 .edit-link {
 	display: inline-block;
 	margin-top: 2.5rem;
@@ -860,7 +924,8 @@ a:hover,
 	margin: 0;
 }
 
-.demo-code pre code {
+.demo-code pre code,
+[data-file='docs/installation.md'] pre code {
 	white-space: pre-wrap !important;
 	overflow-wrap: anywhere;
 }
@@ -1002,10 +1067,6 @@ a:hover,
 		white-space: nowrap;
 	}
 
-	.header-nav a:not(:first-child) {
-		display: none;
-	}
-
 	.header-tools {
 		margin-left: 0;
 	}
@@ -1141,6 +1202,10 @@ a:hover,
 }
 
 @media (max-width: 580px) {
+	[data-file='docs/overview.md'] li {
+		grid-template-columns: 1fr;
+	}
+
 	.source-picker {
 		--tab-space: 9px;
 		font-size: 14px;
@@ -1172,6 +1237,7 @@ a:hover,
 	}
 
 	.header-nav {
+		gap: 14px;
 		margin-right: 14px;
 	}
 
@@ -1201,5 +1267,13 @@ a:hover,
 	.markdown h1 {
 		margin-bottom: 20px;
 		padding-top: 10px;
+	}
+}
+
+@media (max-width: 375px) {
+	.header-nav {
+		gap: 10px;
+		margin-right: 10px;
+		font-size: 12px;
 	}
 }
