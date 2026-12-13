@@ -640,16 +640,24 @@ a:hover,
 	background: var(--paper);
 }
 
+.docs-sidebar section:has(h3) h2 {
+	font-size: 16px;
+	font-weight: 650;
+}
+
 .docs-sidebar h3 {
-	margin: 3px 0 2px 36px;
-	font: 400 12px/18px var(--pixel);
-	text-transform: uppercase;
-	letter-spacing: 0.07em;
-	color: #69696e;
+	margin: 5px 0 4px 36px;
+	font-weight: 600;
+	color: var(--ink);
 }
 
 .docs-sidebar section > div + div h3 {
-	margin-top: 11px;
+	margin-top: 14px;
+}
+
+.docs-sidebar h3 + ul {
+	margin-left: 36px;
+	border-left: 1px solid var(--line);
 }
 
 .docs-sidebar h2,
@@ -696,7 +704,7 @@ a:hover,
 }
 
 .docs-sidebar h3 + ul a {
-	padding-block: 3px;
+	padding: 3px 10px 3px 18px;
 }
 
 .docs-sidebar a[aria-current]::before {
@@ -708,6 +716,14 @@ a:hover,
 	height: 10px;
 	background: var(--signal);
 	clip-path: path('M0 0h2v2h2v2h2v2H4v2H2v2H0z');
+}
+
+.docs-sidebar h3 + ul a[aria-current]::before {
+	left: -1px;
+	top: 0;
+	width: 2px;
+	height: 100%;
+	clip-path: none;
 }
 
 .docs-layout nav a:hover,
