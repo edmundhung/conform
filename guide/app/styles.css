@@ -645,19 +645,20 @@ a:hover,
 	font-weight: 650;
 }
 
+.docs-sidebar section > div {
+	margin-left: 18px;
+	border-left: 1px solid var(--line);
+	padding-top: 5px;
+}
+
+.docs-sidebar section > div + div {
+	padding-top: 14px;
+}
+
 .docs-sidebar h3 {
-	margin: 5px 0 4px 36px;
+	margin: 0 0 4px 17px;
 	font-weight: 600;
 	color: var(--ink);
-}
-
-.docs-sidebar section > div + div h3 {
-	margin-top: 14px;
-}
-
-.docs-sidebar h3 + ul {
-	margin-left: 36px;
-	border-left: 1px solid var(--line);
 }
 
 .docs-sidebar h2,
@@ -704,7 +705,7 @@ a:hover,
 }
 
 .docs-sidebar h3 + ul a {
-	padding: 3px 10px 3px 18px;
+	padding: 3px 10px 3px 17px;
 }
 
 .docs-sidebar a[aria-current]::before {
