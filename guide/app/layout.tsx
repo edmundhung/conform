@@ -6,7 +6,7 @@ import {
 	MainNavigation,
 } from '~/components';
 import {
-	getMenus,
+	getSearchMenus,
 	getNavigation,
 	navigation,
 	type Section,
@@ -37,7 +37,7 @@ function Header({ current }: { current?: Section }) {
 					))}
 				</nav>
 				<div className="header-tools ml-auto flex items-center">
-					<Search menus={sections.flatMap(getMenus)} />
+					<Search menus={sections.flatMap(getSearchMenus)} />
 					<a href={`https://github.com/${owner}/${repo}`} aria-label="GitHub">
 						<svg
 							viewBox="0 0 24 24"
@@ -62,7 +62,7 @@ export function Guide({ children }: { children: React.ReactNode }) {
 	const japanese = language.code === 'ja';
 	const sections = navigation[language.code];
 	const { section, chapter, previous, next } =
-		getNavigation(sections, location.pathname) ?? {};
+		getNavigation(sections, location.pathname, location.search) ?? {};
 	const outline = japanese ? 'このページの内容' : 'On this page';
 
 	return (
@@ -73,10 +73,7 @@ export function Guide({ children }: { children: React.ReactNode }) {
 			<Header current={section} />
 			{file ? (
 				<div className="docs-layout shell">
-					<MainNavigation
-						section={section ?? sections[0]}
-						chapter={chapter ?? sections[0]}
-					/>
+					<MainNavigation section={section ?? sections[0]} />
 					<div className="chapter-bar">
 						<span>{chapter?.title}</span>
 						{toc && toc.links.length > 0 && (

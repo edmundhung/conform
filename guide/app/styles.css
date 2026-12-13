@@ -601,12 +601,16 @@ a:hover,
 
 .docs-sidebar {
 	grid-row: span 2;
-	max-height: calc(100dvh - var(--header) - 16px);
+	border-right: 1px solid var(--line);
+	overflow-wrap: anywhere;
+}
+
+.docs-sidebar nav {
+	max-height: calc(100dvh - var(--header) - 36px);
 	overflow-y: auto;
 	scrollbar-width: thin;
 	padding: 8px 20px 20px 0;
-	border-right: 1px solid var(--line);
-	overflow-wrap: anywhere;
+	scroll-padding-block: 38px 8px;
 }
 
 .docs-sidebar > details {
@@ -625,7 +629,7 @@ a:hover,
 	font-weight: 500;
 }
 
-.docs-sidebar nav details[open] + details {
+.docs-sidebar section + section {
 	margin-top: 16px;
 }
 
@@ -635,13 +639,26 @@ a:hover,
 	padding-top: 14px;
 }
 
-.docs-sidebar .archive strong {
-	display: block;
-	margin: 14px 0 4px 36px;
-	font-weight: 600;
-	color: var(--ink);
+.docs-sidebar h2 {
+	position: sticky;
+	top: -8px;
+	z-index: 1;
+	background: var(--paper);
 }
 
+.docs-sidebar h3 {
+	margin: 3px 0 2px 36px;
+	font: 400 12px/18px var(--pixel);
+	text-transform: uppercase;
+	letter-spacing: 0.07em;
+	color: #69696e;
+}
+
+.docs-sidebar section > div + div h3 {
+	margin-top: 11px;
+}
+
+.docs-sidebar h2,
 .docs-sidebar summary,
 .page-links summary {
 	display: flex;
@@ -652,7 +669,7 @@ a:hover,
 	padding: 6px 10px;
 }
 
-.docs-sidebar summary svg {
+.docs-sidebar :is(h2, summary) svg {
 	flex: none;
 }
 
@@ -661,7 +678,6 @@ a:hover,
 	display: none;
 }
 
-.docs-sidebar nav summary::after,
 .page-links summary::after {
 	content: '+';
 	margin-left: auto;
@@ -669,7 +685,6 @@ a:hover,
 	color: var(--text);
 }
 
-.docs-sidebar nav details[open] > summary::after,
 .page-links[open] summary::after {
 	content: '−';
 }
@@ -686,11 +701,15 @@ a:hover,
 	padding-left: 36px;
 }
 
+.docs-sidebar h3 + ul a {
+	padding-block: 3px;
+}
+
 .docs-sidebar a[aria-current]::before {
 	content: '';
 	position: absolute;
 	left: 15px;
-	top: 12px;
+	top: calc(50% - 5px);
 	width: 6px;
 	height: 10px;
 	background: var(--signal);
@@ -1088,7 +1107,6 @@ a:hover,
 		z-index: 5;
 		padding: 9px 0;
 		border-right: 0;
-		overflow: visible;
 	}
 
 	.docs-sidebar > details {
@@ -1105,12 +1123,16 @@ a:hover,
 		top: 100%;
 		width: 100vw;
 		max-height: calc(100dvh - var(--header) - 52px);
-		overflow-y: auto;
 		overscroll-behavior: contain;
 		background: var(--paper);
-		padding: 16px var(--gutter) 28px;
+		padding: 8px var(--gutter) 28px;
 		border-block: 1px solid var(--line);
 		box-shadow: 0 12px 16px #23232512;
+	}
+
+	.docs-sidebar a,
+	.docs-sidebar h3 + ul a {
+		padding-block: 9px;
 	}
 
 	.docs-sidebar > details:not([open]) + nav {

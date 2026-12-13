@@ -12,7 +12,7 @@ import tsx from 'react-syntax-highlighter/dist/esm/languages/prism/tsx';
 import css from 'react-syntax-highlighter/dist/esm/languages/prism/css';
 import type { loader as rootLoader } from '~/root';
 import type { loader as pageLoader } from '~/routes/$';
-import type { Menu, Section } from '~/navigation';
+import type { Group, Menu, Section } from '~/navigation';
 
 const useSafeLayoutEffect =
 	typeof document === 'undefined' ? useEffect : useLayoutEffect;
@@ -202,6 +202,7 @@ export function Heading({
 	children: React.ReactNode;
 }) {
 	const HeadingTag = `h${level}` as 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
+	const { search } = useLocation();
 	const title =
 		level === 1 && typeof children === 'string'
 			? children
@@ -214,7 +215,7 @@ export function Heading({
 	return (
 		<HeadingTag id={id}>
 			{id ? (
-				<RouterLink to={`#${id}`} className="heading-link">
+				<RouterLink to={`${search}#${id}`} className="heading-link">
 					{children} <span aria-hidden>#</span>
 				</RouterLink>
 			) : (
@@ -233,7 +234,9 @@ function NavigationLinks({ links }: { links: Menu['links'] }) {
 				<li key={link.to}>
 					<RouterLink
 						to={link.to}
-						aria-current={link.to === location.pathname ? 'page' : undefined}
+						aria-current={
+							link.to.split('?')[0] === location.pathname ? 'page' : undefined
+						}
 					>
 						{link.title}
 					</RouterLink>
@@ -243,43 +246,74 @@ function NavigationLinks({ links }: { links: Menu['links'] }) {
 	);
 }
 
-function Folder({ title }: { title: string }) {
+function NavigationGroup({ group }: { group: Group }) {
 	return (
-		<summary>
-			<svg
-				width="16"
-				height="14"
-				viewBox="0 0 16 14"
-				fill="currentColor"
-				shapeRendering="crispEdges"
-				aria-hidden
-			>
-				<path
-					fillRule="evenodd"
-					d="M0 1h7v1h1v1h7v2h1v8H1v-1H0zM1 2v3h13V4H7V3H6V2zM1 6v5h13V6z"
-				/>
-			</svg>
-			{title}
-		</summary>
+		<section>
+			<h2>
+				<svg
+					width="16"
+					height="14"
+					viewBox="0 0 16 14"
+					fill="currentColor"
+					shapeRendering="crispEdges"
+					aria-hidden
+				>
+					<path
+						fillRule="evenodd"
+						d="M0 1h7v1h1v1h7v2h1v8H1v-1H0zM1 2v3h13V4H7V3H6V2zM1 6v5h13V6z"
+					/>
+				</svg>
+				{group.title}
+			</h2>
+			{'categories' in group ? (
+				group.categories.map((category) => (
+					<div key={category.title}>
+						<h3>{category.title}</h3>
+						<NavigationLinks links={category.links} />
+					</div>
+				))
+			) : (
+				<NavigationLinks links={group.links} />
+			)}
+		</section>
 	);
 }
 
-export function MainNavigation({
-	section,
-	chapter,
-}: {
-	section: Section;
-	chapter: Menu;
-}) {
+export function MainNavigation({ section }: { section: Section }) {
 	const location = useLocation();
 	const { language } = useRootLoaderData();
 	const detailsRef = useRef<HTMLDetailsElement>(null);
+	const navRef = useRef<HTMLElement>(null);
 
 	useSafeLayoutEffect(() => {
 		if (detailsRef.current) {
 			detailsRef.current.open = false;
 		}
 	}, [location]);
+
+	useSafeLayoutEffect(() => {
+		const nav = navRef.current;
+		const active = nav?.querySelector('a[aria-current]');
+		if (!nav || !active) return;
+
+		const reveal = () => {
+			if (!nav.clientHeight) return;
+			const panel = nav.getBoundingClientRect();
+			const link = active.getBoundingClientRect();
+			const heading = active.closest('section')?.querySelector('h2');
+			if (
+				link.top < panel.top + (heading?.offsetHeight ?? 0) ||
+				link.bottom > panel.bottom
+			) {
+				nav.scrollTop +=
+					link.top - panel.top - (panel.height - link.height) / 2;
+			}
+		};
+		reveal();
+		const observer = new ResizeObserver(reveal);
+		observer.observe(nav);
+		return () => observer.disconnect();
+	}, [location.pathname, section]);
 
 	return (
 		<div className="docs-sidebar">
@@ -297,30 +331,17 @@ export function MainNavigation({
 					{language.code === 'ja' ? 'メニュー' : 'Menu'}
 				</summary>
 			</details>
-			<nav key={section.title} aria-label={section.title}>
+			<nav key={section.title} ref={navRef} aria-label={section.title}>
 				<NavigationLinks links={section.links} />
-				{section.groups.map((nav) => (
-					<details
-						key={nav.title}
-						open={nav === chapter || (section === chapter && nav.expanded)}
-					>
-						<Folder title={nav.title} />
-						<NavigationLinks links={nav.links} />
-					</details>
+				{section.groups.map((group) => (
+					<NavigationGroup key={group.title} group={group} />
 				))}
 				{section.archive && (
-					<details
-						className="archive"
-						open={section.archive.groups.includes(chapter)}
-					>
-						<Folder title={section.archive.title} />
-						{section.archive.groups.map((group) => (
-							<div key={group.title}>
-								<strong>{group.title}</strong>
-								<NavigationLinks links={group.links} />
-							</div>
+					<div className="archive">
+						{section.archive.map((group) => (
+							<NavigationGroup key={group.title} group={group} />
 						))}
-					</details>
+					</div>
 				)}
 			</nav>
 		</div>
@@ -339,6 +360,7 @@ export function Link({
 	children: React.ReactNode;
 }) {
 	const origin = 'https://conform.guide';
+	const { search } = useLocation();
 	const url = href.startsWith(origin) ? href.replace(origin, '') : href;
 
 	if (
@@ -355,14 +377,14 @@ export function Link({
 
 	const to = url
 		// Remove markdown file extension
-		.replace(/\.md$/, '')
+		.replace(/\.md(?=[?#]|$)/, '')
 		// Remove leading './' to make relative path compatible with Remix
 		.replace(/^\.\//, '../');
 
 	return (
 		<RouterLink
 			className={className}
-			to={to}
+			to={to.startsWith('#') ? `${search}${to}` : to}
 			title={title}
 			prefetch="intent"
 			relative="path"

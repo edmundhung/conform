@@ -6,34 +6,67 @@ export interface Menu {
 	}>;
 }
 
+export type Group = Menu | { title: string; categories: Menu[] };
+
 export interface Section extends Menu {
-	groups: Array<Menu & { expanded?: boolean }>;
-	archive?: { title: string; groups: Menu[] };
+	groups: Group[];
+	archive?: Group[];
 }
 
-export function getMenus(section: Section): Menu[] {
-	return [section, ...section.groups, ...(section.archive?.groups ?? [])];
+const guideInstallation = '/installation?section=guides';
+
+function getMenus(groups: Group[]): Menu[] {
+	return groups.flatMap((group) =>
+		'categories' in group
+			? group.categories.map((category) => ({
+					title: `${group.title} · ${category.title}`,
+					links: category.links,
+				}))
+			: [group],
+	);
 }
 
-export function getNavigation(sections: Section[], pathname: string) {
+export function getSearchMenus(section: Section): Menu[] {
+	return [
+		{
+			title: section.title,
+			links: section.links.filter((link) => link.to !== guideInstallation),
+		},
+		...getMenus(section.groups),
+		...getMenus(section.archive ?? []),
+	];
+}
+
+export function getNavigation(
+	sections: Section[],
+	pathname: string,
+	search: string,
+) {
+	const path =
+		pathname === '/installation' &&
+		new URLSearchParams(search).get('section') === 'guides'
+			? guideInstallation
+			: pathname;
 	for (const section of sections) {
-		const chapter = getMenus(section).find((menu) =>
-			menu.links.some((link) => link.to === pathname),
-		);
-		if (!chapter) continue;
+		for (const groups of [
+			[section, ...section.groups],
+			section.archive ?? [],
+		]) {
+			const menus = getMenus(groups);
+			const chapter = menus.find((menu) =>
+				menu.links.some((link) => link.to === path),
+			);
+			if (!chapter) continue;
 
-		const menus = section.archive?.groups.includes(chapter)
-			? section.archive.groups
-			: [section, ...section.groups];
-		const pages = menus.flatMap((menu) => menu.links);
-		const index = pages.findIndex((page) => page.to === pathname);
-
-		return {
-			section,
-			chapter,
-			previous: pages[index - 1],
-			next: pages[index + 1],
-		};
+			const pages = menus.flatMap((menu) => menu.links);
+			const index = pages.findIndex((page) => page.to === path);
+			return {
+				section,
+				chapter,
+				previous: pages[index - 1],
+				next: pages[index + 1],
+			};
+		}
 	}
 }
 
@@ -41,23 +74,30 @@ function apiLinks(path: string, names: string[]) {
 	return names.map((title) => ({ title, to: `/api/${path}/${title}` }));
 }
 
-const schemaHelpers = [
-	'coerceFormValue',
-	'coerceStructure',
-	'configureCoercion',
-	'formatResult',
-	'getConstraints',
-	'isSchema',
-];
+function schemaHelpers(path: string): Menu[] {
+	return [
+		{
+			title: 'Conversion',
+			links: apiLinks(path, [
+				'coerceFormValue',
+				'coerceStructure',
+				'configureCoercion',
+			]),
+		},
+		{
+			title: 'Validation',
+			links: apiLinks(path, ['formatResult', 'getConstraints', 'isSchema']),
+		},
+	];
+}
 
-const reactV1 = apiLinks('react', [
+const hooksV1 = apiLinks('react', [
 	'useForm',
 	'useField',
 	'useFormMetadata',
 	'useInputControl',
-	'FormProvider',
-	'FormStateInput',
 ]);
+const componentsV1 = apiLinks('react', ['FormProvider', 'FormStateInput']);
 const propsV1 = apiLinks('react', [
 	'getFormProps',
 	'getFieldsetProps',
@@ -87,11 +127,12 @@ export const navigation: Record<string, Section[]> = {
 			links: [
 				{ title: 'Overview', to: '/overview' },
 				{ title: 'Tutorial', to: '/tutorial' },
+				{ title: 'Installation', to: guideInstallation },
+				{ title: 'Upgrading to v1', to: '/upgrading-v1' },
 			],
 			groups: [
 				{
-					title: 'Building forms',
-					expanded: true,
+					title: 'Concept',
 					links: [
 						{ title: 'Validation', to: '/validation' },
 						{ title: 'Nested fields and arrays', to: '/complex-structures' },
@@ -103,16 +144,11 @@ export const navigation: Record<string, Section[]> = {
 				},
 				{
 					title: 'Integrations',
-					expanded: true,
 					links: [
 						{ title: 'React Router', to: '/integration/react-router' },
 						{ title: 'Next.js', to: '/integration/nextjs' },
 						{ title: 'UI libraries', to: '/integration/ui-libraries' },
 					],
-				},
-				{
-					title: 'Migration',
-					links: [{ title: 'Upgrading to v1', to: '/upgrading-v1' }],
 				},
 			],
 		},
@@ -121,65 +157,73 @@ export const navigation: Record<string, Section[]> = {
 			links: [{ title: 'Installation', to: '/installation' }],
 			groups: [
 				{
-					title: 'React hooks',
-					expanded: true,
-					links: apiLinks('react/future', [
-						'useForm',
-						'useField',
-						'useFormMetadata',
-						'useFormData',
-						'useControl',
-						'useIntent',
-					]),
+					title: 'React',
+					categories: [
+						{
+							title: 'Hooks',
+							links: apiLinks('react/future', [
+								'useForm',
+								'useField',
+								'useFormMetadata',
+								'useFormData',
+								'useControl',
+								'useIntent',
+							]),
+						},
+						{
+							title: 'Components',
+							links: apiLinks('react/future', [
+								'FormProvider',
+								'BaseControl',
+								'PreserveBoundary',
+							]),
+						},
+						{
+							title: 'Submissions',
+							links: apiLinks('react/future', [
+								'parseSubmission',
+								'resolveSubmission',
+								'report',
+							]),
+						},
+						{
+							title: 'Configuration',
+							links: apiLinks('react/future', [
+								'configureForms',
+								'defineIntent',
+								'defineCustomState',
+							]),
+						},
+						{
+							title: 'Utilities',
+							links: apiLinks('react/future', [
+								'getFieldValue',
+								'isDirty',
+								'memoize',
+							]),
+						},
+					],
 				},
-				{
-					title: 'Components',
-					links: apiLinks('react/future', [
-						'FormProvider',
-						'BaseControl',
-						'PreserveBoundary',
-					]),
-				},
-				{
-					title: 'Submissions',
-					links: apiLinks('react/future', [
-						'parseSubmission',
-						'resolveSubmission',
-						'report',
-					]),
-				},
-				{
-					title: 'Configuration',
-					links: apiLinks('react/future', [
-						'configureForms',
-						'defineIntent',
-						'defineCustomState',
-					]),
-				},
-				{
-					title: 'Utilities',
-					links: apiLinks('react/future', [
-						'getFieldValue',
-						'isDirty',
-						'memoize',
-					]),
-				},
-				{ title: 'Zod', links: apiLinks('zod/future', schemaHelpers) },
-				{ title: 'Valibot', links: apiLinks('valibot/future', schemaHelpers) },
+				{ title: 'Zod', categories: schemaHelpers('zod/future') },
+				{ title: 'Valibot', categories: schemaHelpers('valibot/future') },
 			],
-			archive: {
-				title: 'Earlier APIs',
-				groups: [
-					{ title: 'React (v1)', links: [...reactV1, ...propsV1] },
-					{ title: 'Zod (v1)', links: zodV1 },
-					{ title: 'Valibot (v1)', links: valibotV1 },
-					{ title: 'Yup (v1)', links: yupV1 },
-					{
-						title: 'Standalone',
-						links: [{ title: 'ValidityState', to: '/api/validitystate' }],
-					},
-				],
-			},
+			archive: [
+				{
+					title: 'React (v1)',
+					categories: [
+						{ title: 'Hooks', links: hooksV1 },
+						{ title: 'Components', links: componentsV1 },
+						{ title: 'Props', links: propsV1 },
+					],
+				},
+				{ title: 'Zod (v1)', links: zodV1 },
+				{ title: 'Valibot (v1)', links: valibotV1 },
+				{ title: 'Yup (v1)', links: yupV1 },
+				{
+					title: 'Standalone',
+					links: [{ title: 'ValidityState', to: '/api/validitystate' }],
+				},
+			],
 		},
 	],
 	ja: [
@@ -188,11 +232,12 @@ export const navigation: Record<string, Section[]> = {
 			links: [
 				{ title: '概要', to: '/overview' },
 				{ title: 'チュートリアル', to: '/tutorial' },
+				{ title: 'インストール', to: guideInstallation },
+				{ title: 'v1 へのアップグレード', to: '/upgrading-v1' },
 			],
 			groups: [
 				{
-					title: 'ガイド',
-					expanded: true,
+					title: 'コンセプト',
 					links: [
 						{ title: 'バリデーション', to: '/validation' },
 						{
@@ -210,16 +255,11 @@ export const navigation: Record<string, Section[]> = {
 				},
 				{
 					title: 'インテグレーション',
-					expanded: true,
 					links: [
 						{ title: 'UI ライブラリ', to: '/integration/ui-libraries' },
 						{ title: 'React Router', to: '/integration/react-router' },
 						{ title: 'Next.js', to: '/integration/nextjs' },
 					],
-				},
-				{
-					title: '移行',
-					links: [{ title: 'v1 へのアップグレード', to: '/upgrading-v1' }],
 				},
 			],
 		},
@@ -227,19 +267,25 @@ export const navigation: Record<string, Section[]> = {
 			title: 'API リファレンス',
 			links: [{ title: 'インストール', to: '/installation' }],
 			groups: [
-				{ title: 'React', expanded: true, links: reactV1 },
 				{
-					title: 'Future APIs',
-					links: apiLinks('react/future', [
-						'useControl',
-						'useFormData',
-						'isDirty',
-					]),
+					title: 'React',
+					categories: [
+						{ title: 'フック', links: hooksV1 },
+						{ title: 'コンポーネント', links: componentsV1 },
+						{
+							title: 'Future APIs',
+							links: apiLinks('react/future', [
+								'useControl',
+								'useFormData',
+								'isDirty',
+							]),
+						},
+						{ title: 'ユーティリティ', links: propsV1 },
+					],
 				},
-				{ title: 'ユーティリティ', links: propsV1 },
-				{ title: 'Zod スキーマ', links: zodV1 },
-				{ title: 'Valibot スキーマ', links: valibotV1 },
-				{ title: 'Yup スキーマ', links: yupV1 },
+				{ title: 'Zod', links: zodV1 },
+				{ title: 'Valibot', links: valibotV1 },
+				{ title: 'Yup', links: yupV1 },
 			],
 		},
 	],
