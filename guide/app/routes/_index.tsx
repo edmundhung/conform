@@ -71,7 +71,7 @@ const copy = {
 		],
 		gist: 'Try it yourself.',
 		example:
-			'Enter 6 tickets to see an instant error. Submit 4 to check availability on the server, then try 2 to complete the reservation.',
+			'Enter 6 tickets, then leave the field to see an error. Change it to 4 and watch the error clear as you type. Submit to check availability, then try 2 to finish.',
 		code: 'Example code',
 		tabs: { form: 'Form', schema: 'Schema', server: 'Server' },
 		framework: 'Framework',
@@ -115,7 +115,7 @@ const copy = {
 		],
 		gist: '試してみよう。',
 		example:
-			'6 枚と入力してブラウザでのエラーを確認しましょう。次に 4 枚で送信するとサーバーが残り枚数を確認します。2 枚なら予約できます。',
+			'6 枚と入力して入力欄からフォーカスを外すとエラーが表示されます。4 枚に直すとすぐにエラーが消えます。送信して残り枚数を確認し、次に 2 枚で予約してみましょう。',
 		code: 'サンプルコード',
 		tabs: { form: 'フォーム', schema: 'スキーマ', server: 'サーバー' },
 		framework: 'フレームワーク',

@@ -12,28 +12,26 @@ import type { TicketCopy } from './messages';
 export function TicketForm({ text }: { text: TicketCopy }) {
 	const fetcher = useFetcher<typeof action>();
 	const actionData = useActionData<typeof action>();
-	const schema = useMemo(() => createSchema(text), [text]);
+	const { schema, constraint } = useMemo(() => createSchema(text), [text]);
 	const { form, fields } = useForm(schema, {
 		lastResult: fetcher.data ?? actionData,
+		constraint,
 		defaultValue: { email: 'hello@example.com', tickets: 2 },
-		shouldValidate: 'onInput',
+		shouldValidate: 'onBlur',
+		shouldRevalidate: 'onInput',
 		customState: { confirmed },
 	});
 	const { email, tickets } = fields;
-	const count = useFormData(form.id, (data) => Number(data.get(tickets.name)), {
-		fallback: Number(tickets.defaultValue),
+	const count = useFormData(form.id, (data) => data.get(tickets.name), {
+		fallback: tickets.defaultValue,
 	});
 	const total =
-		Number.isInteger(count) && count >= 1 && count <= 5
-			? `$${count * ticketPrice}`
-			: '—';
+		tickets.valid && count ? `$${Number(count) * ticketPrice}` : '—';
 	const pending = fetcher.state !== 'idle';
-	const tool = { toolname: 'checkTickets', tooldescription: text.tool };
 
 	return (
 		<fetcher.Form
 			{...form.props}
-			{...tool}
 			method="post"
 			action="?index#the-gist"
 			className="ticket-form"
@@ -47,7 +45,7 @@ export function TicketForm({ text }: { text: TicketCopy }) {
 				aria-invalid={email.ariaInvalid}
 				aria-describedby={email.ariaDescribedBy}
 				autoComplete="off"
-				required
+				required={email.required}
 			/>
 			<div id={email.errorId} role="alert">
 				{email.errors}
@@ -65,9 +63,9 @@ export function TicketForm({ text }: { text: TicketCopy }) {
 				defaultValue={tickets.defaultValue}
 				aria-invalid={tickets.ariaInvalid}
 				aria-describedby={tickets.ariaDescribedBy}
-				min={1}
-				max={5}
-				required
+				min={tickets.min}
+				max={tickets.max}
+				required={tickets.required}
 			/>
 			<div id={tickets.errorId} role="alert">
 				{tickets.errors}

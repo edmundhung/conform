@@ -4,7 +4,7 @@ import type { TicketCopy } from './messages';
 
 export function checkTickets(formData: FormData, text: TicketCopy) {
 	const submission = parseSubmission(formData);
-	const schema = createSchema(text);
+	const { schema } = createSchema(text);
 	const result = schema.safeParse(submission.payload);
 
 	if (!result.success) {

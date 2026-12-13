@@ -11,7 +11,6 @@ export const messages = {
 		availability: 'Only 3 tickets left. Try a smaller number.',
 		success: 'Success! Your demo reservation went through.',
 		note: 'Demo only. No bookings or emails.',
-		tool: 'Check a sample ticket reservation without booking or sending email.',
 	},
 	ja: {
 		email: 'メールアドレス',
@@ -25,7 +24,6 @@ export const messages = {
 		availability: '残り 3 枚です。枚数を減らしてください。',
 		success: 'デモの予約に成功しました！',
 		note: 'デモのため、実際の予約やメール送信は行いません。',
-		tool: '予約やメール送信をせずにチケット予約の入力内容を確認します。',
 	},
 };
 

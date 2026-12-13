@@ -15,28 +15,31 @@ export function formExample(
 	const next = framework === 'Next.js';
 	const tag = next ? 'form' : 'Form';
 	const submit = next ? 'action={action}' : 'method="post"';
-	const setup = next
+	const result = next
 		? 'const [lastResult, action] = useActionState(reserve, null);'
 		: 'const lastResult = useActionData<typeof action>();';
+	const setup = `${result}
+const { form, fields } = useForm(schema, {
+  lastResult,
+  constraint,
+  shouldValidate: 'onBlur',
+  shouldRevalidate: 'onInput',${expanded ? "\n  defaultValue: { email: 'hello@example.com', tickets: 2 }," : ''}
+});
+const { email, tickets } = fields;
+const count = useFormData(form.id, (data) => data.get(tickets.name)${expanded ? ', {\n  fallback: tickets.defaultValue,\n}' : ''});
+const total = tickets.valid && count ? \`$\${Number(count) * ${ticketPrice}}\` : '—';`;
 
 	if (!expanded) {
 		return `${setup}
-const { form, fields } = useForm(schema, {
-  lastResult,
-  shouldValidate: 'onInput',
-});
-const { email, tickets } = fields;
-const total = useFormData(form.id, (data) =>
-  Number(data.get(tickets.name)) * ${ticketPrice},
-);
 
 return (
   <${tag} {...form.props} ${submit}>
-    <input type="email" name={email.name} />
+    <input type="email" name={email.name} required={email.required} />
     {email.errors}
-    <input type="number" name={tickets.name} />
+    <input type="number" name={tickets.name}
+      min={tickets.min} max={tickets.max} required={tickets.required} />
     {tickets.errors}
-    <output>\${total}</output>
+    <output>{total}</output>
     <button>${text.reserve}</button>
   </${tag}>
 );`;
@@ -48,35 +51,17 @@ return (
 import { useActionState } from 'react';
 import { reserve } from './server';`
 		: `import { Form, useActionData } from 'react-router';
-import { action } from './server';`;
+import type { action } from './server';`;
 
 	return `${imports}
 import { useForm, useFormData } from '@conform-to/react';
-import { schema } from './schema';
-${next ? '' : '\nexport { action };\n'}
+import { schema, constraint } from './schema';
+
 export default function TicketForm() {
-  ${setup}
-  const { form, fields } = useForm(schema, {
-    lastResult,
-    defaultValue: { email: 'hello@example.com', tickets: 2 },
-    shouldValidate: 'onInput',
-  });
-  const { email, tickets } = fields;
-  const count = useFormData(
-    form.id,
-    (data) => Number(data.get(tickets.name)),
-    { fallback: Number(tickets.defaultValue) },
-  );
-  const total = Number.isInteger(count) && count >= 1 && count <= 5
-    ? \`$\${count * ${ticketPrice}}\`
-    : '—';
-  const tool = {
-    toolname: 'checkTickets',
-    tooldescription: '${text.tool}',
-  };
+  ${setup.replaceAll('\n', '\n  ')}
 
   return (
-    <${tag} {...form.props} {...tool} ${submit}>
+    <${tag} {...form.props} ${submit}>
       <label htmlFor={email.id}>${text.email}</label>
       <input
         type="email"
@@ -85,7 +70,7 @@ export default function TicketForm() {
         defaultValue={email.defaultValue}
         aria-invalid={email.ariaInvalid}
         aria-describedby={email.ariaDescribedBy}
-        required
+        required={email.required}
       />
       <div id={email.errorId} role="alert">{email.errors}</div>
       <label htmlFor={tickets.id}>${text.tickets}</label>
@@ -96,9 +81,9 @@ export default function TicketForm() {
         defaultValue={tickets.defaultValue}
         aria-invalid={tickets.ariaInvalid}
         aria-describedby={tickets.ariaDescribedBy}
-        min={1}
-        max={5}
-        required
+        min={tickets.min}
+        max={tickets.max}
+        required={tickets.required}
       />
       <div id={tickets.errorId} role="alert">{tickets.errors}</div>
       <output htmlFor={tickets.id}>{total}</output>
@@ -108,33 +93,35 @@ export default function TicketForm() {
       </div>
     </${tag}>
   );
-}`;
+}${next ? '' : "\n\nexport { action } from './server';"}`;
 }
 
 export const schemas = {
-	Zod: `import { coerceFormValue } from '@conform-to/zod/v4';
+	Zod: `import { coerceFormValue, getConstraints } from '@conform-to/zod/v4';
 import { z } from 'zod';
 
-export const schema = coerceFormValue(
-  z.object({
-    email: z.email(),
-    tickets: z.int().min(1).max(5),
-  }),
-);`,
-	Valibot: `import { coerceFormValue } from '@conform-to/valibot';
+const ticketSchema = z.object({
+  email: z.email(),
+  tickets: z.int().min(1).max(5),
+});
+
+export const constraint = getConstraints(ticketSchema);
+export const schema = coerceFormValue(ticketSchema);`,
+	Valibot: `import { coerceFormValue, getConstraints } from '@conform-to/valibot';
 import * as v from 'valibot';
 
-export const schema = coerceFormValue(
-  v.object({
-    email: v.pipe(v.string(), v.email()),
-    tickets: v.pipe(
-      v.number(),
-      v.integer(),
-      v.minValue(1),
-      v.maxValue(5),
-    ),
-  }),
-);`,
+const ticketSchema = v.object({
+  email: v.pipe(v.string(), v.email()),
+  tickets: v.pipe(
+    v.number(),
+    v.integer(),
+    v.minValue(1),
+    v.maxValue(5),
+  ),
+});
+
+export const constraint = getConstraints(ticketSchema);
+export const schema = coerceFormValue(ticketSchema);`,
 };
 
 export function serverExample(
