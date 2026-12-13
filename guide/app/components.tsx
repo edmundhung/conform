@@ -336,13 +336,6 @@ export function MainNavigation({ section }: { section: Section }) {
 				{section.groups.map((group) => (
 					<NavigationGroup key={group.title} group={group} />
 				))}
-				{section.archive && (
-					<div className="archive">
-						{section.archive.map((group) => (
-							<NavigationGroup key={group.title} group={group} />
-						))}
-					</div>
-				)}
 			</nav>
 		</div>
 	);

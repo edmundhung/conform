@@ -633,12 +633,6 @@ a:hover,
 	margin-top: 16px;
 }
 
-.docs-sidebar .archive {
-	border-top: 1px solid var(--line);
-	margin-top: 14px;
-	padding-top: 14px;
-}
-
 .docs-sidebar h2 {
 	position: sticky;
 	top: -8px;

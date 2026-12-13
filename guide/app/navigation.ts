@@ -10,7 +10,6 @@ export type Group = Menu | { title: string; categories: Menu[] };
 
 export interface Section extends Menu {
 	groups: Group[];
-	archive?: Group[];
 }
 
 const guideInstallation = '/installation?section=guides';
@@ -33,7 +32,6 @@ export function getSearchMenus(section: Section): Menu[] {
 			links: section.links.filter((link) => link.to !== guideInstallation),
 		},
 		...getMenus(section.groups),
-		...getMenus(section.archive ?? []),
 	];
 }
 
@@ -48,25 +46,20 @@ export function getNavigation(
 			? guideInstallation
 			: pathname;
 	for (const section of sections) {
-		for (const groups of [
-			[section, ...section.groups],
-			section.archive ?? [],
-		]) {
-			const menus = getMenus(groups);
-			const chapter = menus.find((menu) =>
-				menu.links.some((link) => link.to === path),
-			);
-			if (!chapter) continue;
+		const menus = getMenus([section, ...section.groups]);
+		const chapter = menus.find((menu) =>
+			menu.links.some((link) => link.to === path),
+		);
+		if (!chapter) continue;
 
-			const pages = menus.flatMap((menu) => menu.links);
-			const index = pages.findIndex((page) => page.to === path);
-			return {
-				section,
-				chapter,
-				previous: pages[index - 1],
-				next: pages[index + 1],
-			};
-		}
+		const pages = menus.flatMap((menu) => menu.links);
+		const index = pages.findIndex((page) => page.to === path);
+		return {
+			section,
+			chapter,
+			previous: pages[index - 1],
+			next: pages[index + 1],
+		};
 	}
 }
 
@@ -206,23 +199,6 @@ export const navigation: Record<string, Section[]> = {
 				},
 				{ title: 'Zod', categories: schemaHelpers('zod/future') },
 				{ title: 'Valibot', categories: schemaHelpers('valibot/future') },
-			],
-			archive: [
-				{
-					title: 'React (v1)',
-					categories: [
-						{ title: 'Hooks', links: hooksV1 },
-						{ title: 'Components', links: componentsV1 },
-						{ title: 'Props', links: propsV1 },
-					],
-				},
-				{ title: 'Zod (v1)', links: zodV1 },
-				{ title: 'Valibot (v1)', links: valibotV1 },
-				{ title: 'Yup (v1)', links: yupV1 },
-				{
-					title: 'Standalone',
-					links: [{ title: 'ValidityState', to: '/api/validitystate' }],
-				},
 			],
 		},
 	],
