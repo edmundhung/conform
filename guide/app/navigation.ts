@@ -59,6 +59,7 @@ export function getNavigation(
 		return {
 			section,
 			chapter,
+			current: pages[index],
 			previous: pages[index - 1],
 			next: pages[index + 1],
 		};

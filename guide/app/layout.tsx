@@ -77,9 +77,8 @@ export function Guide({ children }: { children: React.ReactNode }) {
 	const sections = navigation[language.code];
 	const installationSection =
 		hydrated && location.state?.section === 'guides' ? 'guides' : 'api';
-	const { section, chapter, previous, next } =
+	const { section, chapter, current, previous, next } =
 		getNavigation(sections, location.pathname, installationSection) ?? {};
-	const outline = japanese ? 'このページの内容' : 'On this page';
 
 	return (
 		<CurrentSection value={section?.id ?? 'api'}>
@@ -89,44 +88,12 @@ export function Guide({ children }: { children: React.ReactNode }) {
 			<Header current={section} />
 			{file ? (
 				<div className="docs-layout shell">
-					<MainNavigation section={section ?? sections[0]} />
-					<div className="chapter-bar">
-						<span>{chapter?.title}</span>
-						{toc && toc.links.length > 0 && (
-							<details
-								key={location.key}
-								name="docs-navigation"
-								className="page-links"
-								onBlur={(event) => {
-									if (!event.currentTarget.contains(event.relatedTarget))
-										event.currentTarget.open = false;
-								}}
-								onKeyDown={(event) => {
-									if (event.key === 'Escape') {
-										event.currentTarget.open = false;
-										event.currentTarget.querySelector('summary')?.focus();
-									}
-								}}
-							>
-								<summary>{outline}</summary>
-								<nav aria-label={outline}>
-									{toc.links.map(({ to, title }) => (
-										<DocLink
-											key={to}
-											to={`${location.search}${to}`}
-											aria-current={
-												hydrated && location.hash === to
-													? 'location'
-													: undefined
-											}
-										>
-											{title}
-										</DocLink>
-									))}
-								</nav>
-							</details>
-						)}
-					</div>
+					<MainNavigation
+						section={section ?? sections[0]}
+						chapter={chapter?.title}
+						page={current?.title ?? toc?.title}
+					/>
+					<div className="chapter-bar">{chapter?.title}</div>
 					<main id="main" className="reader" data-index={indexPages[file]}>
 						{children}
 						<a

@@ -1,6 +1,6 @@
 import { data } from 'react-router';
 import type { Route } from './+types/$';
-import { collectHeadings, parse } from '~/markdoc';
+import { parse } from '~/markdoc';
 import { Markdown } from '~/components';
 import { getDocPath, formatTitle, getFileContent } from '~/util';
 
@@ -19,13 +19,13 @@ export const meta: Route.MetaFunction = ({ loaderData }) => {
 export async function loader({ params, context }: Route.LoaderArgs) {
 	const file = `${getDocPath(context)}/${params['*']}.md`;
 	const readme = await getFileContent(context, file);
-	const content = parse(readme);
+	const { content, toc } = parse(readme);
 
 	return data(
 		{
 			file,
 			content,
-			toc: collectHeadings(content),
+			toc,
 		},
 		{
 			headers: {

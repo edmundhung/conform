@@ -106,42 +106,34 @@ export function parse(markdown: string) {
 		},
 	});
 
-	return node;
+	return groupSections(node);
 }
 
-export function collectHeadings(
-	node: RenderableTreeNode,
-	level = 1,
-	menu: Menu = { title: '', links: [] },
-): Menu {
-	if (node instanceof Tag) {
-		if (node.name === 'Heading') {
-			const title = headingParts(node.children).join('');
+function groupSections(content: RenderableTreeNode) {
+	const toc: Menu = { title: '', links: [] };
+	if (!(content instanceof Tag)) return { content, toc };
 
-			if (title) {
-				switch (node.attributes.level) {
-					case 1:
-						if (menu.title) {
-							throw new Error('There are multiple h1 headings in the document');
-						}
-						menu.title = title;
-						break;
-					case 2:
-						menu.links.push({
-							title,
-							to: `#${node.attributes.id ?? ''}`,
-						});
-						break;
+	const children: RenderableTreeNode[] = [];
+	let section: Tag | undefined;
+
+	for (const child of content.children) {
+		if (child instanceof Tag && child.name === 'Heading') {
+			const title = headingParts(child.children).join('');
+			if (child.attributes.level === 1) {
+				if (toc.title) {
+					throw new Error('There are multiple h1 headings in the document');
 				}
+				toc.title = title;
+			} else if (child.attributes.id) {
+				const id = child.attributes.id;
+				section = new Tag('section', { id });
+				children.push(section);
+				toc.links.push({ title, to: `#${id}` });
 			}
 		}
-
-		if (level > 0 && node.children) {
-			for (const child of node.children) {
-				collectHeadings(child, level - 1, menu);
-			}
-		}
+		(section?.children ?? children).push(child);
 	}
 
-	return menu;
+	content.children = children;
+	return { content, toc };
 }

@@ -196,10 +196,11 @@ export function Heading({
 			: children;
 
 	return (
-		<HeadingTag id={id}>
+		<HeadingTag>
 			{id ? (
 				<DocLink to={`${search}#${id}`} className="heading-link">
-					{children} <Icon name="hash" />
+					<span>{children}</span>
+					<Icon name="hash" />
 				</DocLink>
 			) : (
 				title
@@ -208,21 +209,43 @@ export function Heading({
 	);
 }
 
-function NavigationLinks({ links }: { links: Menu['links'] }) {
-	const location = useLocation();
+function PageOutline() {
+	const { toc } = usePageLoaderData() ?? {};
+	const { language } = useRootLoaderData();
+	const { search } = useLocation();
+
+	if (!toc?.links.length) return null;
 
 	return (
-		<ul>
-			{links.map((link) => (
-				<li key={link.to}>
-					<DocLink
-						to={link.to}
-						aria-current={link.to === location.pathname ? 'page' : undefined}
-					>
-						{link.title}
-					</DocLink>
+		<ul
+			className="page-outline"
+			aria-label={language.code === 'ja' ? 'このページの内容' : 'On this page'}
+		>
+			{toc.links.map(({ title, to }) => (
+				<li key={to}>
+					<DocLink to={`${search}${to}`}>{title}</DocLink>
 				</li>
 			))}
+		</ul>
+	);
+}
+
+function NavigationLinks({ links }: { links: Menu['links'] }) {
+	const { pathname } = useLocation();
+
+	return (
+		<ul className="nav-pages">
+			{links.map(({ title, to }) => {
+				const active = to === pathname;
+				return (
+					<li key={to}>
+						<DocLink to={to} aria-current={active ? 'page' : undefined}>
+							{title}
+						</DocLink>
+						{active && <PageOutline />}
+					</li>
+				);
+			})}
 		</ul>
 	);
 }
@@ -250,27 +273,29 @@ function NavigationGroup({ group }: { group: Group }) {
 	);
 }
 
-export function MainNavigation({ section }: { section: Section }) {
+export function MainNavigation({
+	section,
+	chapter,
+	page,
+}: {
+	section: Section;
+	chapter?: string;
+	page?: string;
+}) {
 	const location = useLocation();
 	const { language } = useRootLoaderData();
 	const detailsRef = useRef<HTMLDetailsElement>(null);
 	const navRef = useRef<HTMLElement>(null);
 
 	useSafeLayoutEffect(() => {
-		if (detailsRef.current) {
-			detailsRef.current.open = false;
-		}
-	}, [location]);
-
-	useSafeLayoutEffect(() => {
 		const nav = navRef.current;
-		const active = nav?.querySelector('a[aria-current]');
+		const active = nav?.querySelector('a[aria-current="page"]');
 		if (!nav || !active) return;
 
 		const reveal = () => {
 			if (!nav.clientHeight) return;
 			const panel = nav.getBoundingClientRect();
-			const link = active.getBoundingClientRect();
+			const item = active.parentElement?.getBoundingClientRect();
 			const group = active.closest('section');
 			const style = getComputedStyle(nav);
 			const headingHeight = parseFloat(style.scrollPaddingTop) || 0;
@@ -278,6 +303,10 @@ export function MainNavigation({ section }: { section: Section }) {
 			const bottom =
 				panel.bottom - (parseFloat(style.scrollPaddingBottom) || 0);
 
+			const link =
+				item && item.height <= bottom - top
+					? item
+					: active.getBoundingClientRect();
 			if (link.top < top || link.bottom > bottom) {
 				const start = group?.getBoundingClientRect().top ?? link.top;
 				nav.scrollTop +=
@@ -302,13 +331,22 @@ export function MainNavigation({ section }: { section: Section }) {
 				}
 			}}
 		>
-			<details ref={detailsRef} name="docs-navigation">
-				<summary>
+			<details key={location.key} ref={detailsRef} className="menu-bar">
+				<summary aria-controls="docs-pages">
 					<Icon name="menu" />
-					{language.code === 'ja' ? 'メニュー' : 'Menu'}
+					<span className="sr-only">
+						{language.code === 'ja' ? 'メニュー' : 'Menu'}:{' '}
+					</span>
+					{chapter && <span className="menu-chapter">{chapter}</span>}
+					<span className="menu-page">{page}</span>
 				</summary>
 			</details>
-			<nav key={section.title} ref={navRef} aria-label={section.title}>
+			<nav
+				id="docs-pages"
+				key={section.title}
+				ref={navRef}
+				aria-label={section.title}
+			>
 				<NavigationLinks links={section.links} />
 				{section.groups.map((group) => (
 					<NavigationGroup key={group.title} group={group} />
