@@ -77,7 +77,7 @@ export function Search({ menus }: { menus: Menu[] }) {
 					if (event.target === dialog.current) dialog.current.close();
 				}}
 			>
-				<div className="flex items-center gap-4 border-b p-3">
+				<div className="search-bar">
 					<input
 						type="search"
 						placeholder={label}
@@ -97,7 +97,7 @@ export function Search({ menus }: { menus: Menu[] }) {
 				</div>
 				<div className="search-results" key={query} ref={resultsRef}>
 					{results.length === 0 && (
-						<p className="p-4" role="status">
+						<p role="status">
 							{japanese ? '該当するページがありません' : 'No matching pages'}
 						</p>
 					)}

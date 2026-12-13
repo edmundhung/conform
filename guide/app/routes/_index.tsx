@@ -325,7 +325,7 @@ export default function Index() {
 	return (
 		<>
 			<section className="hero shell">
-				<div>
+				<div className="hero-intro">
 					<h1>
 						{japanese ? 'React フォームを' : 'React forms,'}
 						<br />
@@ -339,7 +339,7 @@ export default function Index() {
 							{text.tryDemo} <Arrow />
 						</a>
 					</p>
-					<div className="hero-actions flex flex-wrap items-center gap-4">
+					<div className="hero-actions">
 						<Link to="/overview" className="get-started">
 							{text.start}
 							<Arrow />

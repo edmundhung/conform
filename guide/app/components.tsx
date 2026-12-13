@@ -73,7 +73,6 @@ export function Sandbox({
 		<iframe
 			title={title}
 			src={url.toString()}
-			className="min-h-[70vh] my-6 w-full aspect-[16/9] border rounded"
 			sandbox="allow-forms allow-modals allow-popups allow-presentation allow-same-origin allow-scripts"
 		/>
 	);
@@ -186,6 +185,7 @@ export function Fence({
 				language={language}
 				useInlineStyles={false}
 				showLineNumbers={multiline}
+				wrapLongLines={!multiline && language === 'sh'}
 			>
 				{code}
 			</ReactSyntaxHighlighter>
@@ -201,7 +201,7 @@ export function Details({
 	children: React.ReactNode;
 }) {
 	return (
-		<details className="border rounded p-4 my-6">
+		<details>
 			<summary>{summary}</summary>
 			{children}
 		</details>
@@ -280,12 +280,14 @@ function NavigationGroup({ group }: { group: Group }) {
 				{group.title}
 			</h2>
 			{'categories' in group ? (
-				group.categories.map((category) => (
-					<div key={category.title}>
-						<h3>{category.title}</h3>
-						<NavigationLinks links={category.links} />
-					</div>
-				))
+				<div className="nav-categories">
+					{group.categories.map((category) => (
+						<div key={category.title}>
+							<h3>{category.title}</h3>
+							<NavigationLinks links={category.links} />
+						</div>
+					))}
+				</div>
 			) : (
 				<NavigationLinks links={group.links} />
 			)}
@@ -315,16 +317,18 @@ export function MainNavigation({ section }: { section: Section }) {
 			const panel = nav.getBoundingClientRect();
 			const link = active.getBoundingClientRect();
 			const group = active.closest('section');
-			const heading = group?.querySelector('h2');
-			if (
-				link.top < panel.top + (heading?.offsetHeight ?? 0) ||
-				link.bottom > panel.bottom - 8
-			) {
-				const start = group?.getBoundingClientRect().top ?? link.top - 8;
+			const style = getComputedStyle(nav);
+			const headingHeight = parseFloat(style.scrollPaddingTop) || 0;
+			const top = panel.top + (group ? headingHeight : 0);
+			const bottom =
+				panel.bottom - (parseFloat(style.scrollPaddingBottom) || 0);
+
+			if (link.top < top || link.bottom > bottom) {
+				const start = group?.getBoundingClientRect().top ?? link.top;
 				nav.scrollTop +=
-					link.bottom - start <= panel.height - 8
+					link.bottom - start <= bottom - panel.top
 						? start - panel.top
-						: link.top - panel.top - (panel.height - link.height) / 2;
+						: link.top - top - (bottom - top - link.height) / 2;
 			}
 		};
 		reveal();

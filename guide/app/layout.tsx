@@ -17,6 +17,11 @@ import {
 import { Search } from '~/search';
 import logo from '~/logo.svg';
 
+const indexPages: Partial<Record<string, Section['id']>> = {
+	'docs/overview.md': 'guides',
+	'docs/installation.md': 'api',
+};
+
 function Header({ current }: { current?: Section }) {
 	const { owner, repo, language } = useRootLoaderData();
 	const japanese = language.code === 'ja';
@@ -24,7 +29,7 @@ function Header({ current }: { current?: Section }) {
 
 	return (
 		<header className="site-header">
-			<div className="shell flex items-center">
+			<div className="shell">
 				<Link to="/" className="brand">
 					<img src={logo} width="172" height="32" alt="Conform" />
 				</Link>
@@ -40,7 +45,7 @@ function Header({ current }: { current?: Section }) {
 						</Link>
 					))}
 				</nav>
-				<div className="header-tools ml-auto flex items-center">
+				<div className="header-tools">
 					<Search menus={getSearchMenus(sections, current?.id ?? 'api')} />
 					<a href={`https://github.com/${owner}/${repo}`} aria-label="GitHub">
 						<svg
@@ -122,7 +127,7 @@ export function Guide({ children }: { children: React.ReactNode }) {
 							</details>
 						)}
 					</div>
-					<main id="main" className="reader" data-file={file}>
+					<main id="main" className="reader" data-index={indexPages[file]}>
 						{children}
 						<a
 							className="edit-link"
@@ -157,7 +162,7 @@ export function Guide({ children }: { children: React.ReactNode }) {
 			) : (
 				<main id="main">{children}</main>
 			)}
-			<footer className="shell site-footer flex items-center justify-between">
+			<footer className="shell site-footer">
 				<span>© {new Date().getFullYear()} Edmund Hung</span>
 				<a href={`https://github.com/${owner}/${repo}`}>GitHub ↗</a>
 			</footer>
