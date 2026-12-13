@@ -4,13 +4,18 @@ import type { Route } from './+types/_index';
 import { CopyButton, Fence, useRootLoaderData } from '~/components';
 import { Icon } from '~/icon';
 import computer from '~/computer.svg';
+import {
+	type Framework,
+	type Library,
+	formExample,
+	frameworks,
+	libraries,
+	schemas,
+	serverExample,
+} from '~/demo/examples';
 import { TicketForm } from '~/demo/form';
-import formSource from '~/demo/form.tsx?raw';
 import { messages } from '~/demo/messages';
-import { ticketPrice } from '~/demo/schema';
-import schemaSource from '~/demo/schema.ts?raw';
 import { checkTickets } from '~/demo/server';
-import serverSource from '~/demo/server.ts?raw';
 import { getMetadata } from '~/util';
 
 export const headers: Route.HeadersFunction = ({
@@ -68,7 +73,9 @@ const copy = {
 		example:
 			'Enter 6 tickets to see an instant error. Submit 4 to check availability on the server, then try 2 to complete the reservation.',
 		code: 'Example code',
-		tabs: ['React', 'Schema', 'Server'],
+		tabs: { form: 'Form', schema: 'Schema', server: 'Server' },
+		framework: 'Framework',
+		library: 'Schema library',
 		show: 'Show full component',
 		hide: 'Show less',
 		more: 'Beyond the basics.',
@@ -110,7 +117,9 @@ const copy = {
 		example:
 			'6 枚と入力してブラウザでのエラーを確認しましょう。次に 4 枚で送信するとサーバーが残り枚数を確認します。2 枚なら予約できます。',
 		code: 'サンプルコード',
-		tabs: ['React', 'スキーマ', 'サーバー'],
+		tabs: { form: 'フォーム', schema: 'スキーマ', server: 'サーバー' },
+		framework: 'フレームワーク',
+		library: 'スキーマライブラリ',
 		show: 'コンポーネント全体を表示',
 		hide: '折りたたむ',
 		more: 'さらに詳しく。',
@@ -231,33 +240,19 @@ function Illustration({ children }: { children: React.ReactNode }) {
 	);
 }
 
-const sources = [formSource, schemaSource, serverSource].map((code) =>
-	code.trim().replaceAll('\t', '  '),
-);
+const tabs = ['form', 'schema', 'server'] as const;
 
 function Example({ locale }: { locale: keyof typeof copy }) {
 	const text = copy[locale];
-	const [tab, setTab] = useState(0);
+	const [tab, setTab] = useState<(typeof tabs)[number]>('form');
+	const [framework, setFramework] = useState<Framework>('React Router');
+	const [library, setLibrary] = useState<Library>('Zod');
 	const [expanded, setExpanded] = useState(false);
-	const preview = `const { form, fields } = useForm(schema, {
-  lastResult,
-  shouldValidate: 'onInput',
-});
-const { email, tickets } = fields;
-const total = useFormData(form.id, (data) =>
-  Number(data.get(tickets.name)) * ${ticketPrice},
-);
-
-return (
-  <form method="post" {...form.props}>
-    <input type="email" name={email.name} />
-    {email.errors}
-    <input type="number" name={tickets.name} />
-    {tickets.errors}
-    <output>\${total}</output>
-    <button>${messages[locale].reserve}</button>
-  </form>
-);`;
+	const code = {
+		form: formExample(framework, messages[locale], expanded),
+		schema: schemas[library],
+		server: serverExample(framework, library, messages[locale]),
+	};
 
 	return (
 		<section id="the-gist" className="example shell">
@@ -270,26 +265,56 @@ return (
 				<Fence
 					language="tsx"
 					toolbar={
-						<div className="source-picker" role="group" aria-label={text.code}>
-							{text.tabs.map((name, index) => (
-								<button
-									key={name}
-									type="button"
-									aria-pressed={index === tab}
-									onClick={() => {
-										setTab(index);
-										setExpanded(false);
+						<>
+							<div
+								className="source-picker"
+								role="group"
+								aria-label={text.code}
+							>
+								{tabs.map((name) => (
+									<button
+										key={name}
+										type="button"
+										aria-pressed={name === tab}
+										onClick={() => setTab(name)}
+									>
+										{text.tabs[name]}
+									</button>
+								))}
+							</div>
+							<div className="stack-picker">
+								<select
+									aria-label={text.framework}
+									value={framework}
+									onChange={({ currentTarget }) => {
+										setFramework(frameworks[currentTarget.selectedIndex]);
+										if (tab === 'schema') setTab('form');
 									}}
 								>
-									{name}
-								</button>
-							))}
-						</div>
+									{frameworks.map((name) => (
+										<option key={name}>{name}</option>
+									))}
+								</select>
+								<span aria-hidden>+</span>
+								<select
+									aria-label={text.library}
+									value={library}
+									onChange={({ currentTarget }) => {
+										setLibrary(libraries[currentTarget.selectedIndex]);
+										if (tab === 'form') setTab('schema');
+									}}
+								>
+									{libraries.map((name) => (
+										<option key={name}>{name}</option>
+									))}
+								</select>
+							</div>
+						</>
 					}
 				>
-					{tab === 0 && !expanded ? preview : sources[tab]}
+					{code[tab]}
 				</Fence>
-				{tab === 0 && (
+				{tab === 'form' && (
 					<button
 						type="button"
 						className="toggle-code"

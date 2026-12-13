@@ -638,6 +638,7 @@ a:hover,
 	--tab-space: clamp(theme('spacing.2'), 1.25vw, theme('spacing.4'));
 	display: flex;
 	gap: calc(2 * var(--tab-space));
+	margin-inline-end: auto;
 }
 
 .source-picker button {
@@ -661,6 +662,38 @@ a:hover,
 .source-picker button[aria-pressed='true'] {
 	color: var(--ink);
 	border-color: var(--signal);
+}
+
+.stack-picker {
+	display: flex;
+	align-items: center;
+	gap: theme('spacing.2');
+	font-family: var(--sans);
+	color: var(--accent);
+}
+
+.stack-picker select {
+	field-sizing: content;
+	min-height: var(--control-height);
+	padding: 0 theme('spacing.5') 0 0;
+	background-position: right center;
+	background-size: 1rem;
+	background-color: transparent;
+	border: 0;
+	color: var(--ink);
+	font-size: var(--text-small);
+	font-weight: 500;
+	cursor: pointer;
+}
+
+.stack-picker select:hover {
+	color: var(--accent);
+}
+
+.stack-picker select:focus {
+	outline: 2px solid var(--accent);
+	outline-offset: -2px;
+	box-shadow: none;
 }
 
 .docs-layout {
@@ -1048,14 +1081,11 @@ a:hover,
 	display: flex;
 	flex: none;
 	align-items: center;
+	justify-content: space-between;
 	gap: theme('spacing.2');
 	border-bottom: var(--border);
 	font: 400 1rem/1.5 var(--pixel);
 	color: var(--text);
-}
-
-.code-bar .copy-button {
-	margin-inline-start: auto;
 }
 
 .code-block:has(> .copy-button) {
@@ -1100,6 +1130,19 @@ a:hover,
 .token.string,
 .token.attr-value {
 	color: #286740;
+}
+
+@container (max-width: 35rem) {
+	.demo-code .code-bar {
+		flex-wrap: wrap;
+		row-gap: 0;
+	}
+
+	.stack-picker {
+		order: -1;
+		width: 100%;
+		border-bottom: var(--border);
+	}
 }
 
 @container (max-width: 30rem) {
@@ -1367,6 +1410,7 @@ a:hover,
 
 @media (scripting: none) {
 	.search-trigger,
+	.stack-picker,
 	.source-picker button[aria-pressed='false'],
 	.demo-code .toggle-code,
 	.copy-button {
