@@ -230,7 +230,13 @@ function PageOutline() {
 	);
 }
 
-function NavigationLinks({ links }: { links: Menu['links'] }) {
+function NavigationLinks({
+	links,
+	root = false,
+}: {
+	links: Menu['links'];
+	root?: boolean;
+}) {
 	const { pathname } = useLocation();
 
 	return (
@@ -240,6 +246,7 @@ function NavigationLinks({ links }: { links: Menu['links'] }) {
 				return (
 					<li key={to}>
 						<DocLink to={to} aria-current={active ? 'page' : undefined}>
+							{root && <Icon name="file" />}
 							{title}
 						</DocLink>
 						{active && <PageOutline />}
@@ -347,7 +354,7 @@ export function MainNavigation({
 				ref={navRef}
 				aria-label={section.title}
 			>
-				<NavigationLinks links={section.links} />
+				<NavigationLinks links={section.links} root />
 				{section.groups.map((group) => (
 					<NavigationGroup key={group.title} group={group} />
 				))}
