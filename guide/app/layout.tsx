@@ -90,6 +90,7 @@ export function Guide({ children }: { children: React.ReactNode }) {
 						{toc && toc.links.length > 0 && (
 							<details
 								key={location.key}
+								name="docs-navigation"
 								className="page-links"
 								onBlur={(event) => {
 									if (!event.currentTarget.contains(event.relatedTarget))

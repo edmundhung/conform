@@ -6,6 +6,12 @@ import {
 } from '@markdoc/markdoc';
 import type { Menu } from '~/navigation';
 
+function headingParts(children: RenderableTreeNode[]) {
+	return children
+		.flatMap((child) => (child instanceof Tag ? child.children : [child]))
+		.filter((child) => typeof child === 'string');
+}
+
 function generateID(
 	children: RenderableTreeNode[],
 	attributes: Record<string, any>,
@@ -14,14 +20,7 @@ function generateID(
 		return attributes.id;
 	}
 
-	return children
-		.flatMap((child) => {
-			if (child instanceof Tag) {
-				return child.children;
-			}
-			return [child];
-		})
-		.filter((child) => typeof child === 'string')
+	return headingParts(children)
 		.join(' ')
 		.replace(/[?]/g, '')
 		.replace(/\s+/g, '-')
@@ -117,9 +116,9 @@ export function collectHeadings(
 ): Menu {
 	if (node instanceof Tag) {
 		if (node.name === 'Heading') {
-			const title = Array.isArray(node.children) ? node.children[0] : null;
+			const title = headingParts(node.children).join('');
 
-			if (typeof title === 'string') {
+			if (title) {
 				switch (node.attributes.level) {
 					case 1:
 						if (menu.title) {

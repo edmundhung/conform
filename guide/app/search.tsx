@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { DocLink, useRootLoaderData } from '~/components';
 import type { Menu } from '~/navigation';
 
@@ -7,6 +7,11 @@ export function Search({ menus }: { menus: Menu[] }) {
 	const japanese = language.code === 'ja';
 	const label = japanese ? 'ドキュメントを検索' : 'Search docs';
 	const dialog = useRef<HTMLDialogElement>(null);
+	const resultsRef = useRef<HTMLDivElement>(null);
+	const openSearch = useCallback(() => {
+		dialog.current?.showModal();
+		resultsRef.current?.scrollTo(0, 0);
+	}, []);
 	const [query, setQuery] = useState('');
 	const terms = query.toLowerCase().trim().split(/\s+/);
 	const results = menus.flatMap((menu) =>
@@ -31,12 +36,12 @@ export function Search({ menus }: { menus: Menu[] }) {
 				!event.target.closest('input, textarea, select, [contenteditable]')
 			) {
 				event.preventDefault();
-				dialog.current?.showModal();
+				openSearch();
 			}
 		}
 		document.addEventListener('keydown', onKeyDown);
 		return () => document.removeEventListener('keydown', onKeyDown);
-	}, []);
+	}, [openSearch]);
 
 	return (
 		<>
@@ -44,7 +49,7 @@ export function Search({ menus }: { menus: Menu[] }) {
 				type="button"
 				className="search-trigger"
 				aria-label={label}
-				onClick={() => dialog.current?.showModal()}
+				onClick={openSearch}
 			>
 				<svg
 					width="18"
@@ -90,7 +95,7 @@ export function Search({ menus }: { menus: Menu[] }) {
 						{japanese ? '閉じる' : 'Close'}
 					</button>
 				</div>
-				<div className="search-results" key={query}>
+				<div className="search-results" key={query} ref={resultsRef}>
 					{results.length === 0 && (
 						<p className="p-4" role="status">
 							{japanese ? '該当するページがありません' : 'No matching pages'}

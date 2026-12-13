@@ -314,13 +314,17 @@ export function MainNavigation({ section }: { section: Section }) {
 			if (!nav.clientHeight) return;
 			const panel = nav.getBoundingClientRect();
 			const link = active.getBoundingClientRect();
-			const heading = active.closest('section')?.querySelector('h2');
+			const group = active.closest('section');
+			const heading = group?.querySelector('h2');
 			if (
 				link.top < panel.top + (heading?.offsetHeight ?? 0) ||
-				link.bottom > panel.bottom
+				link.bottom > panel.bottom - 8
 			) {
+				const start = group?.getBoundingClientRect().top ?? link.top - 8;
 				nav.scrollTop +=
-					link.top - panel.top - (panel.height - link.height) / 2;
+					link.bottom - start <= panel.height - 8
+						? start - panel.top
+						: link.top - panel.top - (panel.height - link.height) / 2;
 			}
 		};
 		reveal();
@@ -330,8 +334,16 @@ export function MainNavigation({ section }: { section: Section }) {
 	}, [location.pathname, section]);
 
 	return (
-		<div className="docs-sidebar">
-			<details ref={detailsRef}>
+		<div
+			className="docs-sidebar"
+			onKeyDown={(event) => {
+				if (event.key === 'Escape' && detailsRef.current?.open) {
+					detailsRef.current.open = false;
+					detailsRef.current.querySelector('summary')?.focus();
+				}
+			}}
+		>
+			<details ref={detailsRef} name="docs-navigation">
 				<summary>
 					<svg
 						width="16"
