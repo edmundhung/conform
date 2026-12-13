@@ -759,6 +759,10 @@ a:hover,
 	height: var(--icon-size);
 }
 
+.docs-sidebar nav .icon {
+	color: var(--text);
+}
+
 .docs-sidebar h2 {
 	position: sticky;
 	top: 0;
@@ -824,18 +828,39 @@ a:hover,
 	outline-offset: -2px;
 }
 
+.docs-sidebar nav a[aria-current],
 .docs-layout nav a:hover,
 .docs-layout summary:hover {
 	color: var(--accent);
 }
 
 .docs-sidebar nav a[aria-current='page'] {
-	color: var(--accent);
 	font-weight: 600;
 }
 
-.docs-sidebar nav a[aria-current='page']::before {
+.docs-sidebar nav a[aria-current]::before {
 	border-bottom-color: var(--signal);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.docs-sidebar nav a {
+		transition: color 150ms ease;
+	}
+
+	.docs-sidebar nav a::before {
+		transition: border-bottom-color 150ms ease;
+	}
+
+	.page-outline {
+		animation: reveal-outline 150ms ease-out;
+	}
+}
+
+@keyframes reveal-outline {
+	from {
+		opacity: 0;
+		transform: translateY(calc(-1 * theme('spacing.1')));
+	}
 }
 
 .chapter-bar {

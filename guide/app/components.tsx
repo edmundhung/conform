@@ -209,10 +209,61 @@ export function Heading({
 	);
 }
 
+function useVisibleSection(toc?: Menu) {
+	const { hash } = useLocation();
+	const [current, setCurrent] = React.useState<string>();
+
+	useEffect(() => {
+		if (!toc?.links.length) return;
+		const sections = document.querySelectorAll('.markdown article > section');
+		const root = document.documentElement;
+
+		const update = () => {
+			const top = parseFloat(getComputedStyle(root).scrollPaddingTop) || 0;
+			const bottom = window.innerHeight;
+			const atEnd = Math.ceil(window.scrollY) >= root.scrollHeight - bottom;
+			let largest = 0;
+			let next: string | undefined;
+
+			for (const section of sections) {
+				const rect = section.getBoundingClientRect();
+				const visible = Math.min(rect.bottom, bottom) - Math.max(rect.top, top);
+				if (visible <= 0) continue;
+
+				const to = `#${section.id}`;
+				const aligned = Math.round(rect.top) === Math.round(top);
+				if (to === hash && (aligned || (atEnd && rect.top > top))) {
+					next = to;
+					break;
+				}
+				if (visible > largest || (atEnd && window.scrollY > 0)) {
+					largest = visible;
+					next = to;
+				}
+			}
+			setCurrent(next);
+		};
+
+		const observer = new ResizeObserver(update);
+		sections.forEach((section) => observer.observe(section));
+		window.addEventListener('scroll', update);
+		window.addEventListener('resize', update);
+		return () => {
+			observer.disconnect();
+			window.removeEventListener('scroll', update);
+			window.removeEventListener('resize', update);
+		};
+	}, [toc, hash]);
+
+	return current;
+}
+
 function PageOutline() {
 	const { toc } = usePageLoaderData() ?? {};
 	const { language } = useRootLoaderData();
 	const { search } = useLocation();
+	const current = useVisibleSection(toc);
+	useRevealPage(current);
 
 	if (!toc?.links.length) return null;
 
@@ -223,7 +274,12 @@ function PageOutline() {
 		>
 			{toc.links.map(({ title, to }) => (
 				<li key={to}>
-					<DocLink to={`${search}${to}`}>{title}</DocLink>
+					<DocLink
+						to={`${search}${to}`}
+						aria-current={to === current ? 'location' : undefined}
+					>
+						{title}
+					</DocLink>
 				</li>
 			))}
 		</ul>
@@ -280,24 +336,14 @@ function NavigationGroup({ group }: { group: Group }) {
 	);
 }
 
-export function MainNavigation({
-	section,
-	chapter,
-	page,
-}: {
-	section: Section;
-	chapter?: string;
-	page?: string;
-}) {
-	const location = useLocation();
-	const { language } = useRootLoaderData();
-	const detailsRef = useRef<HTMLDetailsElement>(null);
-	const navRef = useRef<HTMLElement>(null);
-
+function useRevealPage(current?: string) {
 	useSafeLayoutEffect(() => {
-		const nav = navRef.current;
+		const nav = document.getElementById('docs-pages');
 		const active = nav?.querySelector('a[aria-current="page"]');
 		if (!nav || !active) return;
+		const target = current
+			? nav.querySelector('a[aria-current="location"]')
+			: active;
 
 		const reveal = () => {
 			if (!nav.clientHeight) return;
@@ -313,7 +359,7 @@ export function MainNavigation({
 			const link =
 				item && item.height <= bottom - top
 					? item
-					: active.getBoundingClientRect();
+					: (target ?? active).getBoundingClientRect();
 			if (link.top < top || link.bottom > bottom) {
 				const start = group?.getBoundingClientRect().top ?? link.top;
 				nav.scrollTop +=
@@ -326,7 +372,21 @@ export function MainNavigation({
 		const observer = new ResizeObserver(reveal);
 		observer.observe(nav);
 		return () => observer.disconnect();
-	}, [location.pathname, section]);
+	}, [current]);
+}
+
+export function MainNavigation({
+	section,
+	chapter,
+	page,
+}: {
+	section: Section;
+	chapter?: string;
+	page?: string;
+}) {
+	const location = useLocation();
+	const { language } = useRootLoaderData();
+	const detailsRef = useRef<HTMLDetailsElement>(null);
 
 	return (
 		<div
@@ -348,12 +408,7 @@ export function MainNavigation({
 					<span className="menu-page">{page}</span>
 				</summary>
 			</details>
-			<nav
-				id="docs-pages"
-				key={section.title}
-				ref={navRef}
-				aria-label={section.title}
-			>
+			<nav id="docs-pages" key={section.title} aria-label={section.title}>
 				<NavigationLinks links={section.links} root />
 				{section.groups.map((group) => (
 					<NavigationGroup key={group.title} group={group} />
