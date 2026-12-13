@@ -1,85 +1,25 @@
 # Overview
 
-Conform is a type-safe form validation library utilizing web fundamentals to progressively enhance HTML Forms with full support for server frameworks like [Remix](https://remix.run) and [Next.js](https://nextjs.org).
+Conform lets you build React forms with native HTML inputs. Start with a form that works before JavaScript loads, then use the same validation rules to give people feedback as they type.
 
-## Features
+- [Tutorial](./tutorial.md) Build a contact form with inline validation using Remix and Zod.
+- [Installation](./installation.md) Choose your packages and browse the API reference.
 
-- Progressive enhancement first APIs
-- Type-safe field inference
-- Fine-grained subscription
-- Built-in accessibility helpers
-- Automatic type coercion with Zod
+## Building forms
 
-## The Gist
+- [Validation](./validation.md) Check email format in the browser and availability on the server.
+- [Nested fields and arrays](./complex-structures.md) Group fields into objects and let people add or remove items from a list.
+- [Intent buttons](./intent-button.md) Give one form multiple actions, like saving a draft or publishing a post.
+- [Checkboxes and radios](./checkbox-and-radio-group.md) Set initial selections and read one or more choices.
+- [File uploads](./file-upload.md) Submit a single file or accept several files at once.
+- [Accessibility](./accessibility.md) Connect inputs to their labels, hints, and error messages.
 
-Conform gives you control over the form submission lifecycle from client to the server and exposes the form state through the `useForm()` hook. It does not restrict your form's markup and works with any valid HTML form. The form value will be captured from the DOM using the [FormData](https://developer.mozilla.org/en-US/docs/Web/API/FormData) Web API and is synced through event delegation.
+## Integrations
 
-```tsx
-import { useForm } from '@conform-to/react';
-import { parseWithZod } from '@conform-to/zod';
-import { z } from 'zod';
-import { login } from './your-auth-library';
-import { useActionResult, redirect } from './your-server-framework';
+- [React Router](./integration/react-router.md) Validate a login form in a route action and return errors to the page.
+- [Next.js](./integration/nextjs.md) Handle a login form with a Server Action.
+- [UI libraries](./integration/ui-libraries.md) Connect custom controls like date pickers to native form events.
 
-// Define a schema for your form
-const schema = z.object({
-  username: z.string(),
-  password: z.string(),
-});
+## Migration
 
-// Optional: Server action handler
-export async function action({ request }) {
-  const formData = await request.formData();
-  const submission = parseWithZod(formData, { schema });
-
-  // Send the submission back to the client if the status is not successful
-  if (submission.status !== 'success') {
-    return submission.reply();
-  }
-
-  const session = await login(submission.value);
-
-  // Send the submission with addional error message if login fails
-  if (!session) {
-    return submission.reply({
-      formErrors: ['Incorrect username or password'],
-    });
-  }
-
-  return redirect('/dashboard');
-}
-
-// Client form component
-export default function LoginForm() {
-  // Grab the last submission result if you have defined a server action handler
-  // This could be `useActionData()` or `useFormState()` depending on the framework
-  const lastResult = useActionResult();
-  const [form, fields] = useForm({
-    // Configure when each field should be validated
-    shouldValidate: 'onBlur',
-    // Optional: Required only if you're validating on the server
-    lastResult,
-    // Optional: Client validation. Fallback to server validation if not provided
-    onValidate({ formData }) {
-      return parseWithZod(formData, { schema });
-    },
-  });
-
-  return (
-    <form method="post" id={form.id} onSubmit={form.onSubmit}>
-      <div>{form.errors}</div>
-      <div>
-        <label>Username</label>
-        <input type="text" name={fields.username.name} />
-        <div>{fields.username.errors}</div>
-      </div>
-      <div>
-        <label>Password</label>
-        <input type="password" name={fields.password.name} />
-        <div>{fields.password.errors}</div>
-      </div>
-      <button>Login</button>
-    </form>
-  );
-}
-```
+- [Upgrading to v1](./upgrading-v1.md) Update an existing project from Conform v0 to v1.
