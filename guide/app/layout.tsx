@@ -7,6 +7,7 @@ import {
 	MainNavigation,
 } from '~/components';
 import { Search } from '~/search';
+import { ThemePicker } from '~/theme';
 import logo from '~/logo.svg';
 import { allLanguages, getLanguage } from '~/util';
 
@@ -319,6 +320,7 @@ function Header({ chapter }: { chapter?: Menu }) {
 							))}
 						</select>
 					</label>
+					<ThemePicker />
 					<a href={`https://github.com/${owner}/${repo}`} aria-label="GitHub">
 						<svg
 							viewBox="0 0 24 24"

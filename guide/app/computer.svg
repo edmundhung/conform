@@ -1,16 +1,36 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 390" fill="#fbfbfb" stroke="#232325" stroke-width="3.4" stroke-linejoin="round">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 390" fill="var(--paper)" stroke="currentColor" stroke-width="3.4" stroke-linejoin="round">
+  <style>
+    svg {
+      color: #232325;
+      --paper: #fbfbfb;
+      --signal: #eb5937;
+      --tint: #ffe9e3;
+      --depth: currentColor;
+    }
+    @media (prefers-color-scheme: dark) {
+      svg {
+        color: #dedee2;
+        --paper: #252528;
+        --signal: #ff754e;
+        --tint: #472c29;
+        --depth: #151516;
+      }
+      #ground { opacity: .4 }
+      #cursor path:first-child { stroke: #fbfbfb; stroke-width: .42; stroke-linejoin: miter }
+    }
+  </style>
   <defs>
     <pattern id="dots" width="4" height="4" patternUnits="userSpaceOnUse">
-      <path fill="#232325" stroke="none" d="M0 0h1.6v1.6H0zm2 2h1.6v1.6H2z"/>
+      <path fill="currentColor" stroke="none" d="M0 0h1.6v1.6H0zm2 2h1.6v1.6H2z"/>
     </pattern>
     <pattern id="shade" width="4" height="4" patternUnits="userSpaceOnUse">
-      <path fill="#eb5937" stroke="none" d="M0 0h2v2H0zm2 2h2v2H2z"/>
+      <path fill="var(--signal)" stroke="none" d="M0 0h2v2H0zm2 2h2v2H2z"/>
     </pattern>
     <pattern id="grain" width="5" height="5" patternUnits="userSpaceOnUse">
-      <path fill="#eb5937" stroke="none" d="M0 0h1.5v1.5H0z"/>
+      <path fill="var(--signal)" stroke="none" d="M0 0h1.5v1.5H0z"/>
     </pattern>
     <pattern id="shadow" width="4" height="4" patternUnits="userSpaceOnUse">
-      <path fill="#232325" stroke="none" d="M0 0h1.6v1.6H0z"/>
+      <path fill="currentColor" stroke="none" d="M0 0h1.6v1.6H0z"/>
     </pattern>
     <rect id="key" width="10.5" height="6.5"/>
     <g id="five-keys">
@@ -37,76 +57,76 @@
     <path id="glass" d="M42 22h123v2h10v4h6v8h3v88h-3v7h-6v4h-10v2H42v-2H32v-4h-6v-7h-3V36h3v-8h6v-4h10z"/>
   </defs>
 
-  <g stroke="none" fill="#eb5937">
+  <g stroke="none" fill="var(--signal)">
     <use href="#spark" transform="translate(65 140) scale(.85)"/>
     <use href="#spark" transform="translate(418 74) scale(1.15)"/>
     <use href="#spark" transform="translate(448 200) scale(.65)"/>
     <path d="M73 61h4v6h6v4h-6v6h-4v-6h-6v-4h6zM38 242h4v5h5v4h-5v5h-4v-5h-5v-4h5zM441 121h4v4h-4zM43 105h4v4h-4zM256 10h4v4h-4zM89 210h4v4h-4zM415 224h4v4h-4zM427 166h4v4h-4z"/>
   </g>
-  <g stroke="none">
+  <g id="ground" stroke="none">
     <path fill="url(#shadow)" d="M123 284l8 8 197 28 88-46-60-23zM28 341l10 9 208 31 60-43-10-13zM335 345l15 14 32 6 9-1 24-21-16-18z"/>
     <path fill="url(#dots)" d="M123 284l4 4 190 28 79-46-35-14zM28 341l4 4 208 31 60-43-4-10zM335 345l9 9 30 6 9-1 24-21-8-13z"/>
   </g>
   <path fill="none" stroke-width="3.5" d="M347 238h59v-3h14v-3h16v3h10v4h6v6h4v13h-4v7h-6v4h-10v3h-19v3h-32v3h-17v4h-7v5h-4v10h4v6h9v9"/>
-  <path fill="#232325" d="M123 256l195 11 55-29v29l-65 43-185-26z"/>
+  <path fill="currentColor" d="M123 256l195 11 55-29v29l-65 43-185-26z"/>
   <path d="M126 256l182 22v25l-182-25z"/>
   <path fill="url(#dots)" d="M126 256l182 22v25l-182-25z"/>
-  <path fill="#eb5937" d="M308 278l64-42v25l-64 42z"/>
+  <path fill="var(--signal)" d="M308 278l64-42v25l-64 42z"/>
   <path fill="url(#dots)" stroke="none" d="M308 290l64-42v13l-64 42z"/>
   <path d="M110 55l73-29h10l179 17 10 5 3 7-2 195-6 7-64 41z"/>
   <path fill="url(#grain)" stroke="none" d="M122 55l65-27 184 17 5 3-66 27z"/>
   <path fill="none" stroke-width="2" d="M133 51l175 19 62-26M308 70l-1 12"/>
-  <path fill="#ffe9e3" d="M311 76l65-29h4v3h4v6h2l-2 193h-3v6l-67 43h-6z"/>
+  <path fill="var(--tint)" d="M311 76l65-29h4v3h4v6h2l-2 193h-3v6l-67 43h-6z"/>
   <path fill="url(#shade)" stroke="none" d="M313 82l70-31-2 199-71 45z"/>
   <path fill="url(#dots)" stroke="none" d="M325 81l16-8-1 160 41-25v42l-65 41v-12l9-6z"/>
   <path fill="none" stroke-width="2" d="M328 70l4 4v197l-4 14m53-67-48 30m49-35-49 30"/>
-  <g transform="matrix(1 -.49 0 1 341 87)" fill="#232325" stroke="none">
+  <g transform="matrix(1 -.49 0 1 341 87)" fill="currentColor" stroke="none">
     <use href="#vent"/><use href="#vent" x="7"/><use href="#vent" x="14"/><use href="#vent" x="21"/><use href="#vent" x="28"/><use href="#vent" x="35"/>
   </g>
   <g transform="matrix(1 .115 0 1 108 47)">
     <use href="#case"/>
     <path fill="url(#dots)" stroke="none" d="M4 14h3v198h4v5h5v3h178v-3h5v-4h5v9h-3v4h-5v2H9v-3H5v-4H2V15z"/>
     <path fill="url(#grain)" stroke="none" d="M7 213V17h4v190h6v5h178v-3h4v7h-5v3H13v-3H7z"/>
-    <path fill="#232325" d="M31 14h145v2h8v4h5v6h3v110h-3v6h-5v4h-8v2H31v-2h-8v-4h-5v-6h-3V26h3v-6h5v-4h8z"/>
+    <path fill="var(--depth)" d="M31 14h145v2h8v4h5v6h3v110h-3v6h-5v4h-8v2H31v-2h-8v-4h-5v-6h-3V26h3v-6h5v-4h8z"/>
     <use href="#rim" stroke="none"/>
     <use href="#rim" stroke="none" fill="url(#dots)"/>
-    <use href="#glass" fill="#eb5937"/>
-    <use href="#glass" fill="url(#dots)"/>
-    <path stroke="none" fill="#eb5937" d="M44 27h119v2h9v4h5v7h3v81h-3v6h-5v4h-9v2H44v-2h-9v-4h-5v-6h-3V40h3v-7h5v-4h9z"/>
+    <use href="#glass" fill="var(--signal)" stroke="var(--depth)"/>
+    <use href="#glass" fill="url(#dots)" stroke="var(--depth)"/>
+    <path stroke="none" fill="var(--signal)" d="M44 27h119v2h9v4h5v7h3v81h-3v6h-5v4h-9v2H44v-2h-9v-4h-5v-6h-3V40h3v-7h5v-4h9z"/>
     <path stroke="none" d="M31 48V38h4v-5h9v3h-6v5h-4v7z"/>
     <g transform="translate(46 37)" stroke-width="2">
-      <path fill="#232325" stroke="none" d="M6 6h113v83H6z"/>
+      <path fill="var(--depth)" stroke="none" d="M6 6h113v83H6z"/>
       <rect stroke-width="2.6" width="112" height="82"/>
       <path d="M0 13h112M5 4h5v5H5zM15 6.5h91"/>
       <rect x="11" y="21" width="90" height="14"/>
-      <path fill="#232325" stroke="none" d="M17 26.5h46v3H17zM30 46.5h38v3H30z"/>
-      <path fill="#eb5937" stroke="none" d="M10 42h12v12H10zM10 60h92v14H10z"/>
-      <path stroke="#fbfbfb" fill="none" d="M12 47l3 3 5-5"/>
+      <path fill="currentColor" stroke="none" d="M17 26.5h46v3H17zM30 46.5h38v3H30z"/>
+      <path fill="var(--signal)" stroke="none" d="M10 42h12v12H10zM10 60h92v14H10z"/>
+      <path stroke="var(--paper)" fill="none" d="M12 47l3 3 5-5"/>
       <path stroke="none" d="M42 65.5h28v3H42z"/>
     </g>
-    <path fill="#232325" stroke="none" d="M109 173h76v6h-76zM16 6h8v2h-8z"/>
-    <path fill="#eb5937" stroke-width="2" d="M22 173h14v6H22z"/>
+    <path fill="currentColor" stroke="none" d="M109 173h76v6h-76zM16 6h8v2h-8z"/>
+    <path fill="var(--signal)" stroke-width="2" d="M22 173h14v6H22z"/>
     <path stroke-width="1.7" d="M105 181h82m-5 6h4"/>
   </g>
-  <g transform="translate(236 165) scale(2.875)" stroke="none">
-    <path fill="#232325" d="M0 0h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v2H8v1h1v2h1v2H9v1H7v-1H6v-2H5v-1H3v1H2v1H1v1H0z"/>
+  <g id="cursor" transform="translate(236 165) scale(2.875)" stroke="none" fill="#fbfbfb">
+    <path fill="var(--depth)" d="M0 0h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v2H8v1h1v2h1v2H9v1H7v-1H6v-2H5v-1H3v1H2v1H1v1H0z"/>
     <path d="M1 3h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1H7v2h1v2h1v2H7v-2H6v-2H5v-2H4v1H3v1H2v1H1z"/>
   </g>
   <path stroke-width="3" fill="none" d="M185 292v6h-5v8"/>
   <path d="M28 332l208 31v9L28 341z"/>
   <path fill="url(#dots)" stroke="none" d="M30 336l204 31v3L30 339z"/>
-  <path fill="#ffe9e3" d="M236 363l60-43v9l-60 43z"/>
+  <path fill="var(--tint)" d="M236 363l60-43v9l-60 43z"/>
   <path fill="url(#shade)" stroke="none" d="M238 364l56-40v5l-56 40z"/>
   <path d="M88 289l208 31-60 43-208-31z"/>
   <g transform="matrix(1 .15 -1 .717 90 294)" stroke="none">
-    <rect x="-2" y="-2" width="197" height="52" fill="#232325"/>
-    <use href="#keycaps" x="1.5" y="1.5" fill="#ffe9e3"/>
-    <use href="#keycaps" stroke="#232325" stroke-width=".6"/>
+    <rect x="-2" y="-2" width="197" height="52" fill="currentColor"/>
+    <use href="#keycaps" x="1.5" y="1.5" fill="var(--tint)"/>
+    <use href="#keycaps" stroke="currentColor" stroke-width=".6"/>
   </g>
-  <path fill="#232325" d="M336 329l23-20h14l23 5 5 7v13l-24 21-9 1-29-6-5-5v-11z"/>
+  <path fill="currentColor" d="M336 329l23-20h14l23 5 5 7v13l-24 21-9 1-29-6-5-5v-11z"/>
   <path d="M336 329l23-20h14l23 5 4 5-25 22-9 2-31-6z"/>
   <path fill="url(#dots)" stroke="none" d="M335 335l34 5v12l-30-6-4-3z"/>
-  <path fill="#fbfbfb" stroke-width="2" d="M335 336l33 6 8-2 23-20v10l-24 21-8 2-29-6-3-4z"/>
+  <path fill="var(--paper)" stroke-width="2" d="M335 336l33 6 8-2 23-20v10l-24 21-8 2-29-6-3-4z"/>
   <path fill="url(#shade)" stroke="none" d="M369 343l7-2 22-19v8l-22 20-7 2z"/>
   <path fill="none" stroke-width="2" d="M349 318l37 7m-18-4 10-10"/>
 </svg>
