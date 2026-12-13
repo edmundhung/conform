@@ -349,7 +349,7 @@ a:hover,
 	white-space: nowrap;
 }
 
-.hero p svg {
+a[href$='#the-gist'] .icon {
 	transform: rotate(90deg);
 }
 
@@ -445,9 +445,14 @@ a:hover,
 	gap: theme('spacing.3');
 }
 
+.features h2 a {
+	display: inline-flex;
+	align-items: center;
+	gap: theme('spacing.2');
+}
+
 .features .icon {
-	width: theme('spacing.8');
-	height: theme('spacing.8');
+	color: var(--signal);
 }
 
 .features h2,
@@ -1341,12 +1346,7 @@ a:hover,
 	}
 
 	.features > div {
-		grid-template-columns: auto 1fr;
-		gap: theme('spacing.1') theme('spacing.4');
-	}
-
-	.features .icon {
-		grid-row: span 2;
+		gap: theme('spacing.1');
 	}
 
 	.edit-link {

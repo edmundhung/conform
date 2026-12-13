@@ -70,7 +70,7 @@ const copy = {
 				</>,
 			],
 			[
-				'Client and server together',
+				'Shared validation',
 				'Run the same schema in the browser and on the server. Add server-only checks for things like ticket availability.',
 			],
 		],
@@ -111,7 +111,7 @@ const copy = {
 				</>,
 			],
 			[
-				'クライアントとサーバーの連携',
+				'バリデーションの共有',
 				'ブラウザとサーバーで同じスキーマを使えます。チケットの残り枚数の確認など、サーバー側だけで行うチェックも追加できます。',
 			],
 		],
@@ -133,10 +133,10 @@ const copy = {
 	},
 };
 
-const features = [
-	{ to: '#the-gist', icon: 'form' },
-	{ to: '/api/react/future/useForm', icon: 'schema' },
-	{ to: '/api/react/future/report', icon: 'server' },
+const featureLinks = [
+	'#the-gist',
+	'/api/react/future/useForm',
+	'/api/react/future/report',
 ] as const;
 
 const tabs = ['form', 'schema', 'server'] as const;
@@ -281,12 +281,12 @@ export default function Index() {
 				/>
 			</section>
 			<section className="features shell" id={japanese ? '特徴' : 'features'}>
-				{features.map(({ to, icon }, index) => (
+				{featureLinks.map((to, index) => (
 					<div key={to}>
-						<Icon name={icon} />
 						<h2>
 							<Link to={guideLink(to, japanese)}>
 								{text.features[index][0]}
+								<Icon name="arrow" />
 							</Link>
 						</h2>
 						<p>{text.features[index][1]}</p>
