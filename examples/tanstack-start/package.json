@@ -14,8 +14,8 @@
 		"typecheck": "tsr generate && tsc"
 	},
 	"dependencies": {
-		"@conform-to/react": "1.21.4",
-		"@conform-to/zod": "1.21.4",
+		"@conform-to/react": "1.21.5",
+		"@conform-to/zod": "1.21.5",
 		"@tanstack/react-router": "1.171.0",
 		"@tanstack/react-start": "1.170.1",
 		"react": "^19.3.1",

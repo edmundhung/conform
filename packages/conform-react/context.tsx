@@ -13,7 +13,6 @@ import {
 	unstable_createFormContext as createBaseFormContext,
 	formatPaths,
 	getPaths,
-	isPrefix,
 	STATE,
 	INTENT,
 } from '@conform-to/dom';
@@ -29,6 +28,7 @@ import {
 	useSyncExternalStore,
 	useRef,
 } from 'react';
+import { getErrorKeys } from './errors';
 
 export type Pretty<T> = { [K in keyof T]: T[K] } & {};
 
@@ -220,10 +220,10 @@ export function updateSubjectRef(
 	) {
 		ref.current[subject] = true;
 	} else if (typeof scope !== 'undefined' && typeof name !== 'undefined') {
-		ref.current[subject] = {
-			...ref.current[subject],
-			[scope]: (ref.current[subject]?.[scope] ?? []).concat(name),
-		};
+		// The subject is reset on every render, so it can be updated in place
+		const subjectScope = (ref.current[subject] ??= {});
+
+		(subjectScope[scope] ??= []).push(name);
 	}
 }
 
@@ -301,10 +301,8 @@ export function getMetadata<
 
 				const result: Record<string, FormError> = {};
 
-				for (const [key, error] of Object.entries(state.error)) {
-					if (isPrefix(key, name)) {
-						result[key] = error;
-					}
+				for (const key of getErrorKeys(state.error, name)) {
+					result[key] = state.error[key] as FormError;
 				}
 
 				return result;
@@ -522,19 +520,26 @@ export function createFormContext<
 	return {
 		...context,
 		submit(event) {
-			const submitEvent = event.nativeEvent as SubmitEvent;
-			const result = context.submit(submitEvent);
+			try {
+				const submitEvent = event.nativeEvent as SubmitEvent;
+				const result = context.submit(submitEvent);
 
-			if (
-				!result.submission ||
-				result.submission.status === 'success' ||
-				result.submission.error === null
-			) {
-				if (!result.formData.has(INTENT)) {
-					onSubmit?.(event, result);
+				if (
+					!result.submission ||
+					result.submission.status === 'success' ||
+					result.submission.error === null
+				) {
+					if (!result.formData.has(INTENT)) {
+						onSubmit?.(event, result);
+					}
+				} else {
+					event.preventDefault();
 				}
-			} else {
+			} catch (error) {
+				// Don't let the browser fall back to a native submission, which would
+				// navigate away and lose what the user entered
 				event.preventDefault();
+				throw error;
 			}
 		},
 		onUpdate(options) {

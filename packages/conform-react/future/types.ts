@@ -1,4 +1,5 @@
 import type {
+	ParseSubmissionOptions,
 	CustomSerialize,
 	FieldName,
 	FormError,
@@ -192,14 +193,14 @@ export type DefaultValue<Shape> =
 	| null
 	| undefined
 	| (Shape extends Record<string, any>
-		? { [Key in keyof Shape]?: DefaultValue<Shape[Key]> }
-		: Shape extends Array<infer Item>
-			? Array<DefaultValue<Item>>
-			: Shape extends File | File[]
-				? never // We don't support setting default value for file inputs yet
-				: Shape extends string | null | undefined
-					? Shape
-					: Shape | string);
+			? { [Key in keyof Shape]?: DefaultValue<Shape[Key]> }
+			: Shape extends Array<infer Item>
+				? Array<DefaultValue<Item>>
+				: Shape extends File | File[]
+					? never // We don't support setting default value for file inputs yet
+					: Shape extends string | null | undefined
+						? Shape
+						: Shape | string);
 
 export type FormState<
 	ErrorShape = any,
@@ -577,7 +578,7 @@ export type FormOptions<
 				| undefined
 		  >
 		| undefined;
-};
+} & Pick<ParseSubmissionOptions, 'allowMissingItems'>;
 
 /**
  * The object returned by `useForm()`, containing form-level metadata,

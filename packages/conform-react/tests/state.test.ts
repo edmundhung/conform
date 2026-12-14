@@ -13,6 +13,9 @@ import {
 	getDefaultOptions,
 	getDefaultValue,
 	getErrors,
+	getFieldErrors,
+	hasFieldError,
+	isValid,
 	getListKey,
 	initializeState,
 	isTouched,
@@ -61,6 +64,164 @@ describe('form state', () => {
 
 	afterAll(() => {
 		vi.useRealTimers();
+	});
+
+	test('touched fields', () => {
+		const context = createContext();
+
+		context.state = updateState(
+			context.state,
+			createAction({
+				type: 'client',
+				entries: [
+					['address.city', ''],
+					['tags[0]', ''],
+				],
+			}),
+		);
+
+		const touchedFields = context.state.touchedFields;
+
+		expect(touchedFields).toEqual([
+			'',
+			'address',
+			'address.city',
+			'tags',
+			'tags[0]',
+		]);
+
+		context.state = updateState(
+			context.state,
+			createAction({
+				type: 'client',
+				entries: [
+					['address.city', 'London'],
+					['tags[0]', ''],
+				],
+			}),
+		);
+
+		expect(context.state.touchedFields).toBe(touchedFields);
+	});
+
+	test('errors of nested fields', () => {
+		const context = createContext();
+		const error = {
+			formErrors: null,
+			fieldErrors: {
+				'items[0].name': ['Name is required'],
+				'items[1]': ['Item is invalid'],
+				item: ['Item is required'],
+			},
+		};
+
+		context.state = updateState(
+			context.state,
+			createAction({
+				type: 'client',
+				entries: [
+					['items[0].name', ''],
+					['items[1].name', 'x'],
+					['item', ''],
+				],
+				error,
+			}),
+		);
+
+		expect(isValid(context.state)).toBe(false);
+		expect(isValid(context.state, 'items')).toBe(false);
+		expect(isValid(context.state, 'items[0]')).toBe(false);
+		expect(isValid(context.state, 'items[1].name')).toBe(true);
+		expect(isValid(context.state, 'items[2]')).toBe(true);
+		expect(getFieldErrors(context.state, 'items')).toEqual({
+			'[0].name': ['Name is required'],
+			'[1]': ['Item is invalid'],
+		});
+		expect(getFieldErrors(context.state, 'item')).toEqual({});
+		expect(hasFieldError(error, 'items')).toBe(true);
+		expect(hasFieldError(error, 'items[1]')).toBe(true);
+		expect(hasFieldError(error, 'items[2]')).toBe(false);
+	});
+
+	test('errors with names that are not valid field names', () => {
+		const context = createContext();
+		// Longer than a field name can be, e.g. from a value sent with a crafted intent
+		const longName = `items[0].${'a'.repeat(1100)}`;
+
+		context.state = updateState(
+			context.state,
+			createAction({
+				type: 'client',
+				entries: [
+					['items[0].name', ''],
+					[
+						DEFAULT_INTENT_NAME,
+						serializeIntent({ type: 'validate', args: ['items'] }),
+					],
+				],
+				error: {
+					formErrors: null,
+					fieldErrors: {
+						'items[0].name': ['Name is required'],
+						[longName]: ['Invalid'],
+					},
+				},
+			}),
+		);
+
+		expect(context.state.touchedFields).toContain('items[0].name');
+		expect(getFieldErrors(context.state, 'items')).toEqual({
+			'[0].name': ['Name is required'],
+		});
+	});
+
+	test('touched fields with intents on nested fields', () => {
+		const context = createContext();
+		const entries: Array<[string, string]> = [
+			['item', ''],
+			['items[0].name', ''],
+			['items[1].name', ''],
+		];
+
+		context.state = updateState(
+			context.state,
+			createAction({
+				type: 'client',
+				entries: [
+					...entries,
+					[
+						DEFAULT_INTENT_NAME,
+						serializeIntent({ type: 'validate', args: ['items[0]'] }),
+					],
+				],
+			}),
+		);
+
+		expect(context.state.touchedFields).toEqual(['items[0]', 'items[0].name']);
+		expect(isTouched(context.state, 'items')).toBe(true);
+		expect(isTouched(context.state, 'items[1]')).toBe(false);
+		expect(isTouched(context.state, 'item')).toBe(false);
+
+		context.state = updateState(
+			initializeState(),
+			createAction({
+				type: 'client',
+				entries: [
+					...entries,
+					[
+						DEFAULT_INTENT_NAME,
+						serializeIntent({
+							type: 'update',
+							args: [{ name: 'items', index: 1, value: { name: '' } }],
+						}),
+					],
+				],
+			}),
+		);
+
+		expect(context.state.touchedFields).toEqual(['items[1]', 'items[1].name']);
+		expect(isTouched(context.state, 'items')).toBe(true);
+		expect(isTouched(context.state, 'items[0]')).toBe(false);
 	});
 
 	test('default submission', () => {

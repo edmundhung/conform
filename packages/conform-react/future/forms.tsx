@@ -1,6 +1,9 @@
 import { isFieldElement, FieldName } from '@conform-to/dom';
 import { DEFAULT_INTENT_NAME, defaultSerialize } from '@conform-to/dom/future';
-import type { Submission } from '@conform-to/dom/future';
+import type {
+	ParseSubmissionOptions,
+	Submission,
+} from '@conform-to/dom/future';
 import { useContext, useMemo, useId, useState, createContext } from 'react';
 import {
 	focusFirstInvalidField,
@@ -774,7 +777,7 @@ export function configureForms<
 			submission: Submission,
 			options?: {
 				handlers?: IntentHandlers;
-			},
+			} & Pick<ParseSubmissionOptions, 'allowMissingItems'>,
 		) {
 			return resolveSubmission(submission, {
 				...options,

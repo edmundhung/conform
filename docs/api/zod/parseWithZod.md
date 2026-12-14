@@ -32,6 +32,10 @@ A function that let you customize the error structure and include additional met
 
 Set it to **true** if you want to disable [automatic type coercion](#automatic-type-coercion) and manage how the form data is parsed yourself.
 
+### `options.allowMissingItems`
+
+> **Deprecated:** A temporary workaround for existing forms with lists that are missing an item. See [`parseSubmission`](../react/future/parseSubmission.md) for how it works.
+
 ## Example
 
 ```tsx

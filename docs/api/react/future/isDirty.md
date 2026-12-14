@@ -58,6 +58,10 @@ isDirty(formData, {
 If set, any entry matching this name will be ignored during comparison.
 This is useful when using an intent input to distinguish between multiple actions.
 
+### `options.allowMissingItems?: Record<string, number>`
+
+> **Deprecated:** A temporary workaround for existing forms with lists that are missing an item. See [`parseSubmission`](./parseSubmission.md) for how it works.
+
 ## Returns
 
 - `true` if the current form data is different from the default values

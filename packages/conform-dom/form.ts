@@ -6,7 +6,9 @@ import {
 	setPathValue,
 	getRelativePath,
 	isPathPrefix,
+	getParentPaths,
 	appendPath,
+	ParseError,
 } from './formdata';
 import {
 	type FieldElement,
@@ -27,7 +29,7 @@ import {
 	getSubmissionContext,
 	setListState,
 	setListValue,
-	setState,
+	clearState,
 	serialize,
 	serializeIntent,
 	normalize,
@@ -282,7 +284,8 @@ function createFormMeta<Schema, FormError, FormValue>(
 		initialValue,
 		value: initialValue,
 		constraint: options.constraint ?? {},
-		validated: lastResult?.state?.validated ?? {},
+		// Copied so updating the validated state doesn't change the last result
+		validated: { ...lastResult?.state?.validated },
 		key: !isResetting
 			? getDefaultKey(defaultValue)
 			: {
@@ -356,7 +359,7 @@ function handleIntent<Error>(
 			if (typeof validated !== 'undefined') {
 				// Clean up previous validated state
 				if (name) {
-					setState(meta.validated, name, () => undefined);
+					clearState(meta.validated, name);
 				} else {
 					meta.validated = {};
 				}
@@ -388,7 +391,7 @@ function handleIntent<Error>(
 			updateValue(meta, name, value);
 
 			if (name) {
-				setState(meta.validated, name, () => undefined);
+				clearState(meta.validated, name);
 				delete meta.validated[name];
 			} else {
 				meta.validated = {};
@@ -420,14 +423,20 @@ function handleIntent<Error>(
 		}
 	}
 
-	const validatedFields = fields?.filter((name) => meta.validated[name]) ?? [];
+	const validatedFields = new Set(
+		fields?.filter((name) => meta.validated[name]),
+	);
 
 	meta.error = Object.entries(meta.error).reduce<Record<string, Error>>(
 		(result, [name, error]) => {
-			if (
+			// Keep the error if the field or one of its parents was validated
+			const validated =
 				meta.validated[name] ||
-				validatedFields.some((field) => isPathPrefix(name, field))
-			) {
+				[name, ...getParentPaths(name)].some((field) =>
+					validatedFields.has(field),
+				);
+
+			if (validated) {
 				result[name] = error;
 			}
 
@@ -452,6 +461,14 @@ function updateValue<Error>(
 		return;
 	}
 
+	// Parsing makes sure lists don't skip items, but setting the value again here
+	// could still make one skip some, e.g. if the name held an object with only
+	// empty fields, which the result leaves out. Throw like parsing does instead.
+	// Only the value is checked: when rendering on the server, it's the same object
+	// as the initial value, and in the browser it's the value parsing checked, while
+	// the initial value may still be the default value without the list.
+	checkListIndexes(meta.value, name);
+
 	meta.initialValue = clone(meta.initialValue);
 	meta.value = clone(meta.value);
 	meta.key = clone(meta.key);
@@ -460,12 +477,40 @@ function updateValue<Error>(
 	setPathValue(meta.value, name, () => value, { mutate: true });
 
 	if (isPlainObject(value) || Array.isArray(value)) {
-		setState(meta.key, name, () => undefined);
+		clearState(meta.key, name);
 
 		Object.assign(meta.key, getDefaultKey(value, name));
 	}
 
 	meta.key[name] = generateId();
+}
+
+/**
+ * Throws if setting a value at the name would make a list skip items,
+ * e.g. setting `tasks[2]` when `tasks` has only one item
+ */
+function checkListIndexes(target: unknown, name: string): void {
+	const segments = parsePath(name);
+	let current: any = target;
+
+	for (const [i, segment] of segments.entries()) {
+		// A number on an object is just a key, but anything else becomes a list
+		if (typeof segment === 'number' && !isPlainObject(current)) {
+			const length = Array.isArray(current) ? current.length : 0;
+
+			if (segment > length) {
+				throw new ParseError(
+					'MISSING_LIST_ITEM',
+					`List items can't be skipped, but "${formatPath(segments.slice(0, i))}[${length}]" is missing.`,
+				);
+			}
+		}
+
+		current =
+			typeof current === 'object' && current !== null
+				? current[segment]
+				: undefined;
+	}
 }
 
 function createStateProxy<State>(
@@ -558,20 +603,29 @@ function createKeyProxy(
 function createValidProxy<FormError>(
 	error: Record<string, FormError>,
 ): Record<string, boolean> {
-	return createStateProxy((name) => {
-		const keys = Object.keys(error);
+	// Fields with an error and all their parents
+	const invalidFields = new Set<string>();
 
-		if (name === '') {
-			return keys.length === 0;
+	for (const [key, value] of Object.entries(error)) {
+		if (typeof value === 'undefined') {
+			continue;
 		}
 
-		for (const key of keys) {
-			if (isPathPrefix(key, name) && typeof error[key] !== 'undefined') {
-				return false;
+		// Adds every parent, even ones another error already added, as the
+		// parents of a name deeper than `MAX_PATH_DEPTH` stop short of the form
+		for (const name of [key, ...getParentPaths(key)]) {
+			if (name !== '') {
+				invalidFields.add(name);
 			}
 		}
+	}
 
-		return true;
+	return createStateProxy((name) => {
+		if (name === '') {
+			return Object.keys(error).length === 0;
+		}
+
+		return !invalidFields.has(name);
 	});
 }
 

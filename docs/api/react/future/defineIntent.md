@@ -40,6 +40,8 @@ resolve({ value, payload }) {
 }
 ```
 
+Conform throws a `ParseError` if the returned value has a list that is missing an item, e.g. because the handler wrote past the end of a list.
+
 ### `definition.apply({ result, payload })`
 
 Use this to adjust the submission result. For example, the built-in `reset` intent uses this to return `{ reset: true }`, while `insert` uses it to adjust the result based on validation errors.

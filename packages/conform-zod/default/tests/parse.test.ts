@@ -5,6 +5,26 @@ import { createFormData } from '../../tests/helpers/FromData';
 
 describe('parse', () => {
 	describe('parseWithZod', () => {
+		test('rejects lists that skip indexes', () => {
+			const schema = z.object({
+				answers: z.array(z.string().optional()),
+			});
+			const formData = createFormData([
+				['answers[0]', 'yes'],
+				['answers[2]', 'no'],
+			]);
+
+			expect(() => parseWithZod(formData, { schema })).toThrowError(
+				'"answers[1]" is missing',
+			);
+			expect(
+				parseWithZod(formData, {
+					schema,
+					allowMissingItems: { answers: 3 },
+				}).status,
+			).toBe('success');
+		});
+
 		test('parseWithZod with errorMap', () => {
 			const schema = z.object({
 				text: z.string().min(5),

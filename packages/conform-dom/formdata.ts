@@ -18,6 +18,54 @@ import { formatIssues } from './standard-schema';
 export const DEFAULT_INTENT_NAME = '__INTENT__';
 
 /**
+ * The maximum number of segments in a field name, e.g. `items[0].name` has 3.
+ * Field names come from the client and the work to handle a name (e.g. tracking
+ * each of its parent fields) grows with its depth, so deeper names are rejected.
+ */
+export const MAX_PATH_DEPTH = 32;
+
+/**
+ * The maximum length of a field name. Field names come from the client, and some
+ * JavaScript engines hash very long strings by their length alone, which makes
+ * an object keyed by many long names slow, so longer names are rejected.
+ */
+export const MAX_NAME_LENGTH = 1024;
+
+/**
+ * Throws if a path in the value, e.g. `tasks[0].title` in `{ tasks: [{ title: '' }] }`,
+ * is deeper than `MAX_PATH_DEPTH` or longer than `MAX_NAME_LENGTH`, which no field
+ * name could be. Used to check values sent by the client, e.g. in an intent, before
+ * they reach code that walks them or builds field names from them.
+ */
+export function checkValuePaths(value: unknown, depth = 0, length = 0): void {
+	// Checks any object, as `isPlainObject` is false for one with its own `constructor` key
+	if (typeof value !== 'object' || value === null) {
+		return;
+	}
+
+	if (depth === MAX_PATH_DEPTH) {
+		throw new Error(
+			`Invalid value: exceeds the maximum depth of ${MAX_PATH_DEPTH}`,
+		);
+	}
+
+	for (const [key, item] of Object.entries(value)) {
+		// Counted like `formatPath` writes it, e.g. `[0]` or `.title`
+		const itemLength = Array.isArray(value)
+			? length + key.length + 2
+			: length + key.length + (length > 0 ? 1 : 0);
+
+		if (itemLength > MAX_NAME_LENGTH) {
+			throw new Error(
+				`Invalid value: exceeds the maximum length of ${MAX_NAME_LENGTH}`,
+			);
+		}
+
+		checkValuePaths(item, depth + 1, itemLength);
+	}
+}
+
+/**
  * Returns whether an error payload contains a meaningful value.
  * Empty strings and empty arrays are treated as no error.
  */
@@ -109,6 +157,12 @@ export function getFormData(
 export function parsePath(path: string | undefined): Array<string | number> {
 	if (!path) return [];
 
+	if (path.length > MAX_NAME_LENGTH) {
+		throw new Error(
+			`Invalid path: exceeds the maximum length of ${MAX_NAME_LENGTH} characters`,
+		);
+	}
+
 	const tokenRegex = /([^.[\]]+)|\[(\d*)\]/g;
 	const segments: Array<string | number> = [];
 
@@ -123,6 +177,12 @@ export function parsePath(path: string | undefined): Array<string | number> {
 					`Invalid path syntax at position ${lastIndex} in "${path}"`,
 				);
 			}
+		}
+
+		if (segments.length === MAX_PATH_DEPTH) {
+			throw new Error(
+				`Invalid path: exceeds the maximum depth of ${MAX_PATH_DEPTH} segments`,
+			);
 		}
 
 		const [, key, index] = match;
@@ -207,7 +267,9 @@ export function appendPath(
 }
 
 /**
- * Returns true if `prefix` is a valid leading path of `name`.
+ * Returns true if `prefix` is a valid leading path of `name`. The names are compared
+ * as strings without parsing them, so both should be formatted like `formatPath` does,
+ * e.g. `tasks[1]` rather than `tasks[01]`.
  *
  * **Example:**
  * ```js
@@ -219,7 +281,40 @@ export function appendPath(
  * ```
  */
 export function isPathPrefix(name: string, prefix: string) {
-	return getRelativePath(name, parsePath(prefix)) !== null;
+	return (
+		prefix === '' ||
+		name === prefix ||
+		(name.startsWith(prefix) &&
+			(name[prefix.length] === '.' || name[prefix.length] === '['))
+	);
+}
+
+/**
+ * Returns the parents of `name` without parsing it, from the closest one to the
+ * form itself (`''`). The name should be formatted like `formatPath` does.
+ * It stops after `MAX_PATH_DEPTH` parents, as no field name is nested deeper,
+ * so a crafted name with many segments can't make it slow.
+ *
+ * **Example:**
+ * ```js
+ * getParentPaths("tasks[0].content") // → ["tasks[0]", "tasks", ""]
+ * getParentPaths("tasks")            // → [""]
+ * getParentPaths("")                 // → []
+ * ```
+ */
+export function getParentPaths(name: string): string[] {
+	const parents: string[] = [];
+	let parent = name;
+
+	while (parent !== '' && parents.length < MAX_PATH_DEPTH) {
+		parent = parent.slice(
+			0,
+			Math.max(parent.lastIndexOf('.'), parent.lastIndexOf('['), 0),
+		);
+		parents.push(parent);
+	}
+
+	return parents;
 }
 
 /**
@@ -254,6 +349,145 @@ export function getRelativePath(
 	}
 
 	return null;
+}
+
+const parseErrorCodes = [
+	'INVALID_NAME',
+	'MISSING_LIST_ITEM',
+	'LIST_TOO_LONG',
+] as const;
+
+/**
+ * An error thrown when form data can't be parsed safely, e.g. because a field name
+ * is malformed or a list skips an index. Check `code` to tell the cases apart,
+ * e.g. to respond with a 400 instead of a 500.
+ */
+export class ParseError extends Error {
+	code: (typeof parseErrorCodes)[number];
+
+	constructor(code: ParseError['code'], message: string) {
+		super(message);
+		this.name = 'ParseError';
+		this.code = code;
+	}
+}
+
+/**
+ * Returns whether the error is a `ParseError` thrown by Conform, e.g. to respond with a 400.
+ */
+export function isParseError(error: unknown): error is ParseError {
+	// Checks the name and code instead of using `instanceof`, so it still works
+	// if an app ends up with more than one copy of Conform
+	return (
+		typeof error === 'object' &&
+		error !== null &&
+		(error as ParseError).name === 'ParseError' &&
+		parseErrorCodes.includes((error as ParseError).code)
+	);
+}
+
+/**
+ * Throws a `ParseError` if a list in the value skips an index, e.g. `tasks[2]` is set without
+ * `tasks[1]`, unless `allowMissingItems` allows it and the list is within its limit.
+ * With `ignore`, such lists are left out instead.
+ *
+ * Field names are client-controlled, so a list that can skip indexes would let a small request
+ * create a list far larger than what it sent, which is expensive to validate or serialize.
+ *
+ * @internal
+ */
+export function checkMissingItems(
+	value: unknown,
+	allowMissingItems: Readonly<Record<string, number>> = {},
+	ignore = false,
+): void {
+	if (typeof value !== 'object' || value === null) {
+		return;
+	}
+
+	// Visit every object and list in the value. A loop is used instead of recursion,
+	// so deeply nested field names can't overflow the call stack.
+	const toVisit: Array<{
+		value: object;
+		name: string;
+		// The name with `[]` in place of each index, as used by allowMissingItems
+		listName: string;
+		parent?: any;
+		key?: string;
+	}> = [{ value, name: '', listName: '' }];
+	// Skip objects already visited, e.g. a value that refers back to itself
+	const visited = new WeakSet<object>();
+
+	while (toVisit.length > 0) {
+		const { value: current, name, listName, parent, key } = toVisit.pop()!;
+
+		if (visited.has(current)) {
+			continue;
+		}
+
+		visited.add(current);
+		// Object.keys() skips empty slots and lists a list's indexes first, in order,
+		// so a list has every index if its last index is in the matching position
+		const keys = Object.keys(current);
+
+		if (
+			Array.isArray(current) &&
+			current.length > 0 &&
+			keys[current.length - 1] !== String(current.length - 1)
+		) {
+			const limit = allowMissingItems[listName];
+
+			// Checking the type skips built-in keys like `toString`, and NaN allows nothing
+			if (typeof limit !== 'number' || !(current.length <= limit)) {
+				if (!ignore) {
+					if (typeof limit === 'number') {
+						throw new ParseError(
+							'LIST_TOO_LONG',
+							`"${name}" has ${current.length} items, but allowMissingItems allows at most ${limit}.`,
+						);
+					}
+
+					let index = 0;
+
+					while (index in current) {
+						index++;
+					}
+
+					throw new ParseError(
+						'MISSING_LIST_ITEM',
+						`List items can't be skipped, but "${name}[${index}]" is missing.`,
+					);
+				}
+
+				// Leave the list out. A list inside another list becomes undefined instead,
+				// so the outer list keeps every index.
+				if (Array.isArray(parent)) {
+					parent[key as any] = undefined;
+				} else {
+					delete parent[key as string];
+				}
+
+				continue;
+			}
+		}
+
+		for (const childKey of keys) {
+			const child = (current as Record<string, unknown>)[childKey];
+			const isIndex =
+				Array.isArray(current) && String(Number(childKey)) === childKey;
+
+			// Only objects and lists can contain more lists
+			if (typeof child === 'object' && child !== null) {
+				toVisit.push({
+					value: child,
+					name: appendPath(name, isIndex ? Number(childKey) : childKey),
+					listName: appendPath(listName, isIndex ? '' : childKey),
+					parent: current,
+					key: childKey,
+				});
+			}
+		}
+	}
 }
 
 /**
@@ -365,6 +599,35 @@ export function getPathValue(
 	return pointer;
 }
 
+export type ParseSubmissionOptions = {
+	/**
+	 * The name of the submit button field that indicates the submission intent.
+	 * Defaults to `__INTENT__`.
+	 */
+	intentName?: string | undefined;
+	/**
+	 * A function to exclude specific form fields from being parsed.
+	 * Return `true` to skip the entry.
+	 */
+	skipEntry?: ((name: string) => boolean) | undefined;
+	/**
+	 * Leave out fields that can't be parsed instead of throwing a `ParseError`: fields with
+	 * a malformed name, and lists that are missing an item or go over their `allowMissingItems` limit.
+	 * Defaults to `false`.
+	 */
+	ignoreInvalidFields?: boolean | undefined;
+	/**
+	 * @deprecated A temporary workaround for existing forms with lists that are missing an item.
+	 * Not recommended. If you believe there's a legitimate use case, please start a discussion at
+	 * https://github.com/edmundhung/conform/discussions.
+	 *
+	 * Each key names a list that can skip items, with `[]` in place of each index
+	 * (e.g. `tasks[].tags`), and each value is the most items that list can have when
+	 * it skips some, counting the missing ones.
+	 */
+	allowMissingItems?: Readonly<Record<string, number>> | undefined;
+};
+
 /**
  * Parse `FormData` or `URLSearchParams` into a submission object.
  * This function structures the form values based on the naming convention.
@@ -398,18 +661,7 @@ export function getPathValue(
  */
 export function parseSubmission(
 	formData: FormData | URLSearchParams,
-	options?: {
-		/**
-		 * The name of the submit button field that indicates the submission intent.
-		 * Defaults to `__INTENT__`.
-		 */
-		intentName?: string | undefined;
-		/**
-		 * A function to exclude specific form fields from being parsed.
-		 * Return `true` to skip the entry.
-		 */
-		skipEntry?: ((name: string) => boolean) | undefined;
-	},
+	options?: ParseSubmissionOptions,
 ): Submission {
 	const intentName = options?.intentName ?? DEFAULT_INTENT_NAME;
 	const submission: Submission = {
@@ -430,6 +682,15 @@ export function parseSubmission(
 			continue;
 		}
 
+		// Left out like other names that can't be parsed, but without caching it, as
+		// a cache keyed by many very long names gets slow
+		if (
+			name.length > MAX_NAME_LENGTH &&
+			(options?.skipEntry?.(name) || options?.ignoreInvalidFields)
+		) {
+			continue;
+		}
+
 		let segments = segmentsByName.get(name);
 		let isArrayField = segments != null;
 
@@ -439,7 +700,20 @@ export function parseSubmission(
 				// If the entry should be skipped, mark its segments as null
 				segments = null;
 			} else {
-				segments = parsePath(name);
+				try {
+					segments = parsePath(name);
+				} catch (error) {
+					if (!options?.ignoreInvalidFields) {
+						throw new ParseError(
+							'INVALID_NAME',
+							error instanceof Error ? error.message : String(error),
+						);
+					}
+
+					segmentsByName.set(name, null);
+					continue;
+				}
+
 				// If the name ends with empty brackets "[]", treat it as an array field and push values into an array
 				isArrayField =
 					segments.length > 0 && segments[segments.length - 1] === '';
@@ -479,6 +753,12 @@ export function parseSubmission(
 			},
 		);
 	}
+
+	checkMissingItems(
+		submission.payload,
+		options?.allowMissingItems,
+		options?.ignoreInvalidFields,
+	);
 
 	if (intentValue != null) {
 		submission.intent = intentValue;
@@ -734,7 +1014,7 @@ export function isDirty(
 		 * ```
 		 */
 		skipEntry?: ((name: string) => boolean) | undefined;
-	},
+	} & Pick<ParseSubmissionOptions, 'allowMissingItems'>,
 ): boolean | undefined {
 	if (!formData) {
 		return;
@@ -745,6 +1025,7 @@ export function isDirty(
 			? parseSubmission(formData, {
 					intentName: options?.intentName,
 					skipEntry: options?.skipEntry,
+					allowMissingItems: options?.allowMissingItems,
 				}).payload
 			: formData;
 	const serialize: Serialize = (value, context) => {
@@ -966,7 +1247,11 @@ export function getFieldValue<
 >(
 	formData: FormData | URLSearchParams,
 	name: FieldName<FieldShape>,
-	options: { type: 'object'; array: true; optional: true },
+	options: {
+		type: 'object';
+		array: true;
+		optional: true;
+	} & Pick<ParseSubmissionOptions, 'allowMissingItems'>,
 ): FieldShape extends Array<infer Item extends Record<string, unknown>>
 	? Array<UnknownObject<Item>> | undefined
 	: never;
@@ -975,7 +1260,10 @@ export function getFieldValue<
 >(
 	formData: FormData | URLSearchParams,
 	name: FieldName<FieldShape>,
-	options: { type: 'object'; array: true },
+	options: { type: 'object'; array: true } & Pick<
+		ParseSubmissionOptions,
+		'allowMissingItems'
+	>,
 ): FieldShape extends Array<infer Item extends Record<string, unknown>>
 	? Array<UnknownObject<Item>>
 	: never;
@@ -984,69 +1272,104 @@ export function getFieldValue<
 >(
 	formData: FormData | URLSearchParams,
 	name: FieldName<FieldShape>,
-	options: { type: 'object'; optional: true },
+	options: { type: 'object'; optional: true } & Pick<
+		ParseSubmissionOptions,
+		'allowMissingItems'
+	>,
 ): UnknownObject<FieldShape> | undefined;
 export function getFieldValue<
 	FieldShape extends Record<string, unknown> = Record<string, unknown>,
 >(
 	formData: FormData | URLSearchParams,
 	name: FieldName<FieldShape>,
-	options: { type: 'object' },
+	options: { type: 'object' } & Pick<
+		ParseSubmissionOptions,
+		'allowMissingItems'
+	>,
 ): UnknownObject<FieldShape>;
 export function getFieldValue<FieldShape>(
 	formData: FormData | URLSearchParams,
 	name: FieldName<FieldShape>,
-	options: { type: 'string'; array: true; optional: true },
+	options: {
+		type: 'string';
+		array: true;
+		optional: true;
+	} & Pick<ParseSubmissionOptions, 'allowMissingItems'>,
 ): string[] | undefined;
 export function getFieldValue<FieldShape>(
 	formData: FormData | URLSearchParams,
 	name: FieldName<FieldShape>,
-	options: { type: 'string'; array: true },
+	options: { type: 'string'; array: true } & Pick<
+		ParseSubmissionOptions,
+		'allowMissingItems'
+	>,
 ): string[];
 export function getFieldValue<FieldShape>(
 	formData: FormData | URLSearchParams,
 	name: FieldName<FieldShape>,
-	options: { type: 'string'; optional: true },
+	options: { type: 'string'; optional: true } & Pick<
+		ParseSubmissionOptions,
+		'allowMissingItems'
+	>,
 ): string | undefined;
 export function getFieldValue<FieldShape>(
 	formData: FormData | URLSearchParams,
 	name: FieldName<FieldShape>,
-	options: { type: 'string' },
+	options: { type: 'string' } & Pick<
+		ParseSubmissionOptions,
+		'allowMissingItems'
+	>,
 ): string;
 export function getFieldValue<FieldShape>(
 	formData: FormData | URLSearchParams,
 	name: FieldName<FieldShape>,
-	options: { type: 'file'; array: true; optional: true },
+	options: {
+		type: 'file';
+		array: true;
+		optional: true;
+	} & Pick<ParseSubmissionOptions, 'allowMissingItems'>,
 ): File[] | undefined;
 export function getFieldValue<FieldShape>(
 	formData: FormData | URLSearchParams,
 	name: FieldName<FieldShape>,
-	options: { type: 'file'; array: true },
+	options: { type: 'file'; array: true } & Pick<
+		ParseSubmissionOptions,
+		'allowMissingItems'
+	>,
 ): File[];
 export function getFieldValue<FieldShape>(
 	formData: FormData | URLSearchParams,
 	name: FieldName<FieldShape>,
-	options: { type: 'file'; optional: true },
+	options: { type: 'file'; optional: true } & Pick<
+		ParseSubmissionOptions,
+		'allowMissingItems'
+	>,
 ): File | undefined;
 export function getFieldValue<FieldShape>(
 	formData: FormData | URLSearchParams,
 	name: FieldName<FieldShape>,
-	options: { type: 'file' },
+	options: { type: 'file' } & Pick<ParseSubmissionOptions, 'allowMissingItems'>,
 ): File;
 export function getFieldValue<FieldShape>(
 	formData: FormData | URLSearchParams,
 	name: FieldName<FieldShape>,
-	options: { array: true; optional: true },
+	options: { array: true; optional: true } & Pick<
+		ParseSubmissionOptions,
+		'allowMissingItems'
+	>,
 ): Array<unknown> | undefined;
 export function getFieldValue<FieldShape>(
 	formData: FormData | URLSearchParams,
 	name: FieldName<FieldShape>,
-	options: { array: true },
+	options: { array: true } & Pick<ParseSubmissionOptions, 'allowMissingItems'>,
 ): Array<unknown>;
 export function getFieldValue<FieldShape>(
 	formData: FormData | URLSearchParams,
 	name: FieldName<FieldShape>,
-	options?: { optional?: boolean },
+	options?: { optional?: boolean } & Pick<
+		ParseSubmissionOptions,
+		'allowMissingItems'
+	>,
 ): unknown;
 export function getFieldValue<FieldShape>(
 	formData: FormData | URLSearchParams,
@@ -1055,9 +1378,9 @@ export function getFieldValue<FieldShape>(
 		type?: 'object' | 'string' | 'file';
 		array?: boolean;
 		optional?: boolean;
-	},
+	} & Pick<ParseSubmissionOptions, 'allowMissingItems'>,
 ): unknown {
-	const { type, array, optional } = options ?? {};
+	const { type, array, optional, allowMissingItems } = options ?? {};
 
 	let value: unknown;
 
@@ -1067,7 +1390,7 @@ export function getFieldValue<FieldShape>(
 		value = array ? formData.getAll(name) : formData.get(name);
 	} else {
 		// Parse formData and use getPathValue
-		const submission = parseSubmission(formData);
+		const submission = parseSubmission(formData, { allowMissingItems });
 		value = getPathValue(submission.payload, name);
 	}
 

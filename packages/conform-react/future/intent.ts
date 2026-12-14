@@ -1,4 +1,5 @@
 import type {
+	ParseSubmissionOptions,
 	FormValue,
 	Submission,
 	SubmissionResult,
@@ -9,6 +10,8 @@ import {
 	isPlainObject,
 	appendPath,
 	getRelativePath,
+	checkMissingItems,
+	isPathPrefix,
 } from '@conform-to/dom/future';
 import {
 	getPathArray,
@@ -115,9 +118,58 @@ export function deserializeIntent(
 	const serializedArgs = serializedIntent.slice(openParenIndex + 1, -1);
 
 	if (serializedArgs !== '') {
-		args = JSON.parse(`[${serializedArgs}]`, (_, value) =>
-			value === undefinedArg ? undefined : value,
+		args = JSON.parse(
+			`[${serializedArgs}]`,
+			function (this: unknown, _, value: unknown) {
+				if (Array.isArray(value)) {
+					// Assign `undefined` items here, as returning `undefined` for an item would leave a gap
+					for (let index = 0; index < value.length; index++) {
+						if (value[index] === undefinedArg) {
+							value[index] = undefined;
+						}
+					}
+
+					return value;
+				}
+
+				return value === undefinedArg && !Array.isArray(this)
+					? undefined
+					: value;
+			},
 		);
+
+		// Reject arguments with paths deeper or longer than a field name can be,
+		// i.e. the 32 segments and 1024 characters that `parsePath` in
+		// `@conform-to/dom` allows
+		const stack: Array<[value: unknown, depth: number, length: number]> = [
+			[args, 0, 0],
+		];
+
+		for (let item = stack.pop(); item; item = stack.pop()) {
+			const [value, depth, length] = item;
+
+			// Checks any object, as `isPlainObject` is false for one with its own `constructor` key
+			if (typeof value === 'object' && value !== null) {
+				if (depth === 32) {
+					throw new Error('Invalid value: exceeds the maximum depth of 32');
+				}
+
+				for (const [key, child] of Object.entries(value)) {
+					// Counted like `formatPath` writes it, e.g. `[0]` or `.title`
+					const childLength = Array.isArray(value)
+						? length + key.length + 2
+						: length + key.length + (length > 0 ? 1 : 0);
+
+					if (childLength > 1024) {
+						throw new Error(
+							'Invalid value: exceeds the maximum length of 1024',
+						);
+					}
+
+					stack.push([child, depth + 1, childLength]);
+				}
+			}
+		}
 	}
 
 	return {
@@ -176,6 +228,7 @@ export function resolveIntent(
 	options: {
 		handlers: Record<string, IntentHandler<any, any>>;
 		intent: UnknownIntent | undefined;
+		allowMissingItems?: ParseSubmissionOptions['allowMissingItems'];
 	},
 ): Record<string, FormValue> | undefined {
 	const handlers = options.handlers;
@@ -186,10 +239,15 @@ export function resolveIntent(
 		return submission.payload;
 	}
 
-	return handler.resolve({
+	const value = handler.resolve({
 		value: submission.payload,
 		payload: intent.payload,
 	});
+
+	// Intents can't leave a list missing an item either
+	checkMissingItems(value, options.allowMissingItems);
+
+	return value;
 }
 
 export function applyIntent<ErrorShape>(
@@ -291,7 +349,7 @@ export const validate = defineIntent<ValidateIntent>({
 		return name;
 	},
 	touch({ name, payload }) {
-		return getRelativePath(name, payload ?? '') !== null;
+		return isPathPrefix(name, payload ?? '');
 	},
 });
 
@@ -316,8 +374,7 @@ export const update = defineIntent<UpdateIntent>({
 		return updatePathValue(value, fieldName, nextValue);
 	},
 	touch({ name, payload }) {
-		const fieldName = appendPath(payload.name, payload.index);
-		return getRelativePath(name, fieldName) !== null;
+		return isPathPrefix(name, appendPath(payload.name, payload.index));
 	},
 });
 
@@ -341,7 +398,12 @@ export const insert = defineIntent<InsertIntent>({
 
 		if (payload.from !== undefined) {
 			itemValue = getPathValue(result, payload.from);
-			result = updatePathValue(result, payload.from, '');
+
+			// Only clear the source field if it has a value, as writing to a path that doesn't
+			// exist could create a list that skips indexes
+			if (itemValue !== undefined) {
+				result = updatePathValue(result, payload.from, '');
+			}
 		}
 
 		const list = Array.from(getPathArray(result, payload.name));
@@ -572,13 +634,10 @@ export function resolveSubmission<
 	submission: Submission,
 	options?: {
 		handlers?: IntentHandlers;
-	},
+	} & Pick<ParseSubmissionOptions, 'allowMissingItems'>,
 ): {
 	intent:
-		| FormIntent<
-				Record<string, any>,
-				DefaultIntentHandlers & IntentHandlers
-			  >
+		| FormIntent<Record<string, any>, DefaultIntentHandlers & IntentHandlers>
 		| { type: 'submit'; payload: string | undefined }
 		| undefined;
 	targetValue: Record<string, FormValue> | undefined;
@@ -591,6 +650,7 @@ export function resolveSubmission<
 	const targetValue = resolveIntent(submission, {
 		handlers,
 		intent,
+		allowMissingItems: options?.allowMissingItems,
 	});
 
 	return {

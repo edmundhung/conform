@@ -30,9 +30,11 @@ export {
 	parse,
 } from './submission';
 export {
+	type ParseSubmissionOptions,
 	getFormData,
 	parsePath as getPaths,
 	formatPath as formatPaths,
 	isPathPrefix as isPrefix,
+	getParentPaths,
 	getRelativePath,
 } from './formdata';

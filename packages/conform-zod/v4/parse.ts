@@ -1,5 +1,6 @@
 import {
 	type Intent,
+	type ParseSubmissionOptions,
 	type Submission,
 	formatPaths,
 	parse,
@@ -72,7 +73,7 @@ export function parseWithZod<Schema extends $ZodType>(
 		async?: false;
 		error?: $ZodErrorMap;
 		disableAutoCoercion?: boolean;
-	},
+	} & Pick<ParseSubmissionOptions, 'allowMissingItems'>,
 ): Submission<input<Schema>, string[], output<Schema>>;
 export function parseWithZod<Schema extends $ZodType, FormError>(
 	payload: FormData | URLSearchParams,
@@ -82,7 +83,7 @@ export function parseWithZod<Schema extends $ZodType, FormError>(
 		error?: $ZodErrorMap;
 		formatError: (issues: Array<$ZodIssue>) => FormError;
 		disableAutoCoercion?: boolean;
-	},
+	} & Pick<ParseSubmissionOptions, 'allowMissingItems'>,
 ): Submission<input<Schema>, FormError, output<Schema>>;
 export function parseWithZod<Schema extends $ZodType>(
 	payload: FormData | URLSearchParams,
@@ -91,7 +92,7 @@ export function parseWithZod<Schema extends $ZodType>(
 		async: true;
 		error?: $ZodErrorMap;
 		disableAutoCoercion?: boolean;
-	},
+	} & Pick<ParseSubmissionOptions, 'allowMissingItems'>,
 ): Promise<Submission<input<Schema>, string[], output<Schema>>>;
 export function parseWithZod<Schema extends $ZodType, FormError>(
 	payload: FormData | URLSearchParams,
@@ -101,7 +102,7 @@ export function parseWithZod<Schema extends $ZodType, FormError>(
 		error?: $ZodErrorMap;
 		formatError: (issues: Array<$ZodIssue>) => FormError;
 		disableAutoCoercion?: boolean;
-	},
+	} & Pick<ParseSubmissionOptions, 'allowMissingItems'>,
 ): Promise<Submission<input<Schema>, FormError, output<Schema>>>;
 export function parseWithZod<Schema extends $ZodType, FormError>(
 	payload: FormData | URLSearchParams,
@@ -111,11 +112,12 @@ export function parseWithZod<Schema extends $ZodType, FormError>(
 		error?: $ZodErrorMap;
 		formatError?: (issues: Array<$ZodIssue>) => FormError;
 		disableAutoCoercion?: boolean;
-	},
+	} & Pick<ParseSubmissionOptions, 'allowMissingItems'>,
 ):
 	| Submission<input<Schema>, FormError | string[], output<Schema>>
 	| Promise<Submission<input<Schema>, FormError | string[], output<Schema>>> {
 	return parse(payload, {
+		allowMissingItems: options.allowMissingItems,
 		resolve(payload, intent) {
 			const error = options.error;
 			const baseSchema =
