@@ -4,6 +4,7 @@ import {
 	formatPath,
 	parsePath,
 	getRelativePath,
+	getParentPaths,
 	getPathValue,
 	normalize,
 	deepEqual,
@@ -27,13 +28,8 @@ import type {
 	CustomStateHandler,
 	FormCustomState,
 } from './types';
-import {
-	appendUniqueItem,
-	generateUniqueKey,
-	getPathArray,
-	merge,
-	when,
-} from './util';
+import { getErrorKeys } from '../errors';
+import { generateUniqueKey, getPathArray, merge, when } from './util';
 
 export function initializeState<
 	ErrorShape = any,
@@ -176,16 +172,20 @@ export function updateState<
 		hasIntentEffects &&
 		typeof handler.touch === 'function'
 	) {
-		let touchedFields = state.touchedFields;
+		const touchedFields = new Set(state.touchedFields);
+		const touchedFieldCount = touchedFields.size;
 
 		for (const name of getFields(action.result)) {
 			if (handler.touch({ name, payload: intent.payload })) {
-				touchedFields = appendUniqueItem(touchedFields, name);
+				touchedFields.add(name);
 			}
 		}
 
 		state = merge(state, {
-			touchedFields,
+			touchedFields:
+				touchedFields.size > touchedFieldCount
+					? Array.from(touchedFields)
+					: state.touchedFields,
 		});
 	}
 
@@ -208,14 +208,28 @@ export function getFields<ErrorShape>(
 	const fieldsSet = new Set(['']);
 
 	for (const field of fields) {
-		const paths = parsePath(field);
+		let name = '';
 
-		for (let index = 1; index <= paths.length; index++) {
-			fieldsSet.add(formatPath(paths.slice(0, index)));
+		for (const segment of parseFieldName(field) ?? []) {
+			name = appendPath(name, segment);
+			fieldsSet.add(name);
 		}
 	}
 
 	return Array.from(fieldsSet);
+}
+
+/**
+ * Returns the segments of a field name, or `null` if it isn't a valid one.
+ * Error keys come from the schema, so a value sent with a crafted intent can
+ * make one longer or deeper than a field name can be.
+ */
+function parseFieldName(name: string): Array<string | number> | null {
+	try {
+		return parsePath(name);
+	} catch {
+		return null;
+	}
 }
 
 export function getApplyStatus(
@@ -630,6 +644,8 @@ export function isDefaultChecked(
 	return false;
 }
 
+const touchedNamesCache = new WeakMap<string[], Set<string>>();
+
 /**
  * Determine if the field is touched
  *
@@ -637,15 +653,27 @@ export function isDefaultChecked(
  * or if there is any child field that is touched, i.e. form / fieldset
  */
 export function isTouched(state: FormState<any>, name = '') {
-	if (state.touchedFields.includes(name)) {
-		return true;
+	let touchedNames = touchedNamesCache.get(state.touchedFields);
+
+	if (!touchedNames) {
+		touchedNames = new Set();
+
+		// Collect each touched field with its parents once per list,
+		// e.g. `items[0].name` also marks `items[0]`, `items` and the form
+		for (const field of state.touchedFields) {
+			for (const name of [field, ...getParentPaths(field)]) {
+				if (touchedNames.has(name)) {
+					break;
+				}
+
+				touchedNames.add(name);
+			}
+		}
+
+		touchedNamesCache.set(state.touchedFields, touchedNames);
 	}
 
-	const paths = parsePath(name);
-
-	return state.touchedFields.some(
-		(field) => field !== name && getRelativePath(field, paths) !== null,
-	);
+	return touchedNames.has(name);
 }
 
 export function getDefaultListKey(
@@ -698,8 +726,9 @@ export function getFieldErrors<ErrorShape>(
 	if (error) {
 		const basePath = parsePath(name);
 
-		for (const field of Object.keys(error.fieldErrors)) {
-			const relativePath = getRelativePath(field, basePath);
+		for (const field of getErrorKeys(error.fieldErrors, name)) {
+			const segments = parseFieldName(field);
+			const relativePath = segments && getRelativePath(segments, basePath);
 
 			// Only include errors for specified field's children
 			if (!relativePath || relativePath.length === 0) {
@@ -724,11 +753,8 @@ export function hasFieldError<ErrorShape>(
 	error: FormError<ErrorShape>,
 	name: string,
 ): boolean {
-	const basePath = parsePath(name);
-
-	return Object.entries(error.fieldErrors).some(
-		([field, fieldError]) =>
-			getRelativePath(field, basePath) !== null && fieldError !== null,
+	return getErrorKeys(error.fieldErrors, name).some(
+		(field) => error.fieldErrors[field] !== null,
 	);
 }
 
@@ -740,14 +766,8 @@ export function isValid(state: FormState<any>, name?: string): boolean {
 		return true;
 	}
 
-	const basePath = parsePath(name);
-
-	for (const field of Object.keys(error.fieldErrors)) {
-		// When checking a specific field, only check that field and its children
-		if (name && !getRelativePath(field, basePath)) {
-			continue;
-		}
-
+	// Only check the field and its children
+	for (const field of getErrorKeys(error.fieldErrors, name)) {
 		// If the field is not touched, we don't consider its error
 		const error = getErrors(state, field);
 

@@ -22,6 +22,10 @@ Either a yup schema or a function that returns a yup schema.
 
 Set it to **true** if you want to parse the form data with **validate** method from the yup schema instead of **validateSync**.
 
+#### `allowMissingItems`
+
+> **Deprecated:** A temporary workaround for existing forms with lists that are missing an item. See [`parseSubmission`](../react/future/parseSubmission.md) for how it works.
+
 ## Example
 
 ```tsx

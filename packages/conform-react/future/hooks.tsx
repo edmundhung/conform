@@ -1,5 +1,6 @@
 import {
 	type FormValue,
+	type ParseSubmissionOptions,
 	type Serialize,
 	type SubmissionResult,
 	deepEqual,
@@ -189,6 +190,7 @@ export function useConform<
 			| undefined;
 		serialize: Serialize;
 		intentName: string;
+		allowMissingItems?: ParseSubmissionOptions['allowMissingItems'];
 		intentHandlers: Record<string, IntentHandler<any, any>>;
 		customStateHandlers?: CustomStateHandlers | undefined;
 		lastResult?: SubmissionResult<NoInfer<ErrorShape>> | null | undefined;
@@ -212,6 +214,7 @@ export function useConform<
 			defaultValue: resolveDefaultValue(
 				options.defaultValue,
 				options.intentName,
+				options.allowMissingItems,
 			),
 			customStateHandlers: options.customStateHandlers,
 			resetKey: INITIAL_KEY,
@@ -240,6 +243,7 @@ export function useConform<
 								defaultValue: resolveDefaultValue(
 									result.targetValue ?? options.defaultValue,
 									options.intentName,
+									options.allowMissingItems,
 								),
 								resetKey: INITIAL_KEY,
 								customStateHandlers: options.customStateHandlers,
@@ -331,6 +335,7 @@ export function useConform<
 								defaultValue: resolveDefaultValue(
 									finalResult.targetValue ?? options.defaultValue,
 									options.intentName,
+									options.allowMissingItems,
 								),
 								customStateHandlers: options.customStateHandlers,
 								lastCustomState: current.customState,
@@ -369,6 +374,7 @@ export function useConform<
 				defaultValue: resolveDefaultValue(
 					options.defaultValue,
 					options.intentName,
+					options.allowMissingItems,
 				),
 				customStateHandlers: options.customStateHandlers,
 				lastCustomState: current.customState,
@@ -463,183 +469,201 @@ export function useConform<
 				return;
 			}
 
-			const abortController = new AbortController();
+			try {
+				const abortController = new AbortController();
 
-			// Keep track of the abort controller so we can cancel the previous request if a new one is made
-			abortControllerRef.current?.abort('A new submission is made');
-			abortControllerRef.current = abortController;
+				// Keep track of the abort controller so we can cancel the previous request if a new one is made
+				abortControllerRef.current?.abort('A new submission is made');
+				abortControllerRef.current = abortController;
 
-			let result: SubmissionResult<ErrorShape> | undefined;
-			let resolvedValue: Value | undefined;
+				let result: SubmissionResult<ErrorShape> | undefined;
+				let resolvedValue: Value | undefined;
 
-			const formElement = event.currentTarget;
-			const submitEvent = getSubmitEvent(event);
-			const formData = getFormData(formElement, submitEvent.submitter);
-			const submission = parseSubmission(formData, {
-				intentName: optionsRef.current.intentName,
-			});
-			const intent = parseIntent(submission.intent, {
-				handlers: optionsRef.current.intentHandlers,
-			});
-
-			// Patch missing fields in the submission object
-			for (const element of formElement.elements) {
-				if (isFieldElement(element) && element.name) {
-					submission.fields = appendUniqueItem(submission.fields, element.name);
-				}
-			}
-
-			// Override submission value if the pending value is not applied yet (i.e. batch updates)
-			if (pendingValueRef.current !== undefined) {
-				submission.payload = pendingValueRef.current;
-			}
-
-			const lastAsyncResult = lastAsyncResultRef.current;
-
-			// Clear the last async result so it won't affect the next submission
-			lastAsyncResultRef.current = null;
-
-			if (
-				lastAsyncResult &&
-				// Only default submission will be re-submitted after async validation
-				intent?.type === 'submit' &&
-				// Ensure the submission payload is the same as the one being validated
-				deepEqual(submission.payload, lastAsyncResult.result.submission.payload)
-			) {
-				result = lastAsyncResult.result;
-				resolvedValue = lastAsyncResult.resolvedValue;
-			} else {
-				const value = resolveIntent(submission, {
+				const formElement = event.currentTarget;
+				const submitEvent = getSubmitEvent(event);
+				const formData = getFormData(formElement, submitEvent.submitter);
+				const submission = parseSubmission(formData, {
+					intentName: optionsRef.current.intentName,
+					allowMissingItems: optionsRef.current.allowMissingItems,
+				});
+				const intent = parseIntent(submission.intent, {
 					handlers: optionsRef.current.intentHandlers,
-					intent,
-				});
-				const submissionResult = report<ErrorShape>(submission, {
-					keepFiles: true,
-					targetValue: value,
 				});
 
-				const validateResult =
-					// Skip validation on form reset
-					value !== undefined
-						? optionsRef.current.onValidate?.({
-								payload: value,
-								error: {
-									formErrors: null,
-									fieldErrors: {},
-								},
-								intent,
-								formElement,
-								submitter: submitEvent.submitter,
-								formData,
-								schemaValue: undefined as SchemaValue,
-							})
-						: { error: null };
-
-				const { syncResult, asyncResult } =
-					resolveValidateResult(validateResult);
-
-				if (typeof syncResult !== 'undefined') {
-					submissionResult.error = syncResult.error;
-					resolvedValue = syncResult.value;
-				}
-
-				if (typeof asyncResult !== 'undefined') {
-					// Update the form when the validation result is resolved
-					asyncResult.then(({ error, value }) => {
-						// Update the form with the validation result
-						// There is no need to flush the update in this case
-						if (!abortController.signal.aborted) {
-							submissionResult.error = error;
-
-							handleSubmission('client:async', submissionResult);
-
-							// If the form is meant to be submitted and there is no error
-							if (
-								submissionResult.error === null &&
-								intent?.type === 'submit'
-							) {
-								// Keep track of the validated payload and resume submission on the next task.
-								// Calling requestSubmit() directly from the async callback, or from a
-								// microtask, can still be ignored before the native submission lifecycle
-								// has fully settled.
-								setTimeout(() => {
-									if (abortController.signal.aborted) {
-										return;
-									}
-
-									lastAsyncResultRef.current = {
-										resolvedValue: value,
-										result: submissionResult,
-									};
-									requestSubmit(formElement, submitEvent.submitter);
-								}, 0);
-							}
-						}
-					});
-				}
-
-				const clientResult = handleSubmission('client', submissionResult);
-
-				if (clientResult.reset || clientResult.targetValue !== undefined) {
-					pendingValueRef.current =
-						clientResult.targetValue ??
-						resolveDefaultValue(
-							optionsRef.current.defaultValue,
-							optionsRef.current.intentName,
+				// Patch missing fields in the submission object
+				for (const element of formElement.elements) {
+					if (isFieldElement(element) && element.name) {
+						submission.fields = appendUniqueItem(
+							submission.fields,
+							element.name,
 						);
+					}
 				}
+
+				// Override submission value if the pending value is not applied yet (i.e. batch updates)
+				if (pendingValueRef.current !== undefined) {
+					submission.payload = pendingValueRef.current;
+				}
+
+				const lastAsyncResult = lastAsyncResultRef.current;
+
+				// Clear the last async result so it won't affect the next submission
+				lastAsyncResultRef.current = null;
 
 				if (
-					// If client validation happens
-					(typeof syncResult !== 'undefined' ||
-						typeof asyncResult !== 'undefined') &&
-					// Either the form is not meant to be submitted (i.e. intent is present) or there is an error / pending validation
-					(intent?.type !== 'submit' || clientResult.error !== null)
+					lastAsyncResult &&
+					// Only default submission will be re-submitted after async validation
+					intent?.type === 'submit' &&
+					// Ensure the submission payload is the same as the one being validated
+					deepEqual(
+						submission.payload,
+						lastAsyncResult.result.submission.payload,
+					)
 				) {
-					event.preventDefault();
+					result = lastAsyncResult.result;
+					resolvedValue = lastAsyncResult.resolvedValue;
+				} else {
+					const value = resolveIntent(submission, {
+						handlers: optionsRef.current.intentHandlers,
+						intent,
+						allowMissingItems: optionsRef.current.allowMissingItems,
+					});
+					const submissionResult = report<ErrorShape>(submission, {
+						keepFiles: true,
+						targetValue: value,
+					});
+
+					const validateResult =
+						// Skip validation on form reset
+						value !== undefined
+							? optionsRef.current.onValidate?.({
+									payload: value,
+									error: {
+										formErrors: null,
+										fieldErrors: {},
+									},
+									intent,
+									formElement,
+									submitter: submitEvent.submitter,
+									formData,
+									schemaValue: undefined as SchemaValue,
+								})
+							: { error: null };
+
+					const { syncResult, asyncResult } =
+						resolveValidateResult(validateResult);
+
+					if (typeof syncResult !== 'undefined') {
+						submissionResult.error = syncResult.error;
+						resolvedValue = syncResult.value;
+					}
+
+					if (typeof asyncResult !== 'undefined') {
+						// Update the form when the validation result is resolved
+						asyncResult.then(({ error, value }) => {
+							// Update the form with the validation result
+							// There is no need to flush the update in this case
+							if (!abortController.signal.aborted) {
+								submissionResult.error = error;
+
+								handleSubmission('client:async', submissionResult);
+
+								// If the form is meant to be submitted and there is no error
+								if (
+									submissionResult.error === null &&
+									intent?.type === 'submit'
+								) {
+									// Keep track of the validated payload and resume submission on the next task.
+									// Calling requestSubmit() directly from the async callback, or from a
+									// microtask, can still be ignored before the native submission lifecycle
+									// has fully settled.
+									setTimeout(() => {
+										if (abortController.signal.aborted) {
+											return;
+										}
+
+										lastAsyncResultRef.current = {
+											resolvedValue: value,
+											result: submissionResult,
+										};
+										requestSubmit(formElement, submitEvent.submitter);
+									}, 0);
+								}
+							}
+						});
+					}
+
+					const clientResult = handleSubmission('client', submissionResult);
+
+					if (clientResult.reset || clientResult.targetValue !== undefined) {
+						pendingValueRef.current =
+							clientResult.targetValue ??
+							resolveDefaultValue(
+								optionsRef.current.defaultValue,
+								optionsRef.current.intentName,
+								optionsRef.current.allowMissingItems,
+							);
+					}
+
+					if (
+						// If client validation happens
+						(typeof syncResult !== 'undefined' ||
+							typeof asyncResult !== 'undefined') &&
+						// Either the form is not meant to be submitted (i.e. intent is present) or there is an error / pending validation
+						(intent?.type !== 'submit' || clientResult.error !== null)
+					) {
+						event.preventDefault();
+					}
+
+					result = clientResult;
 				}
 
-				result = clientResult;
-			}
+				const submittedVersion = valueVersionRef.current;
 
-			const submittedVersion = valueVersionRef.current;
+				// We might not prevent form submission if server validation is required
+				if (!event.isDefaultPrevented()) {
+					pendingVersionRef.current = submittedVersion;
+				}
 
-			// We might not prevent form submission if server validation is required
-			if (!event.isDefaultPrevented()) {
-				pendingVersionRef.current = submittedVersion;
-			}
+				// But the `onSubmit` handler should be triggered only if there is no intent
+				if (!event.isDefaultPrevented() && intent?.type === 'submit') {
+					optionsRef.current.onSubmit?.(event, {
+						formData,
+						get value() {
+							if (typeof resolvedValue === 'undefined') {
+								throw new Error(
+									'`value` is not available; Please make sure you have included the value in the `onValidate` result.',
+								);
+							}
 
-			// But the `onSubmit` handler should be triggered only if there is no intent
-			if (!event.isDefaultPrevented() && intent?.type === 'submit') {
-				optionsRef.current.onSubmit?.(event, {
-					formData,
-					get value() {
-						if (typeof resolvedValue === 'undefined') {
-							throw new Error(
-								'`value` is not available; Please make sure you have included the value in the `onValidate` result.',
-							);
-						}
-
-						return resolvedValue;
-					},
-					update(options) {
-						if (
-							!abortController.signal.aborted &&
-							// Ignore the result if the form changed after the submission
-							submittedVersion === valueVersionRef.current
-						) {
-							const targetValue =
-								'targetValue' in options ? options.targetValue : options.value;
-							const submissionResult = report(result.submission, {
-								error: options.error,
-								targetValue,
-								reset: options.reset,
-								keepFiles: true,
-							});
-							handleSubmission('server', submissionResult);
-						}
-					},
-				});
+							return resolvedValue;
+						},
+						update(options) {
+							if (
+								!abortController.signal.aborted &&
+								// Ignore the result if the form changed after the submission
+								submittedVersion === valueVersionRef.current
+							) {
+								const targetValue =
+									'targetValue' in options
+										? options.targetValue
+										: options.value;
+								const submissionResult = report(result.submission, {
+									error: options.error,
+									targetValue,
+									reset: options.reset,
+									keepFiles: true,
+								});
+								handleSubmission('server', submissionResult);
+							}
+						},
+					});
+				}
+			} catch (error) {
+				// Don't let the browser fall back to a native submission, which would
+				// navigate away and lose what the user entered
+				event.preventDefault();
+				throw error;
 			}
 		},
 		[handleSubmission, optionsRef],

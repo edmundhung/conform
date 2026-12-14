@@ -1,5 +1,6 @@
 import {
 	type Intent,
+	type ParseSubmissionOptions,
 	type Submission,
 	parse as baseParse,
 	formatPaths,
@@ -32,7 +33,7 @@ export function parseWithValibot<Schema extends GenericSchema>(
 			Config<BaseIssue<unknown>>,
 			'abortEarly' | 'abortPipeEarly' | 'lang'
 		>;
-	},
+	} & Pick<ParseSubmissionOptions, 'allowMissingItems'>,
 ): Submission<InferOutput<Schema>>;
 export function parseWithValibot<Schema extends GenericSchemaAsync>(
 	payload: FormData | URLSearchParams,
@@ -43,7 +44,7 @@ export function parseWithValibot<Schema extends GenericSchemaAsync>(
 			Config<BaseIssue<unknown>>,
 			'abortEarly' | 'abortPipeEarly' | 'lang'
 		>;
-	},
+	} & Pick<ParseSubmissionOptions, 'allowMissingItems'>,
 ): Promise<Submission<InferOutput<Schema>>>;
 export function parseWithValibot<
 	Schema extends GenericSchema | GenericSchemaAsync,
@@ -56,9 +57,10 @@ export function parseWithValibot<
 			Config<BaseIssue<unknown>>,
 			'abortEarly' | 'abortPipeEarly' | 'lang'
 		>;
-	},
+	} & Pick<ParseSubmissionOptions, 'allowMissingItems'>,
 ): Submission<InferOutput<Schema>> | Promise<Submission<InferOutput<Schema>>> {
 	return baseParse<InferOutput<Schema>, string[]>(payload, {
+		allowMissingItems: config.allowMissingItems,
 		resolve(payload, intent) {
 			const baseSchema =
 				typeof config.schema === 'function'

@@ -8,6 +8,7 @@ export type {
 	SubmissionResult,
 	ValidationAttributes,
 } from '../types';
+export type { ParseError, ParseSubmissionOptions } from '../formdata';
 export {
 	DEFAULT_INTENT_NAME,
 	getFormData,
@@ -18,8 +19,12 @@ export {
 	formatPath,
 	appendPath,
 	getRelativePath,
+	isPathPrefix,
+	getParentPaths,
 	getPathValue,
 	setPathValue,
+	checkMissingItems,
+	isParseError,
 	report,
 	defaultSerialize,
 	getFieldValue,

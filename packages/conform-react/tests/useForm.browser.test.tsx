@@ -3,7 +3,9 @@ import { describe, test, expect, vi, beforeAll, afterAll } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { Locator, userEvent, server } from 'vitest/browser';
 import { createPortal } from 'react-dom';
-import type { ReactNode } from 'react';
+import type { FormEvent, FormEventHandler, ReactNode } from 'react';
+import { parse } from '@conform-to/dom';
+import { useForm as useLegacyForm } from '../index';
 import {
 	type FormValue,
 	type FormError,
@@ -2141,5 +2143,66 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 			vi.advanceTimersToNextTimer();
 			await expectNoErrorMessages(form.title);
 		});
+	});
+});
+
+describe('submit handlers that throw', () => {
+	let handleSubmit: FormEventHandler<HTMLFormElement> | undefined;
+
+	const fields = (
+		<>
+			<input name="answers[0]" defaultValue="yes" />
+			<input name="answers[2]" defaultValue="no" />
+		</>
+	);
+
+	function FutureForm() {
+		const { form } = useFormDefault({
+			onValidate() {
+				return { error: null };
+			},
+		});
+
+		handleSubmit = form.props.onSubmit;
+
+		return <form {...form.props}>{fields}</form>;
+	}
+
+	function StableForm() {
+		const [form] = useLegacyForm({
+			onValidate({ formData }) {
+				return parse(formData, { resolve: (value) => ({ value }) });
+			},
+		});
+
+		handleSubmit = form.onSubmit;
+
+		return (
+			<form id={form.id} onSubmit={form.onSubmit} noValidate>
+				{fields}
+			</form>
+		);
+	}
+
+	test.each([
+		['future', FutureForm],
+		['stable', StableForm],
+	])('%s export stops the native submission', async (_, Form) => {
+		const screen = await render(<Form />);
+		const formElement = screen.container.querySelector('form')!;
+		let defaultPrevented = false;
+		const event = {
+			type: 'submit',
+			target: formElement,
+			currentTarget: formElement,
+			nativeEvent: { target: formElement, submitter: null },
+			preventDefault() {
+				defaultPrevented = true;
+			},
+			isDefaultPrevented: () => defaultPrevented,
+		} as unknown as FormEvent<HTMLFormElement>;
+
+		expect(() => handleSubmit?.(event)).toThrowError('"answers[1]" is missing');
+		expect(defaultPrevented).toBe(true);
 	});
 });

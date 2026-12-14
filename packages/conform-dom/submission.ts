@@ -3,9 +3,16 @@ import type { DefaultValue, FieldName, FormValue } from './form';
 import {
 	isPathPrefix,
 	getPathValue,
+	getRelativePath,
 	setPathValue,
 	appendPath,
+	formatPath,
+	parsePath,
+	checkMissingItems,
+	checkValuePaths,
+	MAX_NAME_LENGTH,
 } from './formdata';
+import type { ParseSubmissionOptions } from './formdata';
 import { invariant, isPlainObject } from './util';
 
 export type SubmissionState = {
@@ -88,11 +95,29 @@ export function getSubmissionContext(
 	};
 
 	if (state) {
-		context.state = JSON.parse(state);
+		const validated = JSON.parse(state)?.validated;
+
+		// Other values could make the validated state a list, e.g. one that a huge
+		// field index then makes very large, or be too deep to send back
+		if (
+			!isPlainObject(validated) ||
+			Object.values(validated).some((value) => typeof value !== 'boolean')
+		) {
+			throw new Error('Unknown form state');
+		}
+
+		// Anything else in the state is left out, as it's never used
+		context.state = { validated: validated as Record<string, boolean> };
 	}
 
 	for (const [name, next] of body.entries()) {
 		if (name === INTENT || name === STATE) {
+			continue;
+		}
+
+		// Ignored like other names that can't be parsed, but also left out of the
+		// fields, as the validated state gets slow with many very long names
+		if (name.length > MAX_NAME_LENGTH) {
 			continue;
 		}
 
@@ -104,7 +129,8 @@ export function getSubmissionContext(
 				if (prev === undefined) {
 					return next;
 				} else if (Array.isArray(prev)) {
-					return prev.concat(next);
+					prev.push(next);
+					return prev;
 				} else {
 					return [prev, next];
 				}
@@ -126,7 +152,7 @@ export function parse<FormValue, FormError>(
 			payload: Record<string, any>,
 			intent: Intent | null,
 		) => { value?: FormValue; error?: Record<string, FormError | null> | null };
-	},
+	} & Pick<ParseSubmissionOptions, 'allowMissingItems'>,
 ): Submission<FormValue, FormError>;
 export function parse<FormValue, FormError>(
 	payload: FormData | URLSearchParams,
@@ -138,7 +164,7 @@ export function parse<FormValue, FormError>(
 			value?: FormValue;
 			error?: Record<string, FormError | null> | null;
 		}>;
-	},
+	} & Pick<ParseSubmissionOptions, 'allowMissingItems'>,
 ): Promise<Submission<FormValue, FormError>>;
 export function parse<FormValue, FormError>(
 	payload: FormData | URLSearchParams,
@@ -152,7 +178,7 @@ export function parse<FormValue, FormError>(
 					value?: FormValue;
 					error?: Record<string, FormError | null> | null;
 			  }>;
-	},
+	} & Pick<ParseSubmissionOptions, 'allowMissingItems'>,
 ): Submission<FormValue, FormError> | Promise<Submission<FormValue, FormError>>;
 export function parse<FormValue, FormError>(
 	payload: FormData | URLSearchParams,
@@ -166,12 +192,14 @@ export function parse<FormValue, FormError>(
 					value?: FormValue;
 					error?: Record<string, FormError | null> | null;
 			  }>;
-	},
+	} & Pick<ParseSubmissionOptions, 'allowMissingItems'>,
 ):
 	| Submission<FormValue, FormError>
 	| Promise<Submission<FormValue, FormError>> {
 	const context = getSubmissionContext(payload);
 	const intent = context.intent;
+
+	checkMissingItems(context.payload, options.allowMissingItems);
 
 	if (intent) {
 		switch (intent.type) {
@@ -209,6 +237,8 @@ export function parse<FormValue, FormError>(
 				break;
 			}
 		}
+
+		checkMissingItems(context.payload, options.allowMissingItems);
 	}
 
 	const result = options.resolve(context.payload, intent);
@@ -397,12 +427,25 @@ export function getIntent(
 
 	if (
 		typeof control.type !== 'string' ||
-		typeof control.payload === 'undefined'
+		!isPlainObject(control.payload) ||
+		// The name and indexes are used to build field paths, so any other type
+		// could reach properties that a path string can't, like `__proto__`
+		(typeof control.payload.name !== 'undefined' &&
+			typeof control.payload.name !== 'string') ||
+		(typeof control.payload.index !== 'undefined' &&
+			typeof control.payload.index !== 'number') ||
+		(typeof control.payload.from !== 'undefined' &&
+			typeof control.payload.from !== 'number') ||
+		(typeof control.payload.to !== 'undefined' &&
+			typeof control.payload.to !== 'number')
 	) {
 		throw new Error('Unknown form control intent');
 	}
 
-	return control;
+	checkValuePaths(control.payload);
+
+	// Anything else in the intent is left out, as it's never used
+	return { type: control.type, payload: control.payload };
 }
 
 export function serializeIntent<Schema>(intent: Intent<Schema>): string {
@@ -479,88 +522,137 @@ export function setListValue(
  */
 export const root = Symbol.for('root');
 
-export function setState(
-	state: Record<string, unknown>,
-	name: string,
-	valueFn: (value: unknown) => unknown,
-): void {
-	// The keys are sorted in desc so that the root value is handled last
-	const keys = Object.keys(state).sort((prev, next) =>
-		next.localeCompare(prev),
-	);
-	const target: Record<string, unknown> = {};
-
-	for (const key of keys) {
-		const value = state[key];
-
-		if (isPathPrefix(key, name) && key !== name) {
-			setPathValue(
-				target,
-				key,
-				(currentValue: unknown) => {
-					if (typeof currentValue === 'undefined') {
-						return value;
-					}
-
-					// As the key should be unique, if currentValue is already defined,
-					// it must be either an object or an array
-
-					// @ts-expect-error
-					currentValue[root] = value;
-
-					return currentValue;
-				},
-				{ mutate: true },
-			);
-
-			// Remove the value from the data
+/**
+ * Removes the state of every field nested under the given name
+ */
+export function clearState(state: Record<string, unknown>, name: string): void {
+	for (const key of Object.keys(state)) {
+		if (key !== name && isPathPrefix(key, name)) {
 			delete state[key];
 		}
 	}
-
-	const result = valueFn(getPathValue(target, name));
-
-	Object.assign(
-		state,
-		flatten(result, {
-			resolve(data) {
-				if (isPlainObject(data) || Array.isArray(data)) {
-					// @ts-expect-error
-					return data[root] ?? null;
-				}
-
-				return data;
-			},
-			prefix: name,
-		}),
-	);
 }
 
+/**
+ * Moves the state of each list item to follow the intent, e.g. removing
+ * `tasks[0]` moves the state of `tasks[1].title` to `tasks[0].title`.
+ *
+ * It renames the keys one by one instead of building the list, because an
+ * index in the state can be large enough to make building the list slow.
+ */
 export function setListState(
 	state: Record<string, unknown>,
 	intent: InsertIntent | RemoveIntent | ReorderIntent,
 	getDefaultValue?: (defaultValue: any) => any,
 ): void {
-	setState(state, intent.payload.name, (value) => {
-		const list = value ?? [];
+	const listName = intent.payload.name;
+	const listPath = parsePath(listName);
+	const items: Array<{
+		index: number;
+		path: Array<string | number>;
+		value: unknown;
+	}> = [];
+	// The list is as long as the last item that has any state
+	let length = 0;
 
-		switch (intent.type) {
-			case 'insert':
-				updateList(list, {
-					type: intent.type,
-					payload: {
-						...intent.payload,
-						defaultValue: getDefaultValue?.(intent.payload.defaultValue),
-					},
-				});
-				break;
-			default:
-				updateList(list, intent);
-				break;
+	// Take out the state of every item in the list
+	for (const key of Object.keys(state)) {
+		if (key === listName || !isPathPrefix(key, listName)) {
+			continue;
 		}
 
-		return list;
-	});
+		const [index, ...path] = getRelativePath(key, listPath) ?? [];
+
+		if (typeof index === 'number') {
+			items.push({ index, path, value: state[key] });
+			length = Math.max(length, index + 1);
+			delete state[key];
+		}
+	}
+
+	// Put it back under each item's new index
+	for (const item of items) {
+		const index = getNewIndex(item.index, intent, length);
+
+		if (typeof index !== 'undefined') {
+			state[formatPath([...listPath, index, ...item.path])] = item.value;
+		}
+	}
+
+	// Add the state of the inserted item
+	if (intent.type === 'insert') {
+		const index = getSpliceIndex(intent.payload.index ?? length, length);
+
+		Object.assign(
+			state,
+			flatten(getDefaultValue?.(intent.payload.defaultValue), {
+				resolve(data) {
+					if (isPlainObject(data) || Array.isArray(data)) {
+						// @ts-expect-error
+						return data[root] ?? null;
+					}
+
+					return data;
+				},
+				prefix: formatPath([...listPath, index]),
+			}),
+		);
+	}
+}
+
+/**
+ * Returns the index a list item moves to after the intent, or `undefined` if the
+ * item is removed. This matches how `updateList` changes the list with `splice`.
+ */
+function getNewIndex(
+	index: number,
+	intent: InsertIntent | RemoveIntent | ReorderIntent,
+	length: number,
+): number | undefined {
+	switch (intent.type) {
+		case 'insert': {
+			const insertAt = getSpliceIndex(intent.payload.index ?? length, length);
+
+			return index < insertAt ? index : index + 1;
+		}
+		case 'remove': {
+			const removeAt = getSpliceIndex(intent.payload.index, length);
+
+			if (index === removeAt) {
+				return undefined;
+			}
+
+			return index < removeAt ? index : index - 1;
+		}
+		case 'reorder': {
+			const from = getSpliceIndex(intent.payload.from, length);
+
+			// Nothing moves if `from` is past the end of the list
+			if (from === length) {
+				return index;
+			}
+
+			const to = getSpliceIndex(intent.payload.to, length - 1);
+
+			if (index === from) {
+				return to;
+			}
+
+			// Close the gap the moved item leaves, then make room where it goes
+			const indexAfterRemoval = index < from ? index : index - 1;
+
+			return indexAfterRemoval < to ? indexAfterRemoval : indexAfterRemoval + 1;
+		}
+	}
+}
+
+/**
+ * Returns where `splice` starts for the given index, e.g. `-1` is the last item
+ */
+function getSpliceIndex(index: number, length: number): number {
+	const start = Math.trunc(index) || 0;
+
+	return start < 0 ? Math.max(length + start, 0) : Math.min(start, length);
 }
 
 export function serialize<Schema>(defaultValue: Schema): FormValue<Schema> {

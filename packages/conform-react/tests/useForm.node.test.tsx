@@ -37,6 +37,19 @@ describe.each(testCases)('future export: useForm - $name', ({ useForm }) => {
 		expect(form.context.state).toEqual(secondUseFormResult.form.context.state);
 	});
 
+	test("leaves out fields it can't parse from a URLSearchParams default value", () => {
+		const { fields } = serverRenderHook(() =>
+			useForm<{ title: string; tags: string[] }, string[]>({
+				lastResult: null,
+				defaultValue: new URLSearchParams('title=Hello&tags[2]=x&a[=y'),
+				onValidate: () => undefined,
+			}),
+		);
+
+		expect(fields.title.defaultValue).toBe('Hello');
+		expect(fields.tags.getFieldList()).toHaveLength(0);
+	});
+
 	test('default value', () => {
 		const { form, fields } = serverRenderHook(() =>
 			useForm({

@@ -1,5 +1,6 @@
 export type {
 	FieldName,
+	ParseError,
 	FormError,
 	FormValue,
 	Submission,
@@ -10,6 +11,7 @@ export {
 	parseSubmission,
 	report,
 	isDirty,
+	isParseError,
 } from '@conform-to/dom/future';
 export type {
 	Control,

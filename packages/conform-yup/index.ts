@@ -1,4 +1,9 @@
-import { type Intent, type Submission, parse } from '@conform-to/dom';
+import {
+	type Intent,
+	type ParseSubmissionOptions,
+	type Submission,
+	parse,
+} from '@conform-to/dom';
 import * as yup from 'yup';
 
 export type { Submission, SubmissionResult } from '@conform-to/dom';
@@ -9,25 +14,26 @@ export function parseWithYup<Schema extends yup.AnyObjectSchema>(
 	config: {
 		schema: Schema | ((intent: Intent | null) => Schema);
 		async?: false;
-	},
+	} & Pick<ParseSubmissionOptions, 'allowMissingItems'>,
 ): Submission<yup.InferType<Schema>, string[]>;
 export function parseWithYup<Schema extends yup.AnyObjectSchema>(
 	payload: FormData | URLSearchParams,
 	config: {
 		schema: Schema | ((intent: Intent | null) => Schema);
 		async: true;
-	},
+	} & Pick<ParseSubmissionOptions, 'allowMissingItems'>,
 ): Promise<Submission<yup.InferType<Schema>, string[]>>;
 export function parseWithYup<Schema extends yup.AnyObjectSchema>(
 	payload: FormData | URLSearchParams,
 	config: {
 		schema: Schema | ((intent: Intent | null) => Schema);
 		async?: boolean;
-	},
+	} & Pick<ParseSubmissionOptions, 'allowMissingItems'>,
 ):
 	| Submission<yup.InferType<Schema>, string[]>
 	| Promise<Submission<yup.InferType<Schema>, string[]>> {
 	return parse<Submission<yup.InferType<Schema>>, string[]>(payload, {
+		allowMissingItems: config.allowMissingItems,
 		resolve(payload, intent) {
 			const schema =
 				typeof config.schema === 'function'

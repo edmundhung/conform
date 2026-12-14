@@ -45,6 +45,10 @@ When `true`, expects the value to be an array.
 
 When `true`, returns `undefined` for missing fields instead of throwing an error. Type validation still applies when the field exists.
 
+### `options.allowMissingItems?: Record<string, number>`
+
+> **Deprecated:** A temporary workaround for existing forms with lists that are missing an item. See [`parseSubmission`](./parseSubmission.md) for how it works.
+
 ## Returns
 
 The return type depends on the options provided:

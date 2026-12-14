@@ -33,6 +33,31 @@ The name of the submit button field that indicates the submission intent. Defaul
 
 A function to exclude specific form fields from being parsed. Return `true` to skip the entry.
 
+### `options.ignoreInvalidFields?: boolean`
+
+Leave out fields that can't be parsed instead of throwing a [`ParseError`](#respond-with-a-400-for-invalid-form-data): fields with a malformed name, and lists that are missing an item or go over their `allowMissingItems` limit. Defaults to `false`.
+
+### `options.allowMissingItems?: Record<string, number>`
+
+> **Deprecated:** A temporary workaround for existing forms with lists that are missing an item. Not recommended. If you believe there's a legitimate use case, please [start a discussion](https://github.com/edmundhung/conform/discussions).
+
+By default, `parseSubmission` throws a `ParseError` if a list is missing an item before its last one, e.g. form data with `tasks[0].title` and `tasks[2].title` but nothing under `tasks[1]`. Each list is checked on its own, including lists inside list items.
+
+This option lets the lists you name skip items, as long as each has at most the given number of items, counting the missing ones. Lists that aren't missing an item aren't limited.
+
+```ts
+const submission = parseSubmission(formData, {
+  allowMissingItems: {
+    // `tasks` can skip items, as long as it has at most 10 items
+    tasks: 10,
+    // The `tags` list of every task can skip items too, with at most 5 each
+    'tasks[].tags': 5,
+  },
+});
+```
+
+Pass the same option to `useForm` and `resolveSubmission`, and to `isDirty` or `getFieldValue` if you use them.
+
 ## Returns
 
 A `Submission` object containing:
@@ -106,6 +131,33 @@ function MyForm() {
 ```
 
 ## Tips
+
+### Respond with a 400 for invalid form data
+
+`parseSubmission` throws a `ParseError` if the form data can't be parsed. Use `isParseError` to respond with a 400 instead of a 500, and its `code` to tell the cases apart:
+
+- `INVALID_NAME`: a field name is malformed, e.g. `tasks[`.
+- `MISSING_LIST_ITEM`: a list is missing an item before its last one.
+- `LIST_TOO_LONG`: a list named in `allowMissingItems` has more items than its limit.
+
+```ts
+import { parseSubmission, isParseError } from '@conform-to/react/future';
+
+export async function action({ request }) {
+  try {
+    const formData = await request.formData();
+    const submission = parseSubmission(formData);
+
+    // ...
+  } catch (error) {
+    if (isParseError(error)) {
+      return new Response(null, { status: 400 });
+    }
+
+    throw error;
+  }
+}
+```
 
 ### Limit server-side form submissions before parsing
 

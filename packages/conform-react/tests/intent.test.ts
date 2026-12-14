@@ -138,6 +138,41 @@ test('deserializeIntent', () => {
 		type: 'custom',
 		args: [{ nested: { $undefined: true } }],
 	});
+
+	// Test arguments nested deeper than the maximum depth of field names (32)
+	const createValue = (depth: number) =>
+		`${'['.repeat(depth)}"x"${']'.repeat(depth)}`;
+
+	expect(deserializeIntent(`update({"value":${createValue(30)}})`)).toEqual({
+		type: 'update',
+		args: [{ value: expect.any(Array) }],
+	});
+	expect(() =>
+		deserializeIntent(`update({"value":${createValue(31)}})`),
+	).toThrow('Invalid value: exceeds the maximum depth of 32');
+	// Objects with their own `constructor` key count too
+	expect(() =>
+		deserializeIntent(
+			`update(${'{"constructor":1,"a":'.repeat(32)}"x"${'}'.repeat(32)})`,
+		),
+	).toThrow('Invalid value: exceeds the maximum depth of 32');
+	// Test arguments with paths longer than the maximum length of field names (1024)
+	const createKey = (length: number) =>
+		JSON.stringify({ value: { ['a'.repeat(length)]: 'x' } });
+
+	// `[0].value.aaa` is as long as the maximum
+	expect(deserializeIntent(`update(${createKey(1014)})`)).toEqual({
+		type: 'update',
+		args: [{ value: expect.any(Object) }],
+	});
+	expect(() => deserializeIntent(`update(${createKey(1015)})`)).toThrow(
+		'Invalid value: exceeds the maximum length of 1024',
+	);
+	expect(
+		parseIntent(`update({"value":${createValue(1000)}})`, {
+			handlers: defaultIntentHandlers,
+		}),
+	).toBeUndefined();
 	expect(deserializeIntent('custom("",1)')).toEqual({
 		type: 'custom',
 		args: ['', 1],

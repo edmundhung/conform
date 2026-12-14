@@ -8,12 +8,19 @@ import {
 	appendPath,
 	isDirty,
 	isPathPrefix,
+	getParentPaths,
 	parseSubmission,
 	report,
 	DEFAULT_INTENT_NAME,
+	MAX_NAME_LENGTH,
+	MAX_PATH_DEPTH,
+	checkValuePaths,
 	defaultSerialize,
 	getFieldValue,
 	normalizeFormError,
+	checkMissingItems,
+	ParseError,
+	isParseError,
 } from '../formdata';
 
 function createFormData(
@@ -62,6 +69,63 @@ test('parsePath', () => {
 	);
 	expect(() => parsePath('a[[]]')).toThrow(
 		'Invalid path syntax at position 1 in "a[[]]"',
+	);
+	expect(parsePath(Array(MAX_PATH_DEPTH).fill('a').join('.'))).toHaveLength(
+		MAX_PATH_DEPTH,
+	);
+	expect(() =>
+		parsePath(
+			Array(MAX_PATH_DEPTH + 1)
+				.fill('a')
+				.join('.'),
+		),
+	).toThrow(
+		`Invalid path: exceeds the maximum depth of ${MAX_PATH_DEPTH} segments`,
+	);
+	expect(() => parsePath(`a${'[0]'.repeat(MAX_PATH_DEPTH)}`)).toThrow(
+		`Invalid path: exceeds the maximum depth of ${MAX_PATH_DEPTH} segments`,
+	);
+	expect(parsePath('a'.repeat(MAX_NAME_LENGTH))).toEqual([
+		'a'.repeat(MAX_NAME_LENGTH),
+	]);
+	expect(() => parsePath('a'.repeat(MAX_NAME_LENGTH + 1))).toThrow(
+		`Invalid path: exceeds the maximum length of ${MAX_NAME_LENGTH} characters`,
+	);
+});
+
+test('checkValuePaths', () => {
+	const nest = (depth: number) =>
+		Array.from({ length: depth }).reduce<unknown>(
+			(value) => ({ a: [value] }),
+			'value',
+		);
+	const error = `Invalid value: exceeds the maximum depth of ${MAX_PATH_DEPTH}`;
+
+	expect(() => checkValuePaths('value')).not.toThrow();
+	expect(() => checkValuePaths(nest(MAX_PATH_DEPTH / 2))).not.toThrow();
+	expect(() => checkValuePaths(nest(MAX_PATH_DEPTH / 2 + 1))).toThrow(error);
+	// Deep enough to overflow the call stack if it was walked recursively
+	expect(() => checkValuePaths(nest(10_000))).toThrow(error);
+
+	const key = (length: number) => 'a'.repeat(length);
+	const lengthError = `Invalid value: exceeds the maximum length of ${MAX_NAME_LENGTH}`;
+
+	expect(() => checkValuePaths({ [key(MAX_NAME_LENGTH)]: 'x' })).not.toThrow();
+	expect(() => checkValuePaths({ [key(MAX_NAME_LENGTH + 1)]: 'x' })).toThrow(
+		lengthError,
+	);
+	// Counted along the path like a field name, e.g. `a.aaa` or `aaa[0]`
+	expect(() =>
+		checkValuePaths({ a: { [key(MAX_NAME_LENGTH - 2)]: 'x' } }),
+	).not.toThrow();
+	expect(() =>
+		checkValuePaths({ a: { [key(MAX_NAME_LENGTH - 1)]: 'x' } }),
+	).toThrow(lengthError);
+	expect(() =>
+		checkValuePaths({ [key(MAX_NAME_LENGTH - 3)]: ['x'] }),
+	).not.toThrow();
+	expect(() => checkValuePaths({ [key(MAX_NAME_LENGTH - 2)]: ['x'] })).toThrow(
+		lengthError,
 	);
 });
 
@@ -117,6 +181,28 @@ test('isPathPrefix', () => {
 	expect(isPathPrefix('tasks[0].content', 'tasks[0].content')).toBe(true);
 	expect(isPathPrefix('tasks[0].content', 'tasks[1].content')).toBe(false);
 	expect(isPathPrefix('tasks[0].content', 'tasks[0].completed')).toBe(false);
+	expect(isPathPrefix('tasks', 'task')).toBe(false);
+	expect(isPathPrefix('tasks[10]', 'tasks[1]')).toBe(false);
+	expect(isPathPrefix('tasks[].content', 'tasks[]')).toBe(true);
+	expect(isPathPrefix('[0].content', '[0]')).toBe(true);
+	expect(isPathPrefix('', 'tasks')).toBe(false);
+});
+
+test('getParentPaths', () => {
+	expect(getParentPaths('')).toEqual([]);
+	expect(getParentPaths('tasks')).toEqual(['']);
+	expect(getParentPaths('tasks[0]')).toEqual(['tasks', '']);
+	expect(getParentPaths('tasks[0].content')).toEqual(['tasks[0]', 'tasks', '']);
+	expect(getParentPaths('tasks[]')).toEqual(['tasks', '']);
+	expect(getParentPaths('[0].content')).toEqual(['[0]', '']);
+	expect(getParentPaths('[0]')).toEqual(['']);
+	// No field name is nested deeper than the maximum depth
+	expect(getParentPaths(`a${'.a'.repeat(MAX_PATH_DEPTH)}`)).toEqual(
+		Array.from(
+			{ length: MAX_PATH_DEPTH },
+			(_, index) => `a${'.a'.repeat(MAX_PATH_DEPTH - index - 1)}`,
+		),
+	);
 });
 
 test('getRelativePath', () => {
@@ -171,6 +257,104 @@ test('getPathValue', () => {
 	expect(getPathValue(target, ['bar', 0, 'baz'])).toBe(undefined);
 
 	expect(() => getPathValue(target, 'foo.bar[]')).toThrowError();
+});
+
+test('checkMissingItems', () => {
+	const tasks: string[] = [];
+	const items: string[] = [];
+
+	tasks[0] = 'a';
+	tasks[2] = 'c';
+	items[100000000] = 'x';
+
+	expect(() => checkMissingItems({ tasks: ['a', 'b'] })).not.toThrow();
+	expect(() => checkMissingItems({ tasks })).toThrowError(
+		'"tasks[1]" is missing',
+	);
+	expect(() => checkMissingItems({ rows: [{}, { tasks }] })).toThrowError(
+		'"rows[1].tasks[1]" is missing',
+	);
+	expect(() => checkMissingItems({ items })).toThrowError(ParseError);
+	// Objects with their own `constructor` key are checked too
+	expect(() =>
+		checkMissingItems({ object: { constructor: 'x', tasks } }),
+	).toThrowError('"object.tasks[1]" is missing');
+
+	// Allowed lists may skip indexes, up to their limit
+	expect(() => checkMissingItems({ tasks }, { tasks: 3 })).not.toThrow();
+	expect(() => checkMissingItems({ tasks }, { tasks: 2 })).toThrowError(
+		'"tasks" has 3 items, but allowMissingItems allows at most 2',
+	);
+	expect(() => checkMissingItems({ items }, { items: 10 })).toThrowError(
+		'"items" has 100000001 items',
+	);
+	// A list is named with [] in place of each index
+	expect(() =>
+		checkMissingItems({ rows: [{ tasks }, { tasks }] }, { 'rows[].tasks': 3 }),
+	).not.toThrow();
+	expect(() =>
+		checkMissingItems({ lists: [tasks] }, { 'lists[]': 3 }),
+	).not.toThrow();
+	// Named keys on a list can't hide a missing item
+	const named: any = ['a'];
+
+	named[2] = 'c';
+	named.x = '1';
+
+	expect(() => checkMissingItems({ items: named })).toThrowError(
+		'"items[1]" is missing',
+	);
+	// A list under a named key is named with a dot, not brackets
+	expect(() =>
+		checkMissingItems({ items: Object.assign(['a'], { foo: tasks }) }),
+	).toThrowError('"items.foo[1]" is missing');
+	// A limit that isn't a number allows nothing
+	expect(() => checkMissingItems({ tasks }, { tasks: NaN })).toThrowError(
+		'"tasks" has 3 items',
+	);
+	// A value that refers back to itself is only visited once
+	const circular: any = { items: ['a'] };
+
+	circular.self = circular;
+
+	expect(() => checkMissingItems(circular)).not.toThrow();
+	// Built-in object properties don't count as allowed names
+	expect(() => checkMissingItems({ toString: tasks })).toThrowError(
+		'"toString[1]" is missing',
+	);
+
+	// With `ignore`, invalid lists are left out instead
+	// Separate copies, as spreading a list would fill in its gaps
+	const copy = () => Object.assign([], tasks) as string[];
+	const value = { tasks: copy(), lists: [copy(), ['b']], ok: ['a'] };
+
+	checkMissingItems(value, {}, true);
+
+	expect(value).toEqual({ lists: [undefined, ['b']], ok: ['a'] });
+	expect(Object.keys(value)).not.toContain('tasks');
+
+	expect(() => checkMissingItems({ tasks })).toThrowError(
+		expect.objectContaining({ name: 'ParseError', code: 'MISSING_LIST_ITEM' }),
+	);
+});
+
+test('isParseError', () => {
+	expect(isParseError(new ParseError('INVALID_NAME', 'x'))).toBe(true);
+	// Works without the class, e.g. with another copy of Conform
+	expect(
+		isParseError(
+			Object.assign(new Error('x'), {
+				name: 'ParseError',
+				code: 'MISSING_LIST_ITEM',
+			}),
+		),
+	).toBe(true);
+	// Other errors that happen to be called ParseError don't match
+	expect(
+		isParseError(Object.assign(new Error('x'), { name: 'ParseError' })),
+	).toBe(false);
+	expect(isParseError(new Error('x'))).toBe(false);
+	expect(isParseError(null)).toBe(false);
 });
 
 describe('setPathValue', () => {
@@ -349,6 +533,141 @@ describe('setPathValue', () => {
 });
 
 describe('parseSubmission', () => {
+	it('rejects lists that skip indexes', () => {
+		// Lists that don't skip indexes are fine, in any order
+		expect(
+			parseSubmission(
+				new URLSearchParams([
+					['tasks[1]', 'b'],
+					['tasks[0]', 'a'],
+				]),
+			).payload,
+		).toEqual({ tasks: ['a', 'b'] });
+
+		expect(() =>
+			parseSubmission(
+				new URLSearchParams([
+					['tasks[0].done', 'on'],
+					['tasks[2].done', 'on'],
+				]),
+			),
+		).toThrowError('"tasks[1]" is missing');
+		expect(() =>
+			parseSubmission(new URLSearchParams([['items[100000000]', 'x']])),
+		).toThrowError('"items[0]" is missing');
+		// Nested lists are checked too
+		expect(() =>
+			parseSubmission(new URLSearchParams([['rows[0].tags[1]', 'x']])),
+		).toThrowError('"rows[0].tags[0]" is missing');
+
+		// Lists can be allowed to skip indexes, up to a limit
+		const formData = new URLSearchParams([
+			['answers[0]', 'yes'],
+			['answers[2]', 'no'],
+		]);
+
+		expect(
+			parseSubmission(formData, { allowMissingItems: { answers: 3 } }).payload
+				.answers,
+		).toHaveLength(3);
+		expect(() =>
+			parseSubmission(formData, { allowMissingItems: { answers: 2 } }),
+		).toThrowError('"answers" has 3 items');
+		expect(() =>
+			parseSubmission(new URLSearchParams([['answers[100000000]', 'x']]), {
+				allowMissingItems: { answers: 10 },
+			}),
+		).toThrowError('"answers" has 100000001 items');
+		expect(() =>
+			parseSubmission(formData, { allowMissingItems: { other: 3 } }),
+		).toThrowError('"answers[1]" is missing');
+
+		// Nested lists can be named with [] for any index
+		const nested = new URLSearchParams([
+			['answer[0].options[0]', 'a'],
+			['answer[0].options[2]', 'c'],
+			['answer[1].options[1]', 'b'],
+		]);
+
+		expect(
+			parseSubmission(nested, {
+				allowMissingItems: { 'answer[].options': 3 },
+			}).payload,
+		).toHaveProperty('answer');
+		expect(() =>
+			parseSubmission(nested, { allowMissingItems: { answer: 3 } }),
+		).toThrowError('"answer[1].options[0]" is missing');
+	});
+
+	it("leaves out fields it can't parse with ignoreInvalidFields", () => {
+		const options = { ignoreInvalidFields: true };
+
+		expect(
+			parseSubmission(new URLSearchParams('q=shoes&tags[2]=x&a[=y'), options)
+				.payload,
+		).toEqual({ q: 'shoes' });
+		// A list inside another list becomes undefined, so the outer list still has every index
+		expect(
+			parseSubmission(new URLSearchParams('m[0][1]=x&m[1][0]=y'), options)
+				.payload,
+		).toEqual({ m: [undefined, ['y']] });
+		expect(
+			parseSubmission(new URLSearchParams('rows[0].tags[1]=x'), options)
+				.payload,
+		).toEqual({ rows: [{}] });
+		// A named key on a list is set to undefined, without adding an index to the list
+		for (const name of ['items.1e8[1]', 'items.07[1]']) {
+			expect(
+				parseSubmission(
+					new URLSearchParams([
+						['items[0]', 'a'],
+						[name, 'x'],
+					]),
+					options,
+				).payload.items,
+			).toHaveLength(1);
+		}
+		// Lists allowed to skip indexes are kept while they're within their limit
+		expect(
+			parseSubmission(new URLSearchParams('tags[2]=x'), {
+				...options,
+				allowMissingItems: { tags: 3 },
+			}).payload.tags,
+		).toHaveLength(3);
+		expect(
+			parseSubmission(new URLSearchParams('tags[100000000]=x'), {
+				...options,
+				allowMissingItems: { tags: 3 },
+			}).payload,
+		).toEqual({});
+		// Names longer than the maximum are left out too, with or without the option
+		const longName = 'a'.repeat(MAX_NAME_LENGTH + 1);
+
+		expect(
+			parseSubmission(
+				new URLSearchParams([
+					[longName, 'x'],
+					['q', 'shoes'],
+				]),
+				options,
+			),
+		).toMatchObject({ payload: { q: 'shoes' }, fields: ['q'] });
+		expect(
+			parseSubmission(new URLSearchParams([[longName, 'x']]), {
+				skipEntry: (name) => name === longName,
+			}).payload,
+		).toEqual({});
+	});
+
+	it('throws a ParseError for malformed names', () => {
+		expect(() =>
+			parseSubmission(new URLSearchParams([['a[', 'x']])),
+		).toThrowError(ParseError);
+		expect(() =>
+			parseSubmission(new URLSearchParams([['a[', 'x']])),
+		).toThrowError(expect.objectContaining({ code: 'INVALID_NAME' }));
+	});
+
 	it('parses FormData', () => {
 		const emptyFile = new File([], 'example.txt');
 		const emptyFile2 = new File([], 'example2.txt');
@@ -579,6 +898,41 @@ describe('parseSubmission', () => {
 			fields: ['tasks[]', 'title'],
 			intent: 'save',
 		});
+	});
+
+	it('rejects field names deeper or longer than the maximum', () => {
+		const maxDepthName = Array(MAX_PATH_DEPTH).fill('a').join('.');
+		const submission = parseSubmission(
+			createFormData([[maxDepthName, 'value']]),
+		);
+
+		expect(getPathValue(submission.payload, maxDepthName)).toBe('value');
+		expect(() =>
+			report(submission, { error: { formErrors: ['Invalid'] } }),
+		).not.toThrow();
+
+		const deepName = Array(MAX_PATH_DEPTH + 1)
+			.fill('a')
+			.join('.');
+		const error = `Invalid path: exceeds the maximum depth of ${MAX_PATH_DEPTH} segments`;
+
+		expect(() =>
+			parseSubmission(createFormData([[deepName, 'value']])),
+		).toThrow(error);
+		expect(() =>
+			parseSubmission(createFormData([[`list[].${deepName}`, 'value']])),
+		).toThrow(error);
+		expect(() =>
+			isDirty(createFormData([[deepName, 'value']]), { defaultValue: {} }),
+		).toThrow(error);
+		// Deep enough to overflow the call stack when the payload is serialized
+		expect(() =>
+			parseSubmission(
+				createFormData([[Array(10_000).fill('a').join('.'), 'value']]),
+			),
+		).toThrow(
+			`Invalid path: exceeds the maximum length of ${MAX_NAME_LENGTH} characters`,
+		);
 	});
 
 	it('preserves empty values by default', () => {
@@ -1143,6 +1497,23 @@ describe('report', () => {
 });
 
 describe('isDirty', () => {
+	it('rejects lists that skip indexes', () => {
+		const formData = new URLSearchParams([
+			['tasks[0]', 'a'],
+			['tasks[2]', 'c'],
+		]);
+
+		expect(() => isDirty(formData, { defaultValue: {} })).toThrowError(
+			'"tasks[1]" is missing',
+		);
+		expect(
+			isDirty(formData, {
+				defaultValue: {},
+				allowMissingItems: { tasks: 3 },
+			}),
+		).toBe(true);
+	});
+
 	it('returns undefined if no form data is provided', () => {
 		expect(isDirty(null)).toBeUndefined();
 		expect(isDirty(null, { defaultValue: { foo: 'bar' } })).toBeUndefined();
@@ -1395,6 +1766,23 @@ test('serialize', () => {
 });
 
 describe('getFieldValue', () => {
+	it('rejects lists that skip indexes', () => {
+		const formData = new URLSearchParams([
+			['tasks[0]', 'a'],
+			['tasks[2]', 'c'],
+		]);
+
+		expect(() =>
+			getFieldValue(formData, 'tasks', { array: true }),
+		).toThrowError('"tasks[1]" is missing');
+		expect(
+			getFieldValue(formData, 'tasks', {
+				array: true,
+				allowMissingItems: { tasks: 3 },
+			}),
+		).toHaveLength(3);
+	});
+
 	test('basic value retrieval', () => {
 		const formData = createFormData([
 			['email', 'test@example.com'],
