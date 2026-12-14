@@ -6,7 +6,7 @@ import {
 } from '@markdoc/markdoc';
 import type { Menu } from '~/navigation';
 
-function headingParts(children: RenderableTreeNode[]) {
+function textParts(children: RenderableTreeNode[]) {
 	return children
 		.flatMap((child) => (child instanceof Tag ? child.children : [child]))
 		.filter((child) => typeof child === 'string');
@@ -20,7 +20,7 @@ function generateID(
 		return attributes.id;
 	}
 
-	return headingParts(children)
+	return textParts(children)
 		.join(' ')
 		.replace(/[?]/g, '')
 		.replace(/\s+/g, '-')
@@ -118,7 +118,7 @@ function groupSections(content: RenderableTreeNode) {
 
 	for (const child of content.children) {
 		if (child instanceof Tag && child.name === 'Heading') {
-			const title = headingParts(child.children).join('');
+			const title = textParts(child.children).join('');
 			if (child.attributes.level === 1) {
 				if (toc.title) {
 					throw new Error('There are multiple h1 headings in the document');
@@ -135,5 +135,9 @@ function groupSections(content: RenderableTreeNode) {
 	}
 
 	content.children = children;
-	return { content, toc };
+	const intro = children.find(
+		(child): child is Tag => child instanceof Tag && child.name === 'p',
+	);
+	const description = intro ? textParts(intro.children).join('') : undefined;
+	return { content, toc, description };
 }

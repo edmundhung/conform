@@ -16,6 +16,7 @@ import {
 import { TicketForm } from '~/demo/form';
 import { messages } from '~/demo/messages';
 import { checkTickets } from '~/demo/server';
+import { socialMeta } from '~/social';
 import { getMetadata } from '~/util';
 
 export const headers: Route.HeadersFunction = ({
@@ -38,15 +39,15 @@ export async function action({ request, context }: Route.ActionArgs) {
 }
 
 export const meta: Route.MetaFunction = ({ matches }) => {
-	const japanese = matches[0].loaderData?.language.code === 'ja';
-	return [
-		{
-			title: japanese
-				? 'Conform | React フォームを HTML らしく。'
-				: 'Conform | React forms, the HTML way',
-		},
-		{ name: 'description', content: japanese ? copy.ja.intro : copy.en.intro },
-	];
+	const root = matches[0].loaderData;
+	const japanese = root?.language.code === 'ja';
+	return socialMeta({
+		origin: root?.origin,
+		title: japanese
+			? 'Conform | React フォームを HTML らしく。'
+			: 'Conform | React forms, the HTML way',
+		description: japanese ? copy.ja.intro : copy.en.intro,
+	});
 };
 
 const copy = {

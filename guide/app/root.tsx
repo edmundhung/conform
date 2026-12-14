@@ -29,8 +29,8 @@ export const links: Route.LinksFunction = () => {
 	];
 };
 
-export function loader({ context }: Route.LoaderArgs) {
-	return getMetadata(context);
+export function loader({ context, request }: Route.LoaderArgs) {
+	return { ...getMetadata(context), origin: new URL(request.url).origin };
 }
 
 export const meta: Route.MetaFunction = () => [{ title: 'Conform Guide' }];
