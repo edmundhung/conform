@@ -1,6 +1,6 @@
 /// <reference types="@vitest/browser/matchers" />
 import { describe, test, expect } from 'vitest';
-import { render } from 'vitest-browser-react';
+import { type RenderResult, render } from 'vitest-browser-react';
 import { userEvent } from 'vitest/browser';
 import {
 	type FormOptions,
@@ -221,7 +221,7 @@ describe.each(testCases)(
 			);
 		}
 
-		function getForm(screen: ReturnType<typeof render>) {
+		function getForm(screen: RenderResult) {
 			return {
 				title: screen.getByLabelText('Title'),
 				description: screen.getByLabelText('Description'),
@@ -247,7 +247,7 @@ describe.each(testCases)(
 		}
 
 		test('intent button with and without payload', async () => {
-			const screen = render(<Form />);
+			const screen = await render(<Form />);
 			const form = getForm(screen);
 
 			await expectNoErrorMessages(form.title, form.description);
@@ -262,7 +262,7 @@ describe.each(testCases)(
 		});
 
 		test('intent button associated through the form attribute', async () => {
-			const screen = render(<Form />);
+			const screen = await render(<Form />);
 			const form = getForm(screen);
 
 			await expectNoErrorMessages(form.title, form.description);
@@ -283,7 +283,7 @@ describe.each(testCases)(
 			await expect.element(form.description).toHaveValue('');
 
 			// Test reset form with default values
-			screen.rerender(
+			await screen.rerender(
 				<Form
 					key="rerender-with-default-value"
 					defaultValue={{
@@ -304,7 +304,7 @@ describe.each(testCases)(
 		});
 
 		test('array intents', async () => {
-			const screen = render(<Form defaultValue={{ tags: ['tag1'] }} />);
+			const screen = await render(<Form defaultValue={{ tags: ['tag1'] }} />);
 			const form = getForm(screen);
 			const tagsCount = screen.getByTestId('tags-count');
 			const tagsError = screen.getByTestId('tags-error');
@@ -367,7 +367,7 @@ describe.each(testCases)(
 		test('array intents with sync validation and async onValidate', async () => {
 			// Test that onInvalid works when onValidate returns a staged result
 			// The sync result provides array errors, async adds other checks
-			const screen = render(
+			const screen = await render(
 				<Form
 					defaultValue={{ tags: ['tag1'] }}
 					onValidate={({ payload }) => {

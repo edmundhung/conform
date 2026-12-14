@@ -11,11 +11,11 @@ export default defineConfig({
 			{
 				test: {
 					name: 'conform-valibot',
+					fileParallelism: false,
 					browser: {
 						enabled: true,
 						headless: true,
 						provider: playwright(),
-						fileParallelism: false,
 						instances: [
 							{ browser: 'chromium' },
 							{ browser: 'firefox' },
