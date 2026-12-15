@@ -1,5 +1,5 @@
 import type { TicketCopy } from './messages';
-import { ticketPrice } from './schema';
+import { ticketDefaults, ticketPrice } from './schema';
 
 export const frameworks = ['React Router', 'Next.js'] as const;
 export const libraries = ['Zod', 'Valibot'] as const;
@@ -23,7 +23,8 @@ const { form, fields } = useForm(schema, {
   lastResult,
   constraint,
   shouldValidate: 'onBlur',
-  shouldRevalidate: 'onInput',${expanded ? "\n  defaultValue: { email: 'hello@example.com', tickets: 2 }," : ''}
+  shouldRevalidate: 'onInput',
+  defaultValue: { email: '${ticketDefaults.email}', tickets: ${ticketDefaults.tickets} },
 });`;
 
 	if (!expanded) {
@@ -31,10 +32,12 @@ const { form, fields } = useForm(schema, {
 
 return (
   <${tag} {...form.props} ${submit}>
-    <input type="email" name={fields.email.name} />
+    <input type="email" name={fields.email.name}
+      defaultValue={fields.email.defaultValue} />
     {fields.email.errors}
 
     <input type="number" name={fields.tickets.name}
+      defaultValue={fields.tickets.defaultValue}
       min={fields.tickets.min}
       max={fields.tickets.max} />
     {fields.tickets.errors}

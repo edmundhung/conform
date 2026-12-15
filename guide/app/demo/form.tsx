@@ -6,7 +6,7 @@ import {
 import { useMemo } from 'react';
 import { useActionData, useFetcher } from 'react-router';
 import type { action } from '~/routes/_index';
-import { createSchema, ticketPrice } from './schema';
+import { createSchema, ticketDefaults, ticketPrice } from './schema';
 import type { TicketCopy } from './messages';
 
 export function TicketForm({ text }: { text: TicketCopy }) {
@@ -16,7 +16,7 @@ export function TicketForm({ text }: { text: TicketCopy }) {
 	const { form, fields } = useForm(schema, {
 		lastResult: fetcher.data ?? actionData,
 		constraint,
-		defaultValue: { email: 'hello@example.com', tickets: 2 },
+		defaultValue: ticketDefaults,
 		shouldValidate: 'onBlur',
 		shouldRevalidate: 'onInput',
 		customState: { confirmed },

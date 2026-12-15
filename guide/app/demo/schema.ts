@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { TicketCopy } from './messages';
 
 export const ticketPrice = 20;
+export const ticketDefaults = { email: 'hello@example.com', tickets: 4 };
 
 export function createSchema({ invalidEmail, invalidCount }: TicketCopy) {
 	const ticketSchema = z.object({

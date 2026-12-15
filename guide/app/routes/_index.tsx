@@ -15,6 +15,7 @@ import {
 } from '~/demo/examples';
 import { TicketForm } from '~/demo/form';
 import { messages } from '~/demo/messages';
+import { ticketDefaults } from '~/demo/schema';
 import { checkTickets } from '~/demo/server';
 import { socialMeta } from '~/social';
 import { getMetadata } from '~/util';
@@ -53,13 +54,13 @@ export const meta: Route.MetaFunction = ({ matches }) => {
 const copy = {
 	en: {
 		intro:
-			'Conform is a type-safe form library for React. Use native HTML inputs and share validation between browser and server, without managing every field in React state.',
+			'Build resilient, type-safe React forms with the HTML you already know. Conform handles validation, error reporting and form state while letting the browser do what it does best.',
 		start: 'Get started',
 		tryDemo: 'Try it live',
 		features: [
 			[
 				'HTML first',
-				'Start with a form that submits before JavaScript loads. Add instant feedback and live updates when React takes over.',
+				'Use native inputs without tracking every keystroke in React state. When you submit, Conform focuses the first field that needs attention.',
 			],
 			[
 				'Types from your schema',
@@ -76,13 +77,7 @@ const copy = {
 			],
 		],
 		gist: 'Try it yourself.',
-		example: (
-			<>
-				Enter 6 tickets and leave the field to test the schema’s limit of 5. Now
-				submit 4 to check availability on the server. One line displays both
-				errors: <code>fields.tickets.errors</code>.
-			</>
-		),
+		example: `Try reserving ${ticketDefaults.tickets} tickets. When the server tells you there aren’t enough left, change the quantity and try again without retyping your email.`,
 		code: 'Example code',
 		tabs: { form: 'Form', schema: 'Schema', server: 'Server' },
 		framework: 'Framework',
@@ -92,13 +87,13 @@ const copy = {
 	},
 	ja: {
 		intro:
-			'Conform は React のための型安全なフォームライブラリです。HTML 標準の入力欄を使い、クライアントとサーバーでバリデーションを共有できます。入力のたびに React で値を管理する必要はありません。',
+			'使い慣れた HTML で、エラーからの復帰が簡単な型安全な React フォームを作れます。ブラウザの標準機能を活かしながら、バリデーションやエラー通知、フォームの状態管理は Conform に任せられます。',
 		start: 'はじめる',
 		tryDemo: 'デモを試す',
 		features: [
 			[
 				'HTML からはじめる',
-				'JavaScript の読み込み前でも送信できるフォームに、React で入力時のエラー表示やリアルタイムの更新を加えられます。',
+				'HTML 標準の入力欄を使えば、キーを押すたびに React で値を管理する必要はありません。送信時にエラーがあると、Conform が最初の該当欄にフォーカスを移します。',
 			],
 			[
 				'スキーマから型を推論',
@@ -117,14 +112,7 @@ const copy = {
 			],
 		],
 		gist: '試してみよう。',
-		example: (
-			<>
-				6 枚と入力して入力欄からフォーカスを外すと、スキーマの上限の 5
-				枚を超えているためエラーが出ます。次に 4
-				枚で送信すると、サーバーが残り枚数を確認します。どちらのエラーも{' '}
-				<code>fields.tickets.errors</code> の 1 行で表示できます。
-			</>
-		),
+		example: `チケットを ${ticketDefaults.tickets} 枚予約してみましょう。サーバーから残り枚数が足りないと通知されたら、メールアドレスを入力し直さずに、枚数だけを変更して再送信できます。`,
 		code: 'サンプルコード',
 		tabs: { form: 'フォーム', schema: 'スキーマ', server: 'サーバー' },
 		framework: 'フレームワーク',
