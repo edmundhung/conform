@@ -23,6 +23,8 @@ const useSafeLayoutEffect =
 ReactSyntaxHighlighter.registerLanguage('tsx', tsx);
 ReactSyntaxHighlighter.registerLanguage('css', css);
 
+export { ReactSyntaxHighlighter as SyntaxHighlighter };
+
 export function useRootLoaderData() {
 	return useRouteLoaderData<typeof rootLoader>('root')!;
 }

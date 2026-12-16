@@ -5,6 +5,8 @@ export const messages = {
 		each: 'each',
 		total: 'Total',
 		reserve: 'Reserve tickets',
+		tryTickets:
+			'The schema allows up to five tickets. What if the server only has three left?',
 		pending: 'Checking…',
 		invalidEmail: 'Enter a valid email address.',
 		invalidCount: 'Enter a whole number from 1 to 5.',
@@ -18,6 +20,8 @@ export const messages = {
 		each: '/ 枚',
 		total: '合計',
 		reserve: 'チケットを予約',
+		tryTickets:
+			'スキーマでは5枚まで予約できます。サーバーに3枚しか残っていないとどうなるでしょうか？',
 		pending: '確認中…',
 		invalidEmail: '有効なメールアドレスを入力してください。',
 		invalidCount: '1 から 5 までの整数を入力してください。',

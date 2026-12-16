@@ -1,21 +1,11 @@
-import { useState } from 'react';
 import { data, Link } from 'react-router';
 import type { Route } from './+types/_index';
-import { CopyButton, Fence, useRootLoaderData } from '~/components';
+import { CopyButton, useRootLoaderData } from '~/components';
 import { Icon } from '~/icon';
 import computer from '~/computer.svg';
-import {
-	type Framework,
-	type Library,
-	formExample,
-	frameworks,
-	libraries,
-	schemas,
-	serverExample,
-} from '~/demo/examples';
-import { TicketForm } from '~/demo/form';
+import { ProfileExample } from '~/demo/code';
+import { TicketDemo } from '~/demo/form';
 import { messages } from '~/demo/messages';
-import { ticketDefaults } from '~/demo/schema';
 import { checkTickets } from '~/demo/server';
 import { socialMeta } from '~/social';
 import { getMetadata } from '~/util';
@@ -76,14 +66,10 @@ const copy = {
 				'Run the same schema in the browser and on the server. Add server-only checks for things like ticket availability.',
 			],
 		],
-		gist: 'Try it yourself.',
-		example: `Try reserving ${ticketDefaults.tickets} tickets. When the server tells you there aren’t enough left, change the quantity and try again without retyping your email.`,
-		code: 'Example code',
-		tabs: { form: 'Form', schema: 'Schema', server: 'Server' },
-		framework: 'Framework',
-		library: 'Schema library',
-		show: 'Show full component',
-		hide: 'Show less',
+		gist: 'How it works.',
+		example:
+			'Explore a working example with your preferred framework and schema library.',
+		customize: 'Make Conform your own.',
 	},
 	ja: {
 		intro:
@@ -111,14 +97,10 @@ const copy = {
 				'ブラウザとサーバーで同じスキーマを使えます。チケットの残り枚数の確認など、サーバー側だけで行うチェックも追加できます。',
 			],
 		],
-		gist: '試してみよう。',
-		example: `チケットを ${ticketDefaults.tickets} 枚予約してみましょう。サーバーから残り枚数が足りないと通知されたら、メールアドレスを入力し直さずに、枚数だけを変更して再送信できます。`,
-		code: 'サンプルコード',
-		tabs: { form: 'フォーム', schema: 'スキーマ', server: 'サーバー' },
-		framework: 'フレームワーク',
-		library: 'スキーマライブラリ',
-		show: 'コンポーネント全体を表示',
-		hide: '折りたたむ',
+		gist: '仕組みを見てみよう。',
+		example:
+			'お好きなフレームワークとスキーマライブラリを選んで、実際に動くサンプルを試してみましょう。',
+		customize: 'Conform をカスタマイズ。',
 	},
 };
 
@@ -127,96 +109,6 @@ const featureLinks = [
 	'/api/react/future/useForm',
 	'/api/react/future/report',
 ] as const;
-
-const tabs = ['form', 'schema', 'server'] as const;
-
-function Example({ locale }: { locale: keyof typeof copy }) {
-	const text = copy[locale];
-	const [tab, setTab] = useState<(typeof tabs)[number]>('form');
-	const [framework, setFramework] = useState<Framework>('React Router');
-	const [library, setLibrary] = useState<Library>('Zod');
-	const [expanded, setExpanded] = useState(false);
-	const code = {
-		form: formExample(framework, messages[locale], expanded),
-		schema: schemas[library],
-		server: serverExample(framework, library, messages[locale]),
-	};
-
-	return (
-		<section id="the-gist" className="example shell">
-			<div className="demo-intro">
-				<h2>{text.gist}</h2>
-				<p>{text.example}</p>
-				<TicketForm text={messages[locale]} />
-			</div>
-			<div className="demo-code">
-				<Fence
-					language="tsx"
-					toolbar={
-						<>
-							<div
-								className="source-picker"
-								role="group"
-								aria-label={text.code}
-							>
-								{tabs.map((name) => (
-									<button
-										key={name}
-										type="button"
-										aria-pressed={name === tab}
-										onClick={() => setTab(name)}
-									>
-										{text.tabs[name]}
-									</button>
-								))}
-							</div>
-							<div className="stack-picker">
-								<select
-									aria-label={text.framework}
-									value={framework}
-									onChange={({ currentTarget }) => {
-										setFramework(frameworks[currentTarget.selectedIndex]);
-										if (tab === 'schema') setTab('form');
-									}}
-								>
-									{frameworks.map((name) => (
-										<option key={name}>{name}</option>
-									))}
-								</select>
-								<span aria-hidden>+</span>
-								<select
-									aria-label={text.library}
-									value={library}
-									onChange={({ currentTarget }) => {
-										setLibrary(libraries[currentTarget.selectedIndex]);
-										if (tab === 'form') setTab('schema');
-									}}
-								>
-									{libraries.map((name) => (
-										<option key={name}>{name}</option>
-									))}
-								</select>
-							</div>
-						</>
-					}
-				>
-					{code[tab]}
-				</Fence>
-				{tab === 'form' && (
-					<button
-						type="button"
-						className="toggle-code"
-						aria-expanded={expanded}
-						onClick={() => setExpanded(!expanded)}
-					>
-						<Icon name={expanded ? 'minus' : 'plus'} />
-						{expanded ? text.hide : text.show}
-					</button>
-				)}
-			</div>
-		</section>
-	);
-}
 
 function guideLink(path: string, japanese: boolean) {
 	if (japanese && path.startsWith('/api/')) {
@@ -282,7 +174,30 @@ export default function Index() {
 					</div>
 				))}
 			</section>
-			<Example locale={locale} />
+			<section id="the-gist" className="example shell">
+				<div className="demo-intro">
+					<h2>{text.gist}</h2>
+					<p>{text.example}</p>
+				</div>
+				<TicketDemo locale={locale} />
+			</section>
+			<section className="example shell">
+				<div className="demo-intro">
+					<h2>{text.customize}</h2>
+					<p>
+						{!japanese && 'Use '}
+						<Link to={guideLink('/api/react/future/configureForms', japanese)}>
+							<code>configureForms</code>
+						</Link>
+						{japanese ? ' で独自の ' : ' to create your own '}
+						<code>useForm</code>
+						{japanese
+							? ' フックを作成し、バリデーションの既定値やフィールドのプロパティをコンポーネントに合わせて設定できます。'
+							: ' hook, with validation defaults and field properties tailored to your components.'}
+					</p>
+				</div>
+				<ProfileExample locale={locale} />
+			</section>
 		</>
 	);
 }

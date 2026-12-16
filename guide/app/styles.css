@@ -300,15 +300,11 @@ a:hover,
 	align-items: center;
 }
 
-.hero-intro,
-.demo-intro {
+.hero-intro {
 	display: grid;
 	align-content: start;
 	min-width: 0;
 	gap: theme('spacing.6');
-}
-
-.hero-intro {
 	container-type: inline-size;
 }
 
@@ -453,7 +449,9 @@ a[href$='#the-gist'] .icon {
 	grid-template-columns: repeat(3, 1fr);
 }
 
-.features > div {
+.features > div,
+.demo-intro,
+.ticket-booking {
 	display: grid;
 	align-content: start;
 	gap: theme('spacing.3');
@@ -470,6 +468,7 @@ a[href$='#the-gist'] .icon {
 }
 
 .features h2,
+.ticket-booking h3,
 .markdown :is(h3, h4, h5, h6) {
 	font-size: var(--text-title);
 	font-weight: 600;
@@ -478,7 +477,8 @@ a[href$='#the-gist'] .icon {
 }
 
 .example {
-	grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+	grid-template-columns: minmax(0, 1fr);
+	--highlight: color-mix(in srgb, var(--signal) 12%, var(--paper));
 }
 
 .example h2,
@@ -488,13 +488,30 @@ a[href$='#the-gist'] .icon {
 	text-wrap: balance;
 }
 
-.example p {
-	max-width: 44ch;
+.demo-intro p {
+	max-width: 72ch;
+	text-wrap: balance;
+}
+
+.demo-intro code {
+	font-size: 0.9375em;
+}
+
+.ticket-demo {
+	display: grid;
+	grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+	gap: var(--column-gap);
+}
+
+.ticket-booking {
+	grid-template-columns: minmax(0, 1fr);
+	scroll-margin-block-start: var(--row-space);
 }
 
 .ticket-form {
 	display: grid;
 	gap: theme('spacing.1');
+	margin-block-start: var(--row-space);
 }
 
 .ticket-form label {
@@ -567,28 +584,103 @@ a[href$='#the-gist'] .icon {
 }
 
 .demo-code {
+	--schema-lines: 7;
+	--form-lines: 22;
 	container-type: inline-size;
-	display: flex;
-	flex-direction: column;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	align-self: start;
 	min-width: 0;
-	height: clamp(
-		16rem,
-		100svh - var(--header-height) - 2 * var(--section-space),
-		38rem
+	border: var(--border);
+	border-radius: var(--radius);
+	background: var(--code);
+}
+
+.demo-code .code-block,
+.demo-preview {
+	font-size: var(--text-compact);
+	line-height: 1.5;
+	block-size: calc(
+		(var(--schema-lines) + var(--form-lines)) * 1lh + 4 * var(--row-space) + 1px
 	);
+	border: 0;
+}
+
+.demo-code .code-block pre,
+.demo-preview {
+	overflow: auto;
+	scrollbar-gutter: stable;
+}
+
+.demo-preview pre {
+	padding-block: var(--row-space);
+}
+
+.demo-preview pre:first-child {
+	min-block-size: calc(var(--schema-lines) * 1lh + 2 * var(--row-space));
+}
+
+.demo-preview pre + pre {
+	border-top: 1px dashed var(--line);
+}
+
+.demo-preview code > :is(span, mark) {
+	display: block;
+	padding-inline: calc(var(--row-space) + 2ch) var(--row-space);
+	text-indent: -2ch;
+}
+
+.example mark {
+	background: var(--highlight);
+	color: inherit;
+}
+
+.demo-preview mark {
+	box-shadow: inset 2px 0 var(--signal);
+}
+
+.example pre code {
+	white-space: pre-wrap !important;
+	overflow-wrap: anywhere;
+}
+
+.example-files {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	border: var(--border);
+	border-radius: var(--radius);
+}
+
+.example-files .code-block {
+	border: 0;
+}
+
+.example-files .code-block + .code-block {
+	border-inline-start: var(--border);
+}
+
+.example-files .code-bar code {
+	margin-inline-end: auto;
+	font-size: var(--text-compact);
+}
+
+.example-files .code-bar,
+.demo-code .stack-bar {
+	min-height: var(--control-height);
+}
+
+.example-files h3 {
+	color: var(--ink);
 }
 
 .toggle-code {
 	display: flex;
-	flex: none;
 	align-items: center;
 	justify-content: center;
 	gap: theme('spacing.2');
 	min-height: var(--control-height);
-	border: var(--border);
-	border-top: 0;
-	font-size: var(--text-small);
+	padding-inline: theme('spacing.2');
+	font: 400 var(--text-small)/1.5 var(--sans);
 }
 
 .toggle-code .icon,
@@ -597,11 +689,12 @@ a[href$='#the-gist'] .icon {
 }
 
 .toggle-code:hover {
-	background: var(--wash);
+	color: var(--accent);
 }
 
 .hero p a,
 .features p a,
+.example p a,
 .markdown a:not(.heading-link) {
 	color: var(--accent);
 	font-weight: 500;
@@ -612,6 +705,7 @@ a[href$='#the-gist'] .icon {
 
 .hero p a:hover,
 .features p a:hover,
+.example p a:hover,
 .markdown a:not(.heading-link):hover {
 	text-decoration-color: currentColor;
 	background: var(--wash);
@@ -649,13 +743,21 @@ a[href$='#the-gist'] .icon {
 
 .stack-picker {
 	display: flex;
+	min-width: 0;
 	align-items: center;
 	gap: theme('spacing.2');
 	font-family: var(--sans);
 	color: var(--accent);
 }
 
+.demo-code noscript {
+	min-height: var(--control-height);
+	align-content: center;
+	font: 500 var(--text-small)/1.5 var(--sans);
+}
+
 .stack-picker select {
+	min-width: 0;
 	min-height: var(--control-height);
 	padding: 0 theme('spacing.5') 0 0;
 	background-position: right center;
@@ -676,6 +778,40 @@ a[href$='#the-gist'] .icon {
 	outline: 2px solid var(--accent);
 	outline-offset: -2px;
 	box-shadow: none;
+}
+
+@container (max-width: 31rem) {
+	.demo-code .stack-bar {
+		display: contents;
+	}
+
+	.stack-picker,
+	.demo-code noscript {
+		padding-inline: var(--row-space);
+		border-bottom: var(--border);
+	}
+
+	.toggle-code {
+		grid-row: 3;
+		border-top: var(--border);
+	}
+
+	.demo-preview,
+	.demo-code .code-block,
+	.stack-picker select {
+		font-size: theme('fontSize.xs');
+	}
+}
+
+@container (max-width: 24rem) {
+	.demo-preview,
+	.demo-code .code-block {
+		--form-lines: 25;
+	}
+
+	.stack-picker {
+		gap: theme('spacing.1');
+	}
 }
 
 .docs-layout {
@@ -1050,22 +1186,6 @@ a[href$='#the-gist'] .icon {
 	background: var(--code);
 }
 
-.demo-code .code-block {
-	flex: 1;
-	min-height: 0;
-}
-
-.demo-code pre code {
-	white-space: pre-wrap !important;
-	overflow-wrap: anywhere;
-}
-
-.demo-code pre {
-	flex: 1;
-	overflow: auto;
-	scrollbar-gutter: stable;
-}
-
 .code-bar {
 	display: flex;
 	flex: none;
@@ -1119,19 +1239,6 @@ a[href$='#the-gist'] .icon {
 .token.string,
 .token.attr-value {
 	color: #286740;
-}
-
-@container (max-width: 35rem) {
-	.demo-code .code-bar {
-		flex-wrap: wrap;
-		row-gap: 0;
-	}
-
-	.stack-picker {
-		order: -1;
-		width: 100%;
-		border-bottom: var(--border);
-	}
 }
 
 @container (max-width: 30rem) {
@@ -1222,27 +1329,23 @@ a[href$='#the-gist'] .icon {
 		grid-template-columns: 1.3fr 1fr;
 		column-gap: theme('spacing.4');
 	}
-
-	.example {
-		grid-template-columns: minmax(0, 1fr);
-	}
-}
-
-@media (min-width: 44rem) and (max-width: 60rem) {
-	.demo-intro {
-		grid-template-columns: 1fr 1fr;
-		grid-template-rows: auto 1fr;
-		column-gap: var(--column-gap);
-		align-items: start;
-	}
-
-	.ticket-form {
-		grid-column: 2;
-		grid-row: 1 / 3;
-	}
 }
 
 @media (max-width: 52rem) {
+	.ticket-demo,
+	.example-files {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.ticket-booking {
+		grid-row: 1;
+	}
+
+	.example-files .code-block + .code-block {
+		border-inline-start: 0;
+		border-top: var(--border);
+	}
+
 	:root {
 		--docs-header-height: calc(var(--header-height) + var(--chapter-height));
 	}
@@ -1408,6 +1511,18 @@ a[href$='#the-gist'] .icon {
 }
 
 @media (max-width: 24rem) {
+	.example-files .code-bar {
+		display: grid;
+		grid-template-columns: 1fr auto;
+		row-gap: 0;
+		padding-block: theme('spacing.2');
+	}
+
+	.example-files .copy-button {
+		grid-column: 2;
+		grid-row: 1 / 3;
+	}
+
 	.header-nav {
 		font-size: theme('fontSize.xs');
 	}
