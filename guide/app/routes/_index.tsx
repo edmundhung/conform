@@ -3,9 +3,9 @@ import type { Route } from './+types/_index';
 import { CopyButton, useRootLoaderData } from '~/components';
 import { Icon } from '~/icon';
 import computer from '~/computer.svg';
-import { ProfileExample } from '~/demo/code';
 import { TicketDemo } from '~/demo/form';
 import { messages } from '~/demo/messages';
+import { ProfileDemo } from '~/demo/profile';
 import { checkTickets } from '~/demo/server';
 import { socialMeta } from '~/social';
 import { getMetadata } from '~/util';
@@ -185,18 +185,20 @@ export default function Index() {
 				<div className="demo-intro">
 					<h2>{text.customize}</h2>
 					<p>
-						{!japanese && 'Use '}
+						{japanese
+							? 'エラーを表示するのはいつがよいでしょうか？'
+							: 'When should a form show an error? Set the rule once with '}
 						<Link to={guideLink('/api/react/future/configureForms', japanese)}>
 							<code>configureForms</code>
 						</Link>
-						{japanese ? ' で独自の ' : ' to create your own '}
+						{japanese ? ' で設定し、独自の ' : ' and reuse your '}
 						<code>useForm</code>
 						{japanese
-							? ' フックを作成し、バリデーションの既定値やフィールドのプロパティをコンポーネントに合わせて設定できます。'
-							: ' hook, with validation defaults and field properties tailored to your components.'}
+							? ' フックをアプリ全体で使えます。'
+							: ' hook across your app.'}
 					</p>
 				</div>
-				<ProfileExample locale={locale} />
+				<ProfileDemo locale={locale} />
 			</section>
 		</>
 	);

@@ -451,6 +451,7 @@ a[href$='#the-gist'] .icon {
 
 .features > div,
 .demo-intro,
+.profile-form,
 .ticket-booking {
 	display: grid;
 	align-content: start;
@@ -468,6 +469,7 @@ a[href$='#the-gist'] .icon {
 }
 
 .features h2,
+.profile-form label,
 .ticket-booking h3,
 .markdown :is(h3, h4, h5, h6) {
 	font-size: var(--text-title);
@@ -497,7 +499,8 @@ a[href$='#the-gist'] .icon {
 	font-size: 0.9375em;
 }
 
-.ticket-demo {
+.ticket-demo,
+.customize {
 	display: grid;
 	grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
 	gap: var(--column-gap);
@@ -527,26 +530,31 @@ a[href$='#the-gist'] .icon {
 	color: var(--text);
 }
 
-.ticket-form input {
+.example form input {
 	min-width: 0;
 	border: 1px solid var(--text);
 	border-radius: var(--radius);
 	font-family: var(--mono);
 }
 
-.ticket-form input:focus {
+.example form input:focus {
 	border-color: var(--ink);
 	box-shadow: 0 0 0 1px var(--ink);
 }
 
-.ticket-form input[aria-invalid] {
+.example form input[aria-invalid] {
 	border-color: var(--accent);
 	box-shadow: 0 0 0 1px var(--accent);
 }
 
-.ticket-form [role='alert'] {
+.ticket-form [role='alert'],
+.profile-form [role='status'] {
 	min-height: 1lh;
 	font-size: var(--text-small);
+}
+
+.ticket-form [role='alert'],
+.profile-form input[aria-invalid] ~ [role='status'] {
 	color: var(--accent);
 }
 
@@ -624,7 +632,8 @@ a[href$='#the-gist'] .icon {
 	border-top: 1px dashed var(--line);
 }
 
-.demo-preview code > :is(span, mark) {
+.demo-preview code > :is(span, mark),
+.customize > .code-block code > :is(span, mark) {
 	display: block;
 	padding-inline: calc(var(--row-space) + 2ch) var(--row-space);
 	text-indent: -2ch;
@@ -635,7 +644,8 @@ a[href$='#the-gist'] .icon {
 	color: inherit;
 }
 
-.demo-preview mark {
+.demo-preview mark,
+.customize > .code-block mark {
 	box-shadow: inset 2px 0 var(--signal);
 }
 
@@ -644,33 +654,63 @@ a[href$='#the-gist'] .icon {
 	overflow-wrap: anywhere;
 }
 
+.customize {
+	align-items: start;
+	row-gap: var(--row-space);
+}
+
+.profile-form {
+	grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.profile-form :is(label, p, [role='status']) {
+	grid-column: 1 / -1;
+}
+
+.profile-form .icon {
+	color: var(--accent);
+}
+
+.customize .code-block {
+	container-type: inline-size;
+}
+
+.customize > .code-block pre {
+	padding-inline: 0;
+}
+
+.customize details {
+	grid-column: 1 / -1;
+}
+
+.customize summary {
+	width: fit-content;
+	padding-inline: 0;
+	cursor: pointer;
+}
+
+.customize summary::-webkit-details-marker {
+	display: none;
+}
+
+.customize details[open] summary > :first-child,
+.customize details:not([open]) summary > :last-child {
+	display: none;
+}
+
 .example-files {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
-	border: var(--border);
-	border-radius: var(--radius);
+	gap: var(--row-space);
 }
 
-.example-files .code-block {
-	border: 0;
-}
-
-.example-files .code-block + .code-block {
-	border-inline-start: var(--border);
-}
-
-.example-files .code-bar code {
-	margin-inline-end: auto;
+.customize .code-bar code {
 	font-size: var(--text-compact);
 }
 
-.example-files .code-bar,
+.customize .code-bar,
 .demo-code .stack-bar {
 	min-height: var(--control-height);
-}
-
-.example-files h3 {
-	color: var(--ink);
 }
 
 .toggle-code {
@@ -798,12 +838,18 @@ a[href$='#the-gist'] .icon {
 
 	.demo-preview,
 	.demo-code .code-block,
+	.customize .code-block pre,
 	.stack-picker select {
 		font-size: theme('fontSize.xs');
 	}
 }
 
 @container (max-width: 24rem) {
+	.customize .source-picker {
+		--tab-space: theme('spacing.1');
+		font-size: var(--text-compact);
+	}
+
 	.demo-preview,
 	.demo-code .code-block {
 		--form-lines: 25;
@@ -1333,17 +1379,13 @@ a[href$='#the-gist'] .icon {
 
 @media (max-width: 52rem) {
 	.ticket-demo,
-	.example-files {
+	.example-files,
+	.customize {
 		grid-template-columns: minmax(0, 1fr);
 	}
 
 	.ticket-booking {
 		grid-row: 1;
-	}
-
-	.example-files .code-block + .code-block {
-		border-inline-start: 0;
-		border-top: var(--border);
 	}
 
 	:root {
@@ -1488,11 +1530,17 @@ a[href$='#the-gist'] .icon {
 
 @media (scripting: none) {
 	.search-trigger,
+	.profile-form,
+	.customize > .code-block .code-bar,
 	.stack-picker,
 	.source-picker button[aria-pressed='false'],
 	.demo-code .toggle-code,
 	.copy-button {
 		display: none;
+	}
+
+	.customize > .code-block {
+		grid-column: 1 / -1;
 	}
 }
 
@@ -1511,18 +1559,6 @@ a[href$='#the-gist'] .icon {
 }
 
 @media (max-width: 24rem) {
-	.example-files .code-bar {
-		display: grid;
-		grid-template-columns: 1fr auto;
-		row-gap: 0;
-		padding-block: theme('spacing.2');
-	}
-
-	.example-files .copy-button {
-		grid-column: 2;
-		grid-row: 1 / 3;
-	}
-
 	.header-nav {
 		font-size: theme('fontSize.xs');
 	}

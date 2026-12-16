@@ -1,6 +1,6 @@
 import { memo, useState } from 'react';
 import createElement from 'react-syntax-highlighter/dist/esm/create-element';
-import { CopyButton, Fence, SyntaxHighlighter } from '~/components';
+import { Fence, SyntaxHighlighter } from '~/components';
 import { Icon } from '~/icon';
 import {
 	frameworks,
@@ -19,8 +19,6 @@ const copy = {
 		library: 'Schema library',
 		show: 'Show full example',
 		hide: 'Show overview',
-		config: 'Shared configuration',
-		profile: 'Profile form',
 	},
 	ja: {
 		code: 'サンプルコード',
@@ -34,8 +32,6 @@ const copy = {
 		library: 'スキーマライブラリ',
 		show: 'コード全体を表示',
 		hide: '折りたたむ',
-		config: '共通設定',
-		profile: 'プロフィールフォーム',
 	},
 };
 
@@ -51,12 +47,12 @@ type Highlight = keyof typeof highlights;
 type Locale = keyof typeof copy;
 type FileName = keyof typeof copy.en.tabs;
 
-function Snippet({
+export function Snippet({
 	children,
 	highlight,
 }: {
 	children: string;
-	highlight?: Highlight;
+	highlight?: RegExp;
 }) {
 	const lines = children.split('\n');
 	return (
@@ -67,7 +63,7 @@ function Snippet({
 			renderer={({ rows, ...props }) =>
 				rows.map((node, key) => {
 					const marked = highlight
-						? highlights[highlight].test(lines[key])
+						? highlight.test(lines[key])
 						: /^(useForm|textFieldProps)$/.test(
 								String(node.children?.[0]?.value).trim(),
 							);
@@ -164,69 +160,10 @@ export const TicketCode = memo(function TicketCode({
 				</Fence>
 			) : (
 				<div className="demo-preview" key={`${framework}-${library}`}>
-					<Snippet highlight={highlight}>{schema}</Snippet>
-					<Snippet highlight={highlight}>{preview}</Snippet>
+					<Snippet highlight={highlights[highlight]}>{schema}</Snippet>
+					<Snippet highlight={highlights[highlight]}>{preview}</Snippet>
 				</div>
 			)}
 		</div>
 	);
 });
-
-const config = `import { configureForms } from '@conform-to/react';
-
-export const { useForm } = configureForms({
-  shouldValidate: 'onBlur',
-  shouldRevalidate: 'onInput',
-
-  extendFieldMetadata: (field) => ({
-    get textFieldProps() {
-      return {
-        name: field.name,
-        defaultValue: field.defaultValue,
-        error: !field.valid,
-        helperText: field.errors,
-      };
-    },
-  }),
-});`;
-
-const profile = `import { useForm } from './forms';
-import { profileSchema, type Profile } from './schema';
-import { TextField } from './ui';
-
-export function ProfileForm({ user }: { user: Profile }) {
-  const { form, fields } = useForm(profileSchema, {
-    defaultValue: user,
-  });
-
-  return (
-    <form method="post" {...form.props}>
-      <TextField label="Name"
-        {...fields.name.textFieldProps} />
-      <TextField label="Email"
-        {...fields.email.textFieldProps} />
-      <button>Save profile</button>
-    </form>
-  );
-}`;
-
-export function ProfileExample({ locale }: { locale: Locale }) {
-	const text = copy[locale];
-	return (
-		<div className="example-files">
-			{[
-				[text.config, 'forms.ts', config],
-				[text.profile, 'profile.tsx', profile],
-			].map(([title, name, code]) => (
-				<div className="code-block" key={name}>
-					<div className="code-bar">
-						<h3>{title}</h3>
-						<code>{name}</code>
-						<CopyButton text={code} />
-					</div>
-					<Snippet>{code}</Snippet>
-				</div>
-			))}
-		</div>
-	);
-}
