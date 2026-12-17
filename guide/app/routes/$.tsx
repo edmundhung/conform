@@ -1,31 +1,37 @@
 import { data } from 'react-router';
 import type { Route } from './+types/$';
-import { collectHeadings, parse } from '~/markdoc';
+import { parse } from '~/markdoc';
 import { Markdown } from '~/components';
+import { socialMeta } from '~/social';
 import { getDocPath, formatTitle, getFileContent } from '~/util';
 
 export const headers: Route.HeadersFunction = ({ loaderHeaders }) => {
 	return loaderHeaders;
 };
 
-export const meta: Route.MetaFunction = ({ loaderData }) => {
-	return [
-		{
-			title: formatTitle(loaderData?.toc.title),
-		},
-	];
+export const meta: Route.MetaFunction = ({ matches, loaderData, location }) => {
+	const title = formatTitle(loaderData?.toc.title);
+	if (!loaderData) return [{ title }];
+
+	return socialMeta({
+		origin: matches[0].loaderData?.origin,
+		pathname: location.pathname,
+		title,
+		description: loaderData.description,
+	});
 };
 
 export async function loader({ params, context }: Route.LoaderArgs) {
 	const file = `${getDocPath(context)}/${params['*']}.md`;
 	const readme = await getFileContent(context, file);
-	const content = parse(readme);
+	const { content, toc, description } = parse(readme);
 
 	return data(
 		{
 			file,
 			content,
-			toc: collectHeadings(content),
+			toc,
+			description,
 		},
 		{
 			headers: {

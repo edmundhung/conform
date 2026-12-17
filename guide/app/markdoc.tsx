@@ -4,7 +4,13 @@ import {
 	transform as markdocTransform,
 	Tag,
 } from '@markdoc/markdoc';
-import { type Menu } from '~/components';
+import type { Menu } from '~/navigation';
+
+function textParts(children: RenderableTreeNode[]) {
+	return children
+		.flatMap((child) => (child instanceof Tag ? child.children : [child]))
+		.filter((child) => typeof child === 'string');
+}
 
 function generateID(
 	children: RenderableTreeNode[],
@@ -14,14 +20,7 @@ function generateID(
 		return attributes.id;
 	}
 
-	return children
-		.flatMap((child) => {
-			if (child instanceof Tag) {
-				return child.children;
-			}
-			return [child];
-		})
-		.filter((child) => typeof child === 'string')
+	return textParts(children)
 		.join(' ')
 		.replace(/[?]/g, '')
 		.replace(/\s+/g, '-')
@@ -73,28 +72,6 @@ export function parse(markdown: string) {
 					title: { type: String },
 				},
 			},
-			paragraph: {
-				render: 'Paragraph',
-			},
-			list: {
-				render: 'List',
-				attributes: {
-					ordered: { type: Boolean },
-				},
-			},
-			item: {
-				render: 'Item',
-			},
-			code: {
-				transform(node) {
-					const { content, ...attributes } = node.attributes;
-
-					return new Tag('Code', attributes, [content]);
-				},
-			},
-			strong: {
-				render: 'Strong',
-			},
 		},
 		tags: {
 			aside: {
@@ -129,42 +106,38 @@ export function parse(markdown: string) {
 		},
 	});
 
-	return node;
+	return groupSections(node);
 }
 
-export function collectHeadings(
-	node: RenderableTreeNode,
-	level = 1,
-	menu: Menu = { title: '', links: [] },
-): Menu {
-	if (node instanceof Tag) {
-		if (node.name === 'Heading') {
-			const title = Array.isArray(node.children) ? node.children[0] : null;
+function groupSections(content: RenderableTreeNode) {
+	const toc: Menu = { title: '', links: [] };
+	if (!(content instanceof Tag)) return { content, toc };
 
-			if (typeof title === 'string') {
-				switch (node.attributes.level) {
-					case 1:
-						if (menu.title) {
-							throw new Error('There are multiple h1 headings in the document');
-						}
-						menu.title = title;
-						break;
-					case 2:
-						menu.links.push({
-							title,
-							to: `#${node.attributes.id ?? ''}`,
-						});
-						break;
+	const children: RenderableTreeNode[] = [];
+	let section: Tag | undefined;
+
+	for (const child of content.children) {
+		if (child instanceof Tag && child.name === 'Heading') {
+			const title = textParts(child.children).join('');
+			if (child.attributes.level === 1) {
+				if (toc.title) {
+					throw new Error('There are multiple h1 headings in the document');
 				}
+				toc.title = title;
+			} else if (child.attributes.id) {
+				const id = child.attributes.id;
+				section = new Tag('section', { id });
+				children.push(section);
+				toc.links.push({ title, to: `#${id}` });
 			}
 		}
-
-		if (level > 0 && node.children) {
-			for (const child of node.children) {
-				collectHeadings(child, level - 1, menu);
-			}
-		}
+		(section?.children ?? children).push(child);
 	}
 
-	return menu;
+	content.children = children;
+	const intro = children.find(
+		(child): child is Tag => child instanceof Tag && child.name === 'p',
+	);
+	const description = intro ? textParts(intro.children).join('') : undefined;
+	return { content, toc, description };
 }

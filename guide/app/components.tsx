@@ -2,50 +2,48 @@ import type { RenderableTreeNodes } from '@markdoc/markdoc';
 import { renderers } from '@markdoc/markdoc';
 import {
 	Link as RouterLink,
+	type LinkProps,
 	useLocation,
+	useResolvedPath,
 	useRouteLoaderData,
 } from 'react-router';
 import * as React from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import ReactSyntaxHighlighter from 'react-syntax-highlighter/dist/esm/prism-light';
 import tsx from 'react-syntax-highlighter/dist/esm/languages/prism/tsx';
 import css from 'react-syntax-highlighter/dist/esm/languages/prism/css';
-import darcula from 'react-syntax-highlighter/dist/esm/styles/prism/darcula';
 import type { loader as rootLoader } from '~/root';
-import type { loader as indexLoader } from '~/routes/_index';
 import type { loader as pageLoader } from '~/routes/$';
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import type { Group, Menu, Section } from '~/navigation';
+import { Icon } from '~/icon';
 
-export interface Menu {
-	title: string;
-	links: Array<{
-		title: string;
-		to: string;
-	}>;
-}
-
-const style = {
-	...darcula,
-	'pre[class*="language-"]': {
-		...darcula['pre[class*="language-"]'],
-		background: '#111',
-	},
-};
-
-export const useSafeLayoutEffect =
+const useSafeLayoutEffect =
 	typeof document === 'undefined' ? useEffect : useLayoutEffect;
 
 ReactSyntaxHighlighter.registerLanguage('tsx', tsx);
 ReactSyntaxHighlighter.registerLanguage('css', css);
+
+export { ReactSyntaxHighlighter as SyntaxHighlighter };
 
 export function useRootLoaderData() {
 	return useRouteLoaderData<typeof rootLoader>('root')!;
 }
 
 export function usePageLoaderData() {
-	const indexData = useRouteLoaderData<typeof indexLoader>('routes/_index');
-	const pageData = useRouteLoaderData<typeof pageLoader>('routes/$');
+	return useRouteLoaderData<typeof pageLoader>('routes/$');
+}
 
-	return pageData ?? indexData;
+export const CurrentSection = React.createContext<Section['id']>('api');
+
+export function DocLink(props: LinkProps) {
+	const section = React.useContext(CurrentSection);
+	const { pathname } = useResolvedPath(props.to, { relative: props.relative });
+	return (
+		<RouterLink
+			{...props}
+			state={pathname === '/installation' ? { section } : undefined}
+		/>
+	);
 }
 
 export function Sandbox({
@@ -58,13 +56,13 @@ export function Sandbox({
 	children: React.ReactNode;
 }) {
 	const { owner, repo, ref } = useRootLoaderData();
-	const [hydated, setHydrated] = React.useState(false);
+	const [hydrated, setHydrated] = React.useState(false);
 
 	React.useEffect(() => {
 		setHydrated(true);
 	}, []);
 
-	if (!hydated) {
+	if (!hydrated) {
 		return children;
 	}
 
@@ -78,7 +76,6 @@ export function Sandbox({
 		<iframe
 			title={title}
 			src={url.toString()}
-			className="min-h-[70vh] my-6 w-full aspect-[16/9] outline outline-1 outline-zinc-800 outline-offset-4 rounded"
 			sandbox="allow-forms allow-modals allow-popups allow-presentation allow-same-origin allow-scripts"
 		/>
 	);
@@ -88,21 +85,78 @@ export function Aside({ children }: { children: React.ReactNode }) {
 	return <aside className="hidden">{children}</aside>;
 }
 
+export function CopyButton({ text }: { text: string }) {
+	const { language } = useRootLoaderData();
+	const [status, setStatus] = React.useState<'idle' | 'copied' | 'error'>(
+		'idle',
+	);
+	const labels =
+		language.code === 'ja'
+			? {
+					idle: 'コピー',
+					copied: 'コピーしました',
+					error: 'コピーできませんでした',
+				}
+			: { idle: 'Copy', copied: 'Copied!', error: 'Could not copy' };
+
+	useEffect(() => {
+		if (status !== 'idle') {
+			const timer = window.setTimeout(() => setStatus('idle'), 2000);
+			return () => window.clearTimeout(timer);
+		}
+	}, [status]);
+
+	return (
+		<button
+			type="button"
+			className="copy-button"
+			aria-label={labels.idle}
+			title={labels.idle}
+			onClick={async () => {
+				try {
+					await navigator.clipboard.writeText(text);
+					setStatus('copied');
+				} catch {
+					setStatus('error');
+				}
+			}}
+		>
+			<Icon name={status === 'copied' ? 'check' : 'copy'} />
+			<span role="status">{status !== 'idle' && labels[status]}</span>
+		</button>
+	);
+}
+
 export function Fence({
 	language,
 	children,
+	toolbar,
 }: {
 	language: string;
 	children: string;
+	toolbar?: React.ReactNode;
 }): React.ReactNode {
+	const code = children.trim();
+	const multiline = code.includes('\n');
+
 	return (
-		<div className="pb-4">
+		<div className="code-block">
+			{multiline || toolbar ? (
+				<div className="code-bar">
+					{toolbar ?? language}
+					<CopyButton key={code} text={code} />
+				</div>
+			) : (
+				<CopyButton text={code} />
+			)}
 			<ReactSyntaxHighlighter
+				key={code}
 				language={language}
-				style={style}
-				showLineNumbers={language === 'tsx' || language === 'css'}
+				useInlineStyles={false}
+				showLineNumbers={multiline}
+				wrapLongLines={!multiline && language === 'sh'}
 			>
-				{children.trim()}
+				{code}
 			</ReactSyntaxHighlighter>
 		</div>
 	);
@@ -116,30 +170,10 @@ export function Details({
 	children: React.ReactNode;
 }) {
 	return (
-		<details className="border border-zinc-700 rounded p-4 my-6">
+		<details>
 			<summary>{summary}</summary>
 			{children}
 		</details>
-	);
-}
-
-export function List({
-	ordered,
-	children,
-}: {
-	ordered?: boolean;
-	children: React.ReactNode;
-}): React.ReactNode {
-	const ListTag = ordered ? 'ol' : 'ul';
-
-	return <ListTag className="py-2">{children}</ListTag>;
-}
-
-export function Item({ children }: { children: React.ReactNode }) {
-	return (
-		<li className="relative before:content-['-_'] before:absolute before:left-0 before:text-zinc-400 py-1 px-4 text-zinc-200">
-			{children}
-		</li>
 	);
 }
 
@@ -153,124 +187,237 @@ export function Heading({
 	children: React.ReactNode;
 }) {
 	const HeadingTag = `h${level}` as 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
-
-	let className: string;
-
-	switch (level) {
-		case 1:
-			className =
-				'text-xl xl:text-3xl pt-4 pb-4 xl:pt-4 xl:pb-0 xl:mb-8 tracking-wide';
-			break;
-		case 2:
-			className =
-				'text-md xl:text-xl pt-40 -mt-32 pb-2 mb-4 xl:mt-auto xl:pt-8 xl:pb-4 xl:mb-6 border-b border-dotted border-zinc-200';
-			break;
-		default:
-			className = `pt-4 pb-4 px-1 before:content-['[_'] after:content-['_]'] before:text-zinc-400 after:text-zinc-400`;
-			break;
-	}
+	const { search } = useLocation();
+	const title =
+		level === 1 && typeof children === 'string'
+			? children
+					.split(/(?<=[a-z])(?=[A-Z])|(?<=_)/)
+					.flatMap((word, index) =>
+						index ? [<wbr key={index} />, word] : [word],
+					)
+			: children;
 
 	return (
-		<HeadingTag id={id} className={className}>
+		<HeadingTag>
 			{id ? (
-				<RouterLink
-					className="text-zinc-400 hover:text-zinc-200 mr-4"
-					to={`#${id}`}
-				>
-					#
-				</RouterLink>
-			) : null}
-			{children}
+				<DocLink to={`${search}#${id}`} className="heading-link">
+					<span>{children}</span>
+					<Icon name="hash" />
+				</DocLink>
+			) : (
+				title
+			)}
 		</HeadingTag>
 	);
 }
 
-export function Paragraph({ children }: { children: React.ReactNode }) {
-	return <p className="py-4 text-zinc-400">{children}</p>;
-}
+function useVisibleSection(toc?: Menu) {
+	const { hash } = useLocation();
+	const [current, setCurrent] = React.useState<string>();
 
-export function MainNavigation({ menus }: { menus: Menu[] }) {
-	const location = useLocation();
-	const detailsRef = useRef<HTMLDetailsElement>(null);
-	const currentPage = menus.reduce((result, menu) => {
-		if (!result) {
-			const link = menu.links.find((link) => link.to === location.pathname);
+	useEffect(() => {
+		if (!toc?.links.length) return;
+		const sections = document.querySelectorAll('.markdown article > section');
+		const root = document.documentElement;
 
-			if (link) {
-				return `${menu.title} / ${link.title}`;
+		const update = () => {
+			const top = parseFloat(getComputedStyle(root).scrollPaddingTop) || 0;
+			const bottom = window.innerHeight;
+			const atEnd = Math.ceil(window.scrollY) >= root.scrollHeight - bottom;
+			let next: string | undefined;
+
+			for (const section of sections) {
+				const rect = section.getBoundingClientRect();
+				if (rect.top >= bottom) break;
+				if (rect.bottom <= top) continue;
+
+				const to = `#${section.id}`;
+				if (atEnd) {
+					if (to === hash && Math.round(rect.top) >= Math.round(top)) {
+						next = to;
+						break;
+					}
+					if (!next || window.scrollY > 0) next = to;
+					continue;
+				}
+
+				next = to;
+				const readingHeight = Math.min(rect.height, bottom - top);
+				if (rect.bottom - top >= readingHeight / 2) break;
 			}
-		}
+			setCurrent(next);
+		};
 
-		return result;
-	}, '');
+		const observer = new ResizeObserver(update);
+		sections.forEach((section) => observer.observe(section));
+		window.addEventListener('scroll', update);
+		window.addEventListener('resize', update);
+		return () => {
+			observer.disconnect();
+			window.removeEventListener('scroll', update);
+			window.removeEventListener('resize', update);
+		};
+	}, [toc, hash]);
 
-	useSafeLayoutEffect(() => {
-		if (detailsRef.current) {
-			detailsRef.current.open = false;
-		}
-	}, [location]);
-
-	return (
-		<>
-			<details
-				ref={detailsRef}
-				className="xl:hidden peer block py-4 bg-zinc-950 open:bg-zinc-700 -mx-8 px-8"
-			>
-				<summary className="cursor-pointer">{currentPage}</summary>
-			</details>
-			<div className="hidden peer-open:block xl:block overflow-y-auto bg-zinc-950 xl:bg-inherit pb-8 -mx-8 px-8 xl:mx-0 xl:px-0">
-				<Navigation
-					menus={menus}
-					backgroundClassName="bg-zinc-950 xl:bg-zinc-900"
-					isActiveLink={(link) => link === location.pathname}
-				/>
-			</div>
-		</>
-	);
+	return current;
 }
 
-export function Navigation({
-	menus,
-	backgroundClassName = 'bg-zinc-900',
-	isActiveLink,
-}: {
-	menus: Menu[];
-	backgroundClassName?: string;
-	isActiveLink?: (link: string) => boolean;
-}) {
+function PageOutline() {
+	const { toc } = usePageLoaderData() ?? {};
+	const { language } = useRootLoaderData();
+	const { search } = useLocation();
+	const current = useVisibleSection(toc);
+	useRevealPage(current);
+
+	if (!toc?.links.length) return null;
+
 	return (
-		<nav>
-			{menus.map((nav) => (
-				<div key={nav.title} className="relative">
-					<div
-						className={`sticky top-0 ${backgroundClassName} z-10 pt-8 xl:pt-4 pb-1`}
+		<ul
+			className="page-outline"
+			aria-label={language.code === 'ja' ? 'このページの内容' : 'On this page'}
+		>
+			{toc.links.map(({ title, to }) => (
+				<li key={to}>
+					<DocLink
+						to={`${search}${to}`}
+						aria-current={to === current ? 'location' : undefined}
 					>
-						{nav.title}
-					</div>
-					<ul className="pt-4 xl:pt-4">
-						{nav.links.map((link) => (
-							<Item key={link.title}>
-								<Link
-									className={`block py-1 -my-1 ${
-										isActiveLink?.(link.to)
-											? `text-white`
-											: `text-zinc-400 hover:text-zinc-200`
-									}`}
-									href={link.to}
-								>
-									{link.title}
-								</Link>
-							</Item>
-						))}
-					</ul>
-				</div>
+						{title}
+					</DocLink>
+				</li>
 			))}
-		</nav>
+		</ul>
 	);
 }
 
-export function Strong({ children }: { children: React.ReactNode }) {
-	return <span className="text-zinc-200">{children}</span>;
+function NavigationLinks({
+	links,
+	root = false,
+}: {
+	links: Menu['links'];
+	root?: boolean;
+}) {
+	const { pathname } = useLocation();
+
+	return (
+		<ul className="nav-pages">
+			{links.map(({ title, to }) => {
+				const active = to === pathname;
+				return (
+					<li key={to}>
+						<DocLink to={to} aria-current={active ? 'page' : undefined}>
+							{root && <Icon name="file" />}
+							{title}
+						</DocLink>
+						{active && <PageOutline />}
+					</li>
+				);
+			})}
+		</ul>
+	);
+}
+
+function NavigationGroup({ group }: { group: Group }) {
+	return (
+		<section>
+			<h2>
+				<Icon name="folder" />
+				{group.title}
+			</h2>
+			{'categories' in group ? (
+				<div className="nav-categories">
+					{group.categories.map((category) => (
+						<div key={category.title}>
+							<h3>{category.title}</h3>
+							<NavigationLinks links={category.links} />
+						</div>
+					))}
+				</div>
+			) : (
+				<NavigationLinks links={group.links} />
+			)}
+		</section>
+	);
+}
+
+function useRevealPage(current?: string) {
+	useSafeLayoutEffect(() => {
+		const nav = document.getElementById('docs-pages');
+		const active = nav?.querySelector('a[aria-current="page"]');
+		if (!nav || !active) return;
+		const target = current
+			? nav.querySelector('a[aria-current="location"]')
+			: active;
+
+		const reveal = () => {
+			if (!nav.clientHeight) return;
+			const panel = nav.getBoundingClientRect();
+			const item = active.parentElement?.getBoundingClientRect();
+			const group = active.closest('section');
+			const style = getComputedStyle(nav);
+			const headingHeight = parseFloat(style.scrollPaddingTop) || 0;
+			const top = panel.top + (group ? headingHeight : 0);
+			const bottom =
+				panel.bottom - (parseFloat(style.scrollPaddingBottom) || 0);
+
+			const link =
+				item && item.height <= bottom - top
+					? item
+					: (target ?? active).getBoundingClientRect();
+			if (link.top < top) {
+				nav.scrollTop += link.top - top;
+			} else if (link.bottom > bottom) {
+				nav.scrollTop += link.bottom - bottom;
+			}
+		};
+		reveal();
+		const observer = new ResizeObserver(reveal);
+		observer.observe(nav);
+		return () => observer.disconnect();
+	}, [current]);
+}
+
+export function MainNavigation({
+	section,
+	chapter,
+	page,
+}: {
+	section: Section;
+	chapter?: string;
+	page?: string;
+}) {
+	const location = useLocation();
+	const { language } = useRootLoaderData();
+	const detailsRef = useRef<HTMLDetailsElement>(null);
+
+	return (
+		<div
+			className="docs-sidebar"
+			onKeyDown={(event) => {
+				if (event.key === 'Escape' && detailsRef.current?.open) {
+					detailsRef.current.open = false;
+					detailsRef.current.querySelector('summary')?.focus();
+				}
+			}}
+		>
+			<details key={location.key} ref={detailsRef} className="menu-bar">
+				<summary aria-controls="docs-pages">
+					<Icon name="menu" />
+					<span className="sr-only">
+						{language.code === 'ja' ? 'メニュー' : 'Menu'}:{' '}
+					</span>
+					{chapter && <span className="menu-chapter">{chapter}</span>}
+					<span className="menu-page">{page}</span>
+				</summary>
+			</details>
+			<nav id="docs-pages" key={section.title} aria-label={section.title}>
+				<NavigationLinks links={section.links} root />
+				{section.groups.map((group) => (
+					<NavigationGroup key={group.title} group={group} />
+				))}
+			</nav>
+		</div>
+	);
 }
 
 export function Link({
@@ -285,6 +432,7 @@ export function Link({
 	children: React.ReactNode;
 }) {
 	const origin = 'https://conform.guide';
+	const { search } = useLocation();
 	const url = href.startsWith(origin) ? href.replace(origin, '') : href;
 
 	if (
@@ -301,47 +449,34 @@ export function Link({
 
 	const to = url
 		// Remove markdown file extension
-		.replace(/\.md$/, '')
+		.replace(/\.md(?=[?#]|$)/, '')
 		// Remove leading './' to make relative path compatible with Remix
 		.replace(/^\.\//, '../');
 
 	return (
-		<RouterLink
+		<DocLink
 			className={className}
-			to={to}
+			to={to.startsWith('#') ? `${search}${to}` : to}
 			title={title}
 			prefetch="intent"
 			relative="path"
 		>
 			{children}
-		</RouterLink>
-	);
-}
-
-export function Code({ children }: { children: React.ReactNode }) {
-	return (
-		<code className="text-white before:content-['`'] after:content-['`'] before:text-zinc-400 after:text-zinc-400">
-			{children}
-		</code>
+		</DocLink>
 	);
 }
 
 export function Markdown({ content }: { content: RenderableTreeNodes }) {
 	return (
-		<section className="py-4">
+		<section className="markdown">
 			{renderers.react(content, React, {
 				components: {
 					Aside,
 					Sandbox,
 					Details,
 					Fence,
-					List,
-					Item,
 					Heading,
-					Paragraph,
 					Link,
-					Code,
-					Strong,
 				},
 			})}
 		</section>

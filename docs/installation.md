@@ -1,116 +1,60 @@
 # Installation
 
-To use Conform, you need to install it along with the schema library you want to support.
+Start with `@conform-to/react`. It includes the hooks for building your form and the helpers for handling submissions on the server.
+
+```sh
+npm install @conform-to/react
+```
+
+## React
+
+Import `useForm` from `@conform-to/react`. Pass it a schema or write your own validation.
+
+- **React hooks** [useForm](./api/react/future/useForm.md) [useField](./api/react/future/useField.md) [useFormMetadata](./api/react/future/useFormMetadata.md) [useFormData](./api/react/future/useFormData.md) [useControl](./api/react/future/useControl.md) [useIntent](./api/react/future/useIntent.md)
+- **Components** [FormProvider](./api/react/future/FormProvider.md) [BaseControl](./api/react/future/BaseControl.md) [PreserveBoundary](./api/react/future/PreserveBoundary.md)
+- **Submissions** [parseSubmission](./api/react/future/parseSubmission.md) [resolveSubmission](./api/react/future/resolveSubmission.md) [report](./api/react/future/report.md)
+- **Configuration** [configureForms](./api/react/future/configureForms.md) [defineIntent](./api/react/future/defineIntent.md) [defineCustomState](./api/react/future/defineCustomState.md) [shape](./api/react/future/configureForms.md)
+- **Utilities** [getFieldValue](./api/react/future/getFieldValue.md) [isDirty](./api/react/future/isDirty.md) [memoize](./api/react/future/memoize.md)
 
 ## Zod
 
-If you are using [Zod](https://zod.dev/), install the validation helper library that supports Zod schemas.
+Add `@conform-to/zod` to convert form values like `"42"` into numbers before validation or derive HTML attributes like `required` from your schema.
 
-```bash
-npm install @conform-to/react @conform-to/zod zod
+```sh
+npm install @conform-to/zod zod
 ```
 
-To validate FormData, use `parseWithZod`.
+Import from `@conform-to/zod/v4` for Zod 4 or `@conform-to/zod/v3` for Zod 3.
 
-```ts
-import { useForm } from '@conform-to/react';
-import { parseWithZod } from '@conform-to/zod';
-import { z } from 'zod';
-
-const schema = z.object({
-  email: z.string(),
-  password: z.string(),
-});
-
-function ExampleForm() {
-  const [form, { email, password }] = useForm({
-    onValidate({ formData }) {
-      return parseWithZod(formData, {
-        schema,
-      });
-    },
-  });
-
-  // ...
-}
-```
-
-### Zod v3 vs v4
-
-The default import `@conform-to/zod` is designed for Zod v3. If you're using Zod v4, use the dedicated subpath export instead:
-
-```ts
-// Zod v3
-import { parseWithZod } from '@conform-to/zod';
-import { z } from 'zod';
-
-// Zod v4
-import { parseWithZod } from '@conform-to/zod/v4';
-import { z } from 'zod/v4'; // or 'zod/v4-mini'
-```
+- **Conversion** [coerceFormValue](./api/zod/future/coerceFormValue.md) [coerceStructure](./api/zod/future/coerceStructure.md) [configureCoercion](./api/zod/future/configureCoercion.md)
+- **Validation** [formatResult](./api/zod/future/formatResult.md) [getConstraints](./api/zod/future/getConstraints.md) [isSchema](./api/zod/future/isSchema.md)
 
 ## Valibot
 
-If you are using [Valibot](https://valibot.dev/), install the validation helper library that supports Valibot schemas.
+Add `@conform-to/valibot` to convert form values, extract HTML attributes, or turn Valibot issues into field errors.
 
-```bash
-npm install @conform-to/react @conform-to/valibot valibot
+```sh
+npm install @conform-to/valibot valibot
 ```
 
-To validate FormData, use `parseWithValibot`.
+- **Conversion** [coerceFormValue](./api/valibot/future/coerceFormValue.md) [coerceStructure](./api/valibot/future/coerceStructure.md) [configureCoercion](./api/valibot/future/configureCoercion.md)
+- **Validation** [formatResult](./api/valibot/future/formatResult.md) [getConstraints](./api/valibot/future/getConstraints.md) [isSchema](./api/valibot/future/isSchema.md)
 
-```ts
-import { useForm } from '@conform-to/react';
-import { parseWithValibot } from '@conform-to/valibot';
-import { object, string } from 'valibot';
+## DOM
 
-const schema = object({
-  email: string(),
-  password: string(),
-});
+`@conform-to/dom` provides the low-level form and submission helpers used by `@conform-to/react`. The React package already includes it, so you don’t need to install it separately.
 
-function ExampleForm() {
-  const [form, { email, password }] = useForm({
-    onValidate({ formData }) {
-      return parseWithValibot(formData, {
-        schema,
-      });
-    },
-  });
+<details>
+<summary>Helpers in @conform-to/dom</summary>
 
-  // ...
-}
-```
+**Form data:** `getFormData`, `getFieldValue`, `isDirty`, `normalize`, `defaultSerialize`, `deepEqual`, `isPlainObject`.
 
-## Yup
+**Field paths:** `parsePath`, `formatPath`, `appendPath`, `getRelativePath`, `getPathValue`, `setPathValue`.
 
-If you are using [Yup](https://github.com/jquense/yup), install the validation helper library that supports Yup schemas.
+**Submissions and errors:** `parseSubmission`, `report`, `normalizeFormError`, `formatIssues`, `DEFAULT_INTENT_NAME`.
 
-```bash
-npm install @conform-to/react @conform-to/yup yup
-```
+**Form controls:** `isFieldElement`, `isGlobalInstance`, `updateField`, `createFileList`, `createGlobalFormsObserver`, `dispatchInternalUpdateEvent`, `focus`, `change`, `blur`, `serializeHtmlPattern`.
 
-To validate FormData, use `parseWithYup`.
+**Submit buttons:** `getFormAction`, `getFormEncType`, `getFormMethod`, `requestSubmit`, `requestIntent`.
 
-```ts
-import { useForm } from '@conform-to/react';
-import { parseWithYup } from '@conform-to/yup';
-import * as yup from 'yup';
-
-const schema = yup.object({
-  email: yup.string(),
-  password: yup.string(),
-});
-
-function ExampleForm() {
-  const [form, { email, password }] = useForm({
-    onValidate({ formData }) {
-      return parseWithYup(formData, {
-        schema,
-      });
-    },
-  });
-
-  // ...
-}
-```
+</details>

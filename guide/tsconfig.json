@@ -20,6 +20,7 @@
 		"forceConsistentCasingInFileNames": true,
 		"rootDirs": [".", "./.react-router/types"],
 		"paths": {
+			"zod/v4/*": ["./node_modules/zod/v4/*"],
 			"~/*": ["./app/*"]
 		},
 		"skipLibCheck": true,

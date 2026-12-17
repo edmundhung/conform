@@ -10,21 +10,18 @@ export const cloudflareContext = createContext<{
 
 interface Language {
 	code: string;
-	label: string;
 	docPath: string;
 	domain: string;
 }
 
-export const allLanguages: Language[] = [
+const allLanguages: Language[] = [
 	{
 		code: 'en',
-		label: 'en',
 		docPath: 'docs',
 		domain: 'conform.guide',
 	},
 	{
 		code: 'ja',
-		label: 'ja',
 		docPath: 'docs/ja',
 		domain: 'ja.conform.guide',
 	},
@@ -73,7 +70,7 @@ export function getLanguageCode(url: string): string | undefined {
 	return language?.code;
 }
 
-export function getLanguage(code: string | undefined): Language {
+function getLanguage(code: string | undefined): Language {
 	const language = allLanguages.find((lang) => lang.code === code);
 	return language ?? allLanguages[0]; // default to English
 }
@@ -91,6 +88,20 @@ export async function getFileContent(
 	context: AppLoadContext,
 	path: string,
 ): Promise<string> {
+	if (import.meta.env.DEV && !getGitHubToken(context)) {
+		const documents = import.meta.glob<string>('../../docs/**/*.md', {
+			query: '?raw',
+			import: 'default',
+		});
+		const read = documents[`../../${path}`];
+
+		if (!read) {
+			throw notFound();
+		}
+
+		return read();
+	}
+
 	const { ref, owner, repo } = getMetadata(context);
 	const file = await downloadFile({
 		auth: getGitHubToken(context),
@@ -151,12 +162,3 @@ export function formatTitle(title: string | null | undefined): string {
 export function notFound() {
 	return new Response('Not found', { status: 404, statusText: 'Not Found' });
 }
-
-export const logo = [
-	' ███████╗  ██████╗  ███╗  ██╗ ████████╗  ██████╗  ███████╗  ███╗ ███╗',
-	'██╔═════╝ ██╔═══██╗ ████╗ ██║ ██╔═════╝ ██╔═══██╗ ██╔═══██╗ ████████║',
-	'██║       ██║   ██║ ██╔██╗██║ ███████╗  ██║   ██║ ███████╔╝ ██╔██╔██║',
-	'██║       ██║   ██║ ██║╚████║ ██╔════╝  ██║   ██║ ██╔═══██╗ ██║╚═╝██║',
-	'╚███████╗ ╚██████╔╝ ██║ ╚███║ ██║       ╚██████╔╝ ██║   ██║ ██║   ██║',
-	' ╚══════╝  ╚═════╝  ╚═╝  ╚══╝ ╚═╝        ╚═════╝  ╚═╝   ╚═╝ ╚═╝   ╚═╝',
-].join('\n');
