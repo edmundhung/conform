@@ -3,6 +3,7 @@ import { describe, test, expect, vi, beforeAll, afterAll } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { Locator, userEvent, server } from 'vitest/browser';
 import { createPortal } from 'react-dom';
+import { startTransition, useState } from 'react';
 import type { FormEvent, FormEventHandler, ReactNode } from 'react';
 import { parse } from '@conform-to/dom';
 import { useForm as useLegacyForm } from '../index';
@@ -2205,4 +2206,85 @@ describe('submit handlers that throw', () => {
 		expect(() => handleSubmit?.(event)).toThrowError('"answers[1]" is missing');
 		expect(defaultPrevented).toBe(true);
 	});
+});
+
+describe('subscription', () => {
+	// An input event can land between the render of the component calling
+	// `useForm` and the render of its children during a transition render
+	test.each([
+		['on the first transition render', false],
+		['after an input event without changes', true],
+	])(
+		'keeps fields subscribed when the store changes mid-render %s',
+		async (_, inputFirst) => {
+			let shouldInput = false;
+			let rerender = () => {};
+
+			function input(value: string) {
+				const element = document.querySelector('input')!;
+				element.value = value;
+				element.dispatchEvent(new Event('input', { bubbles: true }));
+			}
+
+			function InputBetweenRenders() {
+				if (shouldInput) {
+					shouldInput = false;
+					input('3');
+				}
+
+				return null;
+			}
+
+			function Errors({ errors }: { errors: () => string[] | undefined }) {
+				return <output>{errors() ?? 'none'}</output>;
+			}
+
+			function Form() {
+				const [count, setCount] = useState(0);
+				const [form, fields] = useLegacyForm<{ name: string }>({
+					onValidate({ formData }) {
+						return parse(formData, {
+							resolve: () => ({ error: { name: ['invalid'] } }),
+						});
+					},
+				});
+
+				rerender = () => startTransition(() => setCount((value) => value + 1));
+
+				return (
+					<form
+						id={form.id}
+						onSubmit={form.onSubmit}
+						data-count={count}
+						noValidate
+					>
+						<input name="name" defaultValue="1" />
+						<InputBetweenRenders />
+						<Errors errors={() => fields.name.errors} />
+						<button>Submit</button>
+					</form>
+				);
+			}
+
+			const screen = await render(<Form />);
+			const form = screen.container.querySelector('form')!;
+
+			if (inputFirst) {
+				input('2');
+				rerender();
+				await expect.poll(() => form.dataset.count).toBe('1');
+				input('2');
+			}
+
+			const count = Number(form.dataset.count);
+			shouldInput = true;
+			rerender();
+			await expect.poll(() => form.dataset.count).toBe(`${count + 1}`);
+			await userEvent.click(screen.getByRole('button'));
+
+			await expect
+				.element(screen.getByRole('status'))
+				.toHaveTextContent('invalid');
+		},
+	);
 });

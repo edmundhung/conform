@@ -27,6 +27,9 @@ import {
 	useContext,
 	useSyncExternalStore,
 	useRef,
+	useEffect,
+	useLayoutEffect,
+	useReducer,
 } from 'react';
 import { getErrorKeys } from './errors';
 
@@ -115,6 +118,13 @@ export type FieldMetadata<
 		FormError
 	>;
 
+/**
+ * useLayoutEffect is client-only.
+ * This basically makes it a no-op on server
+ */
+export const useSafeLayoutEffect =
+	typeof document === 'undefined' ? useEffect : useLayoutEffect;
+
 export const Form = createContext<FormContext[]>([]);
 
 // To hide the FormContext type from the public API
@@ -155,7 +165,18 @@ export function useFormState<FormError>(
 		[form, subjectRef],
 	);
 
-	return useSyncExternalStore(subscribe, form.getState, form.getState);
+	const state = useSyncExternalStore(subscribe, form.getState, form.getState);
+	const [, rerender] = useReducer((count: number) => count + 1, 0);
+
+	// Child components only subscribe to the data they read if the store still
+	// matches this snapshot. Render again if it changed before they rendered.
+	useSafeLayoutEffect(() => {
+		if (form.getState() !== state) {
+			rerender();
+		}
+	});
+
+	return state;
 }
 
 export function FormProvider(props: {
