@@ -47,26 +47,22 @@ type Highlight = keyof typeof highlights;
 type Locale = keyof typeof copy;
 type FileName = keyof typeof copy.en.tabs;
 
-export function Snippet({
+function Snippet({
 	children,
 	highlight,
 }: {
 	children: string;
-	highlight?: RegExp;
+	highlight: RegExp;
 }) {
 	const lines = children.split('\n');
 	return (
 		<SyntaxHighlighter
 			language="tsx"
 			useInlineStyles={false}
-			wrapLines={!!highlight}
+			wrapLines
 			renderer={({ rows, ...props }) =>
 				rows.map((node, key) => {
-					const marked = highlight
-						? highlight.test(lines[key])
-						: /^(useForm|textFieldProps)$/.test(
-								String(node.children?.[0]?.value).trim(),
-							);
+					const marked = highlight.test(lines[key]);
 					const content = createElement({ node, key, ...props });
 					return marked ? <mark key={key}>{content}</mark> : content;
 				})

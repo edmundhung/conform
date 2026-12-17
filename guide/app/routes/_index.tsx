@@ -5,7 +5,7 @@ import { Icon } from '~/icon';
 import computer from '~/computer.svg';
 import { TicketDemo } from '~/demo/form';
 import { messages } from '~/demo/messages';
-import { ProfileDemo } from '~/demo/profile';
+import { SeatDemo, SeatSetup } from '~/demo/seats';
 import { checkTickets } from '~/demo/server';
 import { socialMeta } from '~/social';
 import { getMetadata } from '~/util';
@@ -69,7 +69,9 @@ const copy = {
 		gist: 'How it works.',
 		example:
 			'Explore a working example with your preferred framework and schema library.',
-		customize: 'Make Conform your own.',
+		customize: 'Two seats, one field.',
+		challenge:
+			'B3 is yours. Can a friend sit next to you in B4? Reveal the checkboxes without losing your picks.',
 	},
 	ja: {
 		intro:
@@ -100,7 +102,9 @@ const copy = {
 		gist: '仕組みを見てみよう。',
 		example:
 			'お好きなフレームワークとスキーマライブラリを選んで、実際に動くサンプルを試してみましょう。',
-		customize: 'Conform をカスタマイズ。',
+		customize: '2つの座席、1つのフィールド。',
+		challenge:
+			'あなたは B3、友達は B4。隣同士で座れるでしょうか？ 選択したままチェックボックスを表示してみましょう。',
 	},
 };
 
@@ -181,24 +185,26 @@ export default function Index() {
 				</div>
 				<TicketDemo locale={locale} />
 			</section>
-			<section className="example shell">
+			<section className="example shell seat-demo">
 				<div className="demo-intro">
 					<h2>{text.customize}</h2>
+					<p>{text.challenge}</p>
+				</div>
+				<SeatDemo />
+				<div className="seat-setup demo-intro">
 					<p>
 						{japanese
-							? 'エラーを表示するのはいつがよいでしょうか？'
-							: 'When should a form show an error? Set the rule once with '}
+							? '同じ名前のチェックボックスを1つのフィールドとして検証できます。'
+							: 'All 24 checkboxes share a name. Conform validates them as one field. Use '}
 						<Link to={guideLink('/api/react/future/configureForms', japanese)}>
 							<code>configureForms</code>
 						</Link>
-						{japanese ? ' で設定し、独自の ' : ' and reuse your '}
-						<code>useForm</code>
 						{japanese
-							? ' フックをアプリ全体で使えます。'
-							: ' hook across your app.'}
+							? ' でフィールド名、初期値、エラーをコンポーネントの props にまとめれば、どのフォームでも1行で使えます。'
+							: ' to define the props your seat picker needs once, then reuse it in any form.'}
 					</p>
+					<SeatSetup />
 				</div>
-				<ProfileDemo locale={locale} />
 			</section>
 		</>
 	);
