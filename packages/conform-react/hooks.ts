@@ -1,5 +1,5 @@
 import { type FormId, type FieldName } from '@conform-to/dom';
-import { useEffect, useId, useState, useLayoutEffect } from 'react';
+import { useEffect, useId, useState } from 'react';
 import {
 	type FormMetadata,
 	type FieldMetadata,
@@ -9,16 +9,10 @@ import {
 	useFormState,
 	useFormContext,
 	useSubjectRef,
+	useSafeLayoutEffect,
 	getFieldMetadata,
 	getFormMetadata,
 } from './context';
-
-/**
- * useLayoutEffect is client-only.
- * This basically makes it a no-op on server
- */
-export const useSafeLayoutEffect =
-	typeof document === 'undefined' ? useEffect : useLayoutEffect;
 
 export function useFormId<Schema extends Record<string, unknown>, FormError>(
 	preferredId?: string,
@@ -87,14 +81,17 @@ export function useForm<
 		};
 	}, [context]);
 
+	const subjectRef = useSubjectRef({
+		pendingIntents: true,
+	});
+	// Keep this above the `onUpdate` effect: `useFormState` renders again if the
+	// store changed, which must not include changes made by `onUpdate`
+	const stateSnapshot = useFormState(context, subjectRef);
+
 	useSafeLayoutEffect(() => {
 		context.onUpdate({ ...formConfig, formId });
 	});
 
-	const subjectRef = useSubjectRef({
-		pendingIntents: true,
-	});
-	const stateSnapshot = useFormState(context, subjectRef);
 	const noValidate = useNoValidate(options.defaultNoValidate);
 	const form = getFormMetadata<Schema, FormError, FormValue>(
 		context,
