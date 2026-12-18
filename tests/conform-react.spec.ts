@@ -155,6 +155,42 @@ describe('conform-react', () => {
 			...props,
 			type: 'file',
 		});
+		expect(
+			getInputProps(
+				{
+					...metadata,
+					initialValue: 'string',
+					required: true,
+					min: 1,
+					max: 10,
+					step: 1,
+					minLength: 1,
+					maxLength: 2,
+					pattern: '[0-9]+',
+					multiple: true,
+					accept: 'image/*',
+				},
+				{ type: 'hidden' },
+			),
+		).toEqual({
+			...props,
+			type: 'hidden',
+			defaultValue: 'string',
+		});
+		expect(
+			getInputProps(
+				{
+					...metadata,
+					errors: ['required'],
+				},
+				{ type: 'hidden' },
+			),
+		).toEqual({
+			...props,
+			type: 'hidden',
+			'aria-invalid': true,
+			'aria-describedby': 'test-error',
+		});
 	});
 
 	test('getTextareaProps', () => {
