@@ -254,15 +254,20 @@ export function getInputProps<Schema, Options extends InputOptions>(
 	const props: InputProps = {
 		...getFormControlProps(metadata, options),
 		type: options.type,
-		minLength: metadata.minLength,
-		maxLength: metadata.maxLength,
-		min: metadata.min,
-		max: metadata.max,
-		step: metadata.step,
-		pattern: metadata.pattern,
-		multiple: metadata.multiple,
-		accept: metadata.accept,
 	};
+
+	if (options.type === 'hidden') {
+		delete props.required;
+	} else {
+		props.minLength = metadata.minLength;
+		props.maxLength = metadata.maxLength;
+		props.min = metadata.min;
+		props.max = metadata.max;
+		props.step = metadata.step;
+		props.pattern = metadata.pattern;
+		props.multiple = metadata.multiple;
+		props.accept = metadata.accept;
+	}
 
 	if (typeof options.value === 'undefined' || options.value) {
 		if (options.type === 'checkbox' || options.type === 'radio') {
