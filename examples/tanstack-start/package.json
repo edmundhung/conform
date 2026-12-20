@@ -30,7 +30,7 @@
 		"@types/react-dom": "^19.2.0",
 		"@vitejs/plugin-react": "^6.0.1",
 		"typescript": "^6.0.2",
-		"vite": "^8.0.0"
+		"vite": "^8.3.7"
 	},
 	"dependenciesMeta": {
 		"@conform-to/react": {
