@@ -15,13 +15,13 @@
 		"test": "playwright test"
 	},
 	"dependencies": {
-		"@astrojs/node": "^11.1.15",
-		"@astrojs/react": "^6.0.6",
+		"@astrojs/node": "^11.2.1",
+		"@astrojs/react": "^7.1.10",
 		"@conform-to/react": "workspace:*",
 		"@conform-to/zod": "workspace:*",
 		"@types/react": "^19.2.18",
 		"@types/react-dom": "^19.2.4",
-		"astro": "^7.4.14",
+		"astro": "^7.5.2",
 		"react": "^19.3.1",
 		"react-dom": "^19.3.1",
 		"zod": "^4.6.7"
