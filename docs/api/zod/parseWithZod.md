@@ -22,7 +22,11 @@ Set it to **true** if you want to parse the form data with **safeParseAsync** me
 
 ### `options.errorMap`
 
-A zod [error map](https://github.com/colinhacks/zod/blob/v3/ERROR_HANDLING.md#contextual-error-map) to be used when parsing the form data.
+A zod [error map](https://github.com/colinhacks/zod/blob/v3/ERROR_HANDLING.md#contextual-error-map) to be used when parsing the form data. Zod v3 only.
+
+### `options.error`
+
+The Zod v4 equivalent of `errorMap`, accepted by `parseWithZod` from `@conform-to/zod/v4`. See [per-parse error customization](https://zod.dev/error-customization#per-parse-error-customization).
 
 ### `options.formatError`
 
