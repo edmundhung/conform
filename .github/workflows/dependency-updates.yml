@@ -7,7 +7,9 @@ on:
   pull_request:
     types: [opened, reopened]
   schedule:
-    - cron: "0 8 * * *"
+    # Often enough that a batch isn't stuck for a day when a test flakes or
+    # hosted runners are short.
+    - cron: "0 */3 * * *"
   workflow_dispatch:
 
 permissions: {}
@@ -44,8 +46,8 @@ jobs:
             -f commit_id="$HEAD_SHA" -f event=APPROVE
           gh pr merge "$PR_NUMBER" --auto --squash --match-head-commit "$HEAD_SHA"
 
-  retry-package-age:
-    name: Retry package age failures
+  retry-failures:
+    name: Retry failed checks
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
@@ -53,10 +55,13 @@ jobs:
       contents: read
       pull-requests: read
     steps:
-      - name: Rerun blocked Dependabot previews
+      - name: Rerun failed checks on Dependabot PRs
         env:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # A check that fails this many times on the same commit is treated as
+          # broken rather than flaky.
+          MAX_FAILURES: 3
         run: |
           if ! pull_requests="$(
             gh pr list \
@@ -69,33 +74,76 @@ jobs:
             echo "Unable to list open Dependabot PRs" >&2
             exit 1
           fi
-          if [[ -z "$pull_requests" ]]; then
-            exit 0
-          fi
 
           while IFS=$'\t' read -r number head_sha; do
-            run_id="$(
+            if [[ -z "$number" ]]; then
+              continue
+            fi
+            if ! runs="$(
               gh run list \
-                --workflow preview.yml \
                 --commit "$head_sha" \
                 --event pull_request \
-                --status failure \
-                --limit 1 \
-                --json databaseId \
-                --jq '.[0].databaseId // empty'
-            )"
-            if [[ -z "$run_id" ]]; then
+                --limit 100 \
+                --json attempt,conclusion,databaseId,workflowName \
+                --jq 'group_by(.workflowName) | map(max_by(.databaseId)) | .[] | select(.conclusion == "failure" or .conclusion == "cancelled") | [.databaseId, .attempt, .workflowName] | @tsv'
+            )"; then
+              echo "Unable to list runs for PR #$number"
               continue
             fi
 
-            if ! failed_log="$(gh run view "$run_id" --log-failed)"; then
-              echo "Unable to read failed logs for PR #$number"
-              continue
-            fi
-            if [[ "$failed_log" != *ERR_PNPM_NO_MATURE_MATCHING_VERSION* ]]; then
-              continue
-            fi
+            while IFS=$'\t' read -r run_id attempts workflow; do
+              if [[ -z "$run_id" ]]; then
+                continue
+              fi
+              # Leave this workflow's own runs alone. Rerunning a failed
+              # auto-merge job would approve the PR again, even if someone
+              # dismissed the approval since.
+              if [[ "$workflow" == "$GITHUB_WORKFLOW" ]]; then
+                continue
+              fi
 
-            gh run rerun "$run_id" --failed
-            echo "Rerunning Preview for Dependabot PR #$number"
+              # Count the attempts that failed in our own code: a job failed,
+              # timed out, or was cancelled after it started. Jobs cancelled
+              # before any runner picked them up don't count, as every matrix
+              # sets fail-fast to false, so that only happens when GitHub is
+              # short of hosted runners. Skip "E2E Tests result" too: it fails
+              # whenever an E2E job didn't run, and those jobs count on their own.
+              failures=0
+              last_failed_attempt=0
+              for (( attempt = 1; attempt <= attempts; attempt++ )); do
+                if ! failed="$(
+                  gh api "repos/$GH_REPO/actions/runs/$run_id/attempts/$attempt/jobs?per_page=100" \
+                    --jq 'any(.jobs[] | select(.name != "E2E Tests result");
+                      .conclusion == "failure" or .conclusion == "timed_out" or
+                      (.conclusion == "cancelled" and .runner_id != 0))'
+                )"; then
+                  failed=true
+                fi
+                if [[ "$failed" == true ]]; then
+                  failures=$((failures + 1))
+                  last_failed_attempt=$attempt
+                fi
+              done
+
+              # Packages younger than pnpm's minimumReleaseAge keep failing
+              # until they are old enough, so keep retrying those. Read the
+              # last attempt that counted, since a later one may only have
+              # jobs that never got a runner.
+              if (( failures >= MAX_FAILURES )); then
+                if ! failed_log="$(gh run view "$run_id" --attempt "$last_failed_attempt" --log-failed)"; then
+                  echo "PR #$number: unable to read the failed $workflow logs"
+                  continue
+                fi
+                if [[ "$failed_log" != *ERR_PNPM_NO_MATURE_MATCHING_VERSION* ]]; then
+                  echo "PR #$number: $workflow failed $failures times, leaving it"
+                  continue
+                fi
+              fi
+
+              if gh run rerun "$run_id" --failed; then
+                echo "PR #$number: rerunning $workflow"
+              else
+                echo "PR #$number: unable to rerun $workflow"
+              fi
+            done <<< "$runs"
           done <<< "$pull_requests"

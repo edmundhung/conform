@@ -56,6 +56,26 @@ updates:
       # guide use React 19 types.
       - dependency-name: '@types/react'
       - dependency-name: '@types/react-dom'
+      # Rollup 5 no longer loads @rollup/plugin-babel's helpers, and Babel 8
+      # changes the build output. The move to tsdown (#1206) replaces both.
+      - dependency-name: 'rollup'
+        update-types:
+          - version-update:semver-major
+      - dependency-name: '@rollup/*'
+        update-types:
+          - version-update:semver-major
+      - dependency-name: '@babel/*'
+        update-types:
+          - version-update:semver-major
+      # Hold guide styling and highlighting updates until the guide redesign
+      # (#1444) lands. The guide is on Tailwind 3 and the examples on 4, so
+      # Tailwind is ignored entirely. That also stops Tailwind security pull
+      # requests, which is fine for a tool that only builds the guide and
+      # examples; GitHub still raises the security alert.
+      - dependency-name: 'tailwindcss'
+      - dependency-name: 'react-syntax-highlighter'
+        update-types:
+          - version-update:semver-major
     # Keep packages that are released together, or must use matching versions,
     # in one pull request.
     groups:
