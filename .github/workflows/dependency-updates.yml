@@ -83,7 +83,7 @@ jobs:
               gh run list \
                 --commit "$head_sha" \
                 --event pull_request \
-                --limit 20 \
+                --limit 100 \
                 --json attempt,conclusion,databaseId,workflowName \
                 --jq '.[] | select(.conclusion == "failure" or .conclusion == "cancelled") | [.databaseId, .attempt, .workflowName] | @tsv'
             )"; then
@@ -96,21 +96,23 @@ jobs:
                 continue
               fi
 
-              # Count the attempts that failed in our own code. An attempt
-              # where a job was cancelled before any runner picked it up
-              # doesn't count: every matrix sets fail-fast to false, so that
-              # only happens when GitHub is short of hosted runners.
+              # Count the attempts that failed in our own code: a job failed,
+              # timed out, or was cancelled after it started. Jobs cancelled
+              # before any runner picked them up don't count, as every matrix
+              # sets fail-fast to false, so that only happens when GitHub is
+              # short of hosted runners. Skip "E2E Tests result" too: it fails
+              # whenever an E2E job didn't run, and those jobs count on their own.
               failures=0
               for (( attempt = 1; attempt <= attempts; attempt++ )); do
-                if ! result="$(
+                if ! failed="$(
                   gh api "repos/$GH_REPO/actions/runs/$run_id/attempts/$attempt/jobs?per_page=100" \
-                    --jq 'if any(.jobs[]; .conclusion == "cancelled" and .runner_id == 0) then "no-runner"
-                      elif any(.jobs[]; .conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out") then "failed"
-                      else "passed" end'
+                    --jq 'any(.jobs[] | select(.name != "E2E Tests result");
+                      .conclusion == "failure" or .conclusion == "timed_out" or
+                      (.conclusion == "cancelled" and .runner_id != 0))'
                 )"; then
-                  result=failed
+                  failed=true
                 fi
-                if [[ "$result" == failed ]]; then
+                if [[ "$failed" == true ]]; then
                   failures=$((failures + 1))
                 fi
               done
