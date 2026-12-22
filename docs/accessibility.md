@@ -126,7 +126,7 @@ Setting up all the attributes mentioned above can be tedious and error prone. Co
 - [getInputProps](./api/react/getInputProps.md)
 - [getSelectProps](./api/react/getSelectProps.md)
 - [getTextareaProps](./api/react/getTextareaProps.md)
-- [getCollectionProps](./api/react/getButtonProps.md)
+- [getCollectionProps](./api/react/getCollectionProps.md)
 
 Here is an example of how it compares to the manual setup. If you want to know more about the helpers, please check the corresponding documentation linked above
 
