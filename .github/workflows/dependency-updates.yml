@@ -95,6 +95,12 @@ jobs:
               if [[ -z "$run_id" ]]; then
                 continue
               fi
+              # Leave this workflow's own runs alone. Rerunning a failed
+              # auto-merge job would approve the PR again, even if someone
+              # dismissed the approval since.
+              if [[ "$workflow" == "$GITHUB_WORKFLOW" ]]; then
+                continue
+              fi
 
               # Count the attempts that failed in our own code: a job failed,
               # timed out, or was cancelled after it started. Jobs cancelled
@@ -103,6 +109,7 @@ jobs:
               # short of hosted runners. Skip "E2E Tests result" too: it fails
               # whenever an E2E job didn't run, and those jobs count on their own.
               failures=0
+              last_failed_attempt=0
               for (( attempt = 1; attempt <= attempts; attempt++ )); do
                 if ! failed="$(
                   gh api "repos/$GH_REPO/actions/runs/$run_id/attempts/$attempt/jobs?per_page=100" \
@@ -114,13 +121,16 @@ jobs:
                 fi
                 if [[ "$failed" == true ]]; then
                   failures=$((failures + 1))
+                  last_failed_attempt=$attempt
                 fi
               done
 
               # Packages younger than pnpm's minimumReleaseAge keep failing
-              # until they are old enough, so keep retrying those.
+              # until they are old enough, so keep retrying those. Read the
+              # last attempt that counted, since a later one may only have
+              # jobs that never got a runner.
               if (( failures >= MAX_FAILURES )); then
-                if ! failed_log="$(gh run view "$run_id" --log-failed)"; then
+                if ! failed_log="$(gh run view "$run_id" --attempt "$last_failed_attempt" --log-failed)"; then
                   echo "PR #$number: unable to read the failed $workflow logs"
                   continue
                 fi
