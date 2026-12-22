@@ -85,7 +85,7 @@ jobs:
                 --event pull_request \
                 --limit 100 \
                 --json attempt,conclusion,databaseId,workflowName \
-                --jq '.[] | select(.conclusion == "failure" or .conclusion == "cancelled") | [.databaseId, .attempt, .workflowName] | @tsv'
+                --jq 'group_by(.workflowName) | map(max_by(.databaseId)) | .[] | select(.conclusion == "failure" or .conclusion == "cancelled") | [.databaseId, .attempt, .workflowName] | @tsv'
             )"; then
               echo "Unable to list runs for PR #$number"
               continue
@@ -120,7 +120,10 @@ jobs:
               # Packages younger than pnpm's minimumReleaseAge keep failing
               # until they are old enough, so keep retrying those.
               if (( failures >= MAX_FAILURES )); then
-                failed_log="$(gh run view "$run_id" --log-failed || true)"
+                if ! failed_log="$(gh run view "$run_id" --log-failed)"; then
+                  echo "PR #$number: unable to read the failed $workflow logs"
+                  continue
+                fi
                 if [[ "$failed_log" != *ERR_PNPM_NO_MATURE_MATCHING_VERSION* ]]; then
                   echo "PR #$number: $workflow failed $failures times, leaving it"
                   continue

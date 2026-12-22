@@ -69,7 +69,9 @@ updates:
           - version-update:semver-major
       # Hold guide styling and highlighting updates until the guide redesign
       # (#1444) lands. The guide is on Tailwind 3 and the examples on 4, so
-      # Tailwind is ignored entirely.
+      # Tailwind is ignored entirely. That also stops Tailwind security pull
+      # requests, which is fine for a tool that only builds the guide and
+      # examples; GitHub still raises the security alert.
       - dependency-name: 'tailwindcss'
       - dependency-name: 'react-syntax-highlighter'
         update-types:
