@@ -298,7 +298,8 @@ export function getZodConstraint(
 			const values = Object.values(def.entries);
 			constraint.pattern = Object.entries(def.entries)
 				// A numeric TypeScript enum also maps each number back to its name
-				.filter(([key]) => !values.includes(Number(key)))
+				// `indexOf` skips `NaN`, which `includes` would match for every string key
+				.filter(([key]) => values.indexOf(Number(key)) === -1)
 				.map(([, option]) =>
 					// To escape unsafe characters on regex
 					String(option)

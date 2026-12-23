@@ -596,6 +596,7 @@ describe('getZodConstraint', () => {
 			stringEnum: z.enum(Color),
 			nativeEnum: z.nativeEnum(Color),
 			numericEnum: z.enum(Priority),
+			nan: z.enum({ Red: 'red', Unknown: NaN }),
 			escaped: z.enum({ Range: 'a-b', Either: 'a|b' }),
 		});
 
@@ -605,6 +606,7 @@ describe('getZodConstraint', () => {
 			stringEnum: { required: true, pattern: 'red|green' },
 			nativeEnum: { required: true, pattern: 'red|green' },
 			numericEnum: { required: true, pattern: '0|1' },
+			nan: { required: true, pattern: 'red|NaN' },
 			escaped: { required: true, pattern: 'a\\x2db|a\\|b' },
 		});
 	});
