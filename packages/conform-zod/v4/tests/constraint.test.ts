@@ -581,6 +581,34 @@ describe('getZodConstraint', () => {
 		});
 	});
 
+	test('enum patterns', () => {
+		enum Color {
+			Red = 'red',
+			Green = 'green',
+		}
+		enum Priority {
+			Low,
+			High,
+		}
+		const schema = z.object({
+			array: z.enum(['red', 'green']),
+			object: z.enum({ Red: 'red', Green: 'green' }),
+			stringEnum: z.enum(Color),
+			nativeEnum: z.nativeEnum(Color),
+			numericEnum: z.enum(Priority),
+			escaped: z.enum({ Range: 'a-b', Either: 'a|b' }),
+		});
+
+		expect(getZodConstraint(schema)).toEqual({
+			array: { required: true, pattern: 'red|green' },
+			object: { required: true, pattern: 'red|green' },
+			stringEnum: { required: true, pattern: 'red|green' },
+			nativeEnum: { required: true, pattern: 'red|green' },
+			numericEnum: { required: true, pattern: '0|1' },
+			escaped: { required: true, pattern: 'a\\x2db|a\\|b' },
+		});
+	});
+
 	test('file mime types', () => {
 		const schema = z.object({
 			image: z.file().mime(['image/png', 'image/jpeg']),
