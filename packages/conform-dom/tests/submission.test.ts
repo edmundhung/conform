@@ -1,6 +1,11 @@
 import { expect, test } from 'vitest';
 import { INTENT, parse, serializeIntent, STATE } from '../submission';
-import { MAX_NAME_LENGTH, MAX_PATH_DEPTH } from '../formdata';
+import {
+	isParseError,
+	MAX_NAME_LENGTH,
+	MAX_PATH_DEPTH,
+	ParseError,
+} from '../formdata';
 
 function createFormData(
 	entries: Array<[string, FormDataEntryValue]>,
@@ -562,4 +567,41 @@ test('parse() rejects a malformed form state', () => {
 	expect(
 		submit('{"validated":{"email":true},"other":[[]]}').reply().state,
 	).toEqual({ validated: { email: true } });
+});
+
+test('parse() throws a ParseError for a malformed intent or state', () => {
+	const resolve = () => ({ error: {} });
+	const submit = (name: string, value: string) => () =>
+		parse(
+			createFormData([
+				['email', 'a@example.com'],
+				[name, value],
+			]),
+			{ resolve },
+		);
+
+	for (const value of [
+		'x',
+		'{"type":1,"payload":{}}',
+		'{"type":"reset","payload":{"name":"a["}}',
+	]) {
+		expect(submit(INTENT, value)).toThrowError(ParseError);
+		expect(submit(INTENT, value)).toThrowError(
+			expect.objectContaining({ code: 'INVALID_INTENT' }),
+		);
+	}
+
+	for (const value of ['x', '{"validated":{"email":"yes"}}']) {
+		expect(submit(STATE, value)).toThrowError(ParseError);
+		expect(submit(STATE, value)).toThrowError(
+			expect.objectContaining({ code: 'INVALID_STATE' }),
+		);
+	}
+
+	try {
+		submit(INTENT, 'x')();
+		expect.unreachable();
+	} catch (error) {
+		expect(isParseError(error)).toBe(true);
+	}
 });
