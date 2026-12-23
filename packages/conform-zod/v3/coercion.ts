@@ -423,6 +423,7 @@ function coerceType<Schema extends ZodTypeAny>(
 		schema = new ZodTuple({
 			...def,
 			items: def.items.map((item: ZodTypeAny) => coerceType(item, options)),
+			rest: def.rest && coerceType(def.rest, options),
 		});
 	} else if (def.typeName === 'ZodNullable') {
 		schema = new ZodNullable({
