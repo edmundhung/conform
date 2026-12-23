@@ -355,6 +355,8 @@ const parseErrorCodes = [
 	'INVALID_NAME',
 	'MISSING_LIST_ITEM',
 	'LIST_TOO_LONG',
+	'INVALID_INTENT',
+	'INVALID_STATE',
 ] as const;
 
 /**
