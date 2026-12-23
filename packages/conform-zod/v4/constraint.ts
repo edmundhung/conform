@@ -283,7 +283,7 @@ export function getZodConstraint(
 			updateConstraint(def.innerType, data, name);
 		} else if (def.type === 'nullable') {
 			updateConstraint(def.innerType, data, name);
-		} else if (def.type === 'default') {
+		} else if (def.type === 'default' || def.type === 'prefault') {
 			constraint.required = false;
 			updateConstraint(def.innerType, data, name);
 		} else if (def.type === 'number') {

@@ -4,6 +4,21 @@ import { getConstraints } from '../future';
 import { z } from 'zod-v4';
 
 describe('getZodConstraint', () => {
+	test('prefault', () => {
+		const schema = z.object({
+			text: z.string().min(2).prefault('default'),
+			number: z.number().min(1).prefault(1),
+			nested: z.object({ key: z.string().prefault('key') }).prefault({}),
+		});
+
+		expect(getZodConstraint(schema)).toEqual({
+			text: { required: false, minLength: 2 },
+			number: { required: false, min: 1 },
+			nested: { required: false },
+			'nested.key': { required: false },
+		});
+	});
+
 	test('basic constraints', () => {
 		const schema = z
 			.object({
