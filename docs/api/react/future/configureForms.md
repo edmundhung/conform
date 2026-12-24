@@ -102,6 +102,8 @@ A function that extends field metadata with custom properties. This is particula
 
 Use `ctx.when` for properties that depend on the field's shape.
 
+Reading `fields.title` multiple times from the same fieldset reuses the same metadata object. Conform calls `extendFieldMetadata` on the first read, not on every access.
+
 ## Returns
 
 An object containing customized versions of the form hooks:
