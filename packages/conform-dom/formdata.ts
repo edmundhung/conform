@@ -527,14 +527,19 @@ export function setPathValue<T extends Record<string, any>>(
 		for (let i = 0; i < segments.length - 1; i++) {
 			const currentSegment = segments[i] as string | number;
 			const nextSegment = segments[i + 1] as string | number;
-			let child = pointer[currentSegment];
+			const isIndex = typeof nextSegment === 'number' || nextSegment === '';
+			// Only own values, so a name like `toString` doesn't pick up the built-in one
+			let child = Object.prototype.hasOwnProperty.call(pointer, currentSegment)
+				? pointer[currentSegment]
+				: undefined;
 
-			if (Array.isArray(child)) {
+			// A list is only kept for an index, as a key like `map` would hide its methods
+			if (Array.isArray(child) && isIndex) {
 				child = options.mutate ? child : child.slice();
 			} else if (isPlainObject(child)) {
 				child = options.mutate ? child : { ...child };
 			} else {
-				child = typeof nextSegment === 'number' || nextSegment === '' ? [] : {};
+				child = isIndex ? [] : {};
 			}
 
 			pointer[currentSegment] = child;
@@ -543,7 +548,9 @@ export function setPathValue<T extends Record<string, any>>(
 
 		// 4) final set or push
 		const last = segments[segments.length - 1] as string | number;
-		const oldValue = pointer[last];
+		const oldValue = Object.prototype.hasOwnProperty.call(pointer, last)
+			? pointer[last]
+			: undefined;
 		const newValue =
 			typeof valueOrFn === 'function' ? valueOrFn(oldValue) : valueOrFn;
 

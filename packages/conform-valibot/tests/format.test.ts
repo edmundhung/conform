@@ -266,4 +266,22 @@ describe('formatResult', () => {
 
 		expect(error).toEqual(formatIssues(result.issues ?? []));
 	});
+
+	test('formats errors at keys named like built-in members', () => {
+		const schema = v.record(
+			v.string(),
+			v.pipe(v.string(), v.minLength(2, 'Too short')),
+		);
+		const result = v.safeParse(schema, { toString: 'x', valueOf: 'y' });
+		const expected = {
+			formErrors: null,
+			fieldErrors: {
+				toString: ['Too short'],
+				valueOf: ['Too short'],
+			},
+		};
+
+		expect(formatResult(result)).toEqual(expected);
+		expect(formatIssues(result.issues!)).toEqual(expected);
+	});
 });

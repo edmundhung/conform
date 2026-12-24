@@ -249,4 +249,19 @@ describe('formatResult', () => {
 
 		expect(error).toEqual(formatIssues(result.error?.issues ?? []));
 	});
+
+	test('formats errors at keys named like built-in members', () => {
+		const schema = z.record(z.string(), z.string().min(2, 'Too short'));
+		const result = schema.safeParse({ toString: 'x', valueOf: 'y' });
+		const expected = {
+			formErrors: null,
+			fieldErrors: {
+				toString: ['Too short'],
+				valueOf: ['Too short'],
+			},
+		};
+
+		expect(formatResult(result)).toEqual(expected);
+		expect(formatIssues(result.error!.issues)).toEqual(expected);
+	});
 });

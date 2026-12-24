@@ -530,6 +530,23 @@ describe('setPathValue', () => {
 			setPathValue(target, 'foo.bar[].baz', 'test', { silent: true }),
 		).not.toThrowError();
 	});
+	it('ignores built-in members and keys that would hide list methods', () => {
+		// A name like `toString` doesn't pick up the built-in function
+		expect(setPathValue({}, 'toString', (current: unknown) => current)).toEqual(
+			{ toString: undefined },
+		);
+
+		// A key on a list replaces it with an object, like it does for a string
+		expect(setPathValue({ items: ['a'] }, 'items.map', 'x')).toEqual({
+			items: { map: 'x' },
+		});
+		expect(setPathValue({ items: 'a' }, 'items.map', 'x')).toEqual({
+			items: { map: 'x' },
+		});
+		expect(setPathValue({ items: ['a'] }, 'items[1]', 'b')).toEqual({
+			items: ['a', 'b'],
+		});
+	});
 });
 
 describe('parseSubmission', () => {
@@ -615,7 +632,7 @@ describe('parseSubmission', () => {
 			parseSubmission(new URLSearchParams('rows[0].tags[1]=x'), options)
 				.payload,
 		).toEqual({ rows: [{}] });
-		// A named key on a list is set to undefined, without adding an index to the list
+		// A named key replaces a list with an object, so it can't add an index to the list
 		for (const name of ['items.1e8[1]', 'items.07[1]']) {
 			expect(
 				parseSubmission(
@@ -624,8 +641,8 @@ describe('parseSubmission', () => {
 						[name, 'x'],
 					]),
 					options,
-				).payload.items,
-			).toHaveLength(1);
+				).payload,
+			).toEqual({ items: {} });
 		}
 		// Lists allowed to skip indexes are kept while they're within their limit
 		expect(
@@ -1155,6 +1172,14 @@ describe('parseSubmission', () => {
 			intent: null,
 		});
 	});
+	it('ignores built-in members of objects and lists', () => {
+		expect(
+			parseSubmission(new URLSearchParams('toString=x&valueOf=y')).payload,
+		).toEqual({ toString: 'x', valueOf: 'y' });
+		expect(
+			parseSubmission(new URLSearchParams('items[0]=a&items.map=x')).payload,
+		).toEqual({ items: { map: 'x' } });
+	});
 });
 
 describe('report', () => {
@@ -1492,6 +1517,23 @@ describe('report', () => {
 				name: 'Jane',
 			},
 			error: undefined,
+		});
+	});
+	it('formats issues at keys named like built-in members', () => {
+		const submission = parseSubmission(new URLSearchParams('toString=x'));
+
+		expect(
+			report(submission, {
+				error: {
+					issues: [
+						{ message: 'Too short', path: ['toString'] },
+						{ message: 'Invalid', path: ['toString'] },
+					],
+				},
+			}).error,
+		).toEqual({
+			formErrors: null,
+			fieldErrors: { toString: ['Too short', 'Invalid'] },
 		});
 	});
 });
