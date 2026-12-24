@@ -429,7 +429,11 @@ describe('configureForms', () => {
 
 			return (
 				<form {...form.props}>
-					<input aria-label="Title" minLength={fields.title.minLength} />
+					<input
+						name={fields.title.name}
+						aria-label="Title"
+						minLength={fields.title.minLength}
+					/>
 				</form>
 			);
 		}
