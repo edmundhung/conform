@@ -389,6 +389,34 @@ describe('createGlobalFormsObserver', () => {
 		expect(fieldListener).not.toBeCalled();
 	});
 
+	it('listens to reset events that are stopped before the document', async (ctx) => {
+		const observer = createGlobalFormsObserver();
+		const form = document.createElement('form');
+		const input = document.createElement('input');
+		const resetButton = document.createElement('button');
+		resetButton.type = 'reset';
+		form.append(input, resetButton);
+		document.body.append(form);
+
+		const formListener = vi.fn();
+		const resetHandler = (event: Event) => event.stopPropagation();
+		form.addEventListener('reset', resetHandler);
+		ctx.onTestFinished(observer.onFormUpdate(formListener));
+		ctx.onTestFinished(() => form.removeEventListener('reset', resetHandler));
+		ctx.onTestFinished(() => {
+			observer.dispose();
+			form.remove();
+		});
+
+		await userEvent.click(resetButton);
+		await vi.waitFor(() => {
+			expect(formListener).toBeCalledWith({
+				type: 'reset',
+				target: form,
+			});
+		});
+	});
+
 	it('listens to submit event', async (ctx) => {
 		const observer = createGlobalFormsObserver();
 		const form = document.createElement('form');

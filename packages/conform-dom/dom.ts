@@ -261,13 +261,13 @@ export function createGlobalFormsObserver() {
 		});
 
 		document.addEventListener('input', handleInput);
-		document.addEventListener('reset', handleReset);
+		document.addEventListener('reset', handleReset, true);
 		document.addEventListener(CONFORM_INTERNAL_EVENT, handleInternal, true);
 		document.addEventListener('submit', handleSubmit, true);
 
 		return () => {
 			document.removeEventListener('input', handleInput);
-			document.removeEventListener('reset', handleReset);
+			document.removeEventListener('reset', handleReset, true);
 			document.removeEventListener(
 				CONFORM_INTERNAL_EVENT,
 				handleInternal,

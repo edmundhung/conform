@@ -737,11 +737,9 @@ export function useControl(options: ControlOptions = {}): Control<any> {
 	 * render just to clear stale state.
 	 *
 	 * A native form reset restores each descendant to its own default, which is
-	 * the override itself. The override is dropped as soon as the reset event is
-	 * dispatched instead, so the descendants re-render from the latest option
-	 * before the browser resets them and before any listener reads the form. If
-	 * a later handler cancels the reset, the override comes back unless
-	 * control.change() has replaced it since.
+	 * the override itself. Once the reset is done and was not canceled, the
+	 * override is dropped so the descendants re-render from the latest option,
+	 * unless control.change() has replaced it since the reset event.
 	 */
 	const defaultValue =
 		isStructuralControl &&
@@ -792,24 +790,24 @@ export function useControl(options: ControlOptions = {}): Control<any> {
 				return;
 			}
 
-			structuralOverrideRef.current = null;
-			flushSync(() => {
-				setStructuralOverride(null);
-			});
-
-			// Handlers after this one may still cancel the reset
+			// Any later handler may still cancel the reset, so wait until the
+			// event is done. This timer is set before the forms observer schedules
+			// its reset notification, so listeners read the rebuilt descendants.
 			setTimeout(() => {
-				if (event.defaultPrevented && structuralOverrideRef.current === null) {
-					structuralOverrideRef.current = override;
+				if (
+					!event.defaultPrevented &&
+					structuralOverrideRef.current === override
+				) {
+					structuralOverrideRef.current = null;
 					flushSync(() => {
-						setStructuralOverride(override);
+						setStructuralOverride(null);
 					});
 				}
 			});
 		};
 
-		// The reset event fires before the browser resets the form. Capturing on
-		// the window runs this first, before any handler can stop the event.
+		// Capturing on the window runs this before any other reset listener,
+		// including ones that stop the event.
 		window.addEventListener('reset', handleReset, true);
 
 		return () => {

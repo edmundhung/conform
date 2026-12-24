@@ -1240,29 +1240,40 @@ describe('future export: useControl', () => {
 		});
 
 		const screen = await render(<TestForm />);
-		const formElement = screen.container.querySelector('form');
+		const formElement = screen.container.querySelector('form')!;
 		const state = screen.getByLabelText('Profile state');
+		const draft = '{"name":"Draft","city":"Paris"}';
+		// Let deferred reset handling run before checking the outcome
+		const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 		await userEvent.click(screen.getByText('Change profile'));
-		await expect
-			.element(state)
-			.toHaveTextContent('{"name":"Draft","city":"Paris"}');
+		await expect.element(state).toHaveTextContent(draft);
 
-		// Canceled by a listener that runs after the control's
+		// A canceled reset leaves the fieldset untouched, even during dispatch
 		window.addEventListener('reset', cancelReset);
-		await userEvent.click(screen.getByText('Reset'));
-		// Let the deferred cancel check run before checking nothing changed
-		await new Promise((resolve) => setTimeout(resolve, 0));
-		await expect
-			.element(state)
-			.toHaveTextContent('{"name":"Draft","city":"Paris"}');
+		formElement.reset();
+		expect(new FormData(formElement).get('profile.city')).toBe('Paris');
+		await settle();
+		await expect.element(state).toHaveTextContent(draft);
 		await expect.element(formElement).toHaveFormValues({
 			'profile.name': 'Draft',
 			'profile.city': 'Paris',
 		});
 		window.removeEventListener('reset', cancelReset);
 
-		// Stopped before it reaches the window
+		// A canceled reset does not undo a later reset in the same task
+		window.addEventListener('reset', cancelReset, { once: true });
+		formElement.reset();
+		formElement.reset();
+		await settle();
+		await expect.element(state).toHaveTextContent('{"name":"Initial"}');
+		await expect.element(formElement).toHaveFormValues({
+			'profile.name': 'Initial',
+		});
+
+		// A reset stopped before it reaches the window still applies
+		await userEvent.click(screen.getByText('Change profile'));
+		await expect.element(state).toHaveTextContent(draft);
 		document.addEventListener('reset', stopReset);
 		await userEvent.click(screen.getByText('Reset'));
 		await expect.element(state).toHaveTextContent('{"name":"Initial"}');
