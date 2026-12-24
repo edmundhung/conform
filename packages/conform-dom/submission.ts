@@ -84,10 +84,7 @@ export function getSubmissionContext(
 	const state = body.get(STATE);
 
 	if (typeof intent !== 'string' && intent !== null) {
-		throw new ParseError(
-			'INVALID_INTENT',
-			`The input name "${INTENT}" and "${STATE}" are reserved by Conform. Please use another name for your input.`,
-		);
+		throw new ParseError('INVALID_INTENT', 'Unknown form control intent');
 	}
 
 	const context: SubmissionContext = {
