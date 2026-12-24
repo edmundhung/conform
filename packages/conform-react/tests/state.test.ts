@@ -2165,6 +2165,29 @@ test('getFieldset', () => {
 	expect(profileField.name).toBe('profile');
 });
 
+test('getFieldset reuses field metadata only within the same fieldset', () => {
+	const extendFieldMetadata = vi.fn(() => ({ label: 'Label' }));
+	const context = createContext({ constraint: { title: { minLength: 3 } } });
+	const fields = getFieldset(context, { extendFieldMetadata });
+
+	expect(extendFieldMetadata).not.toHaveBeenCalled();
+	const title = fields.title!;
+	expect(title.minLength).toBe(3);
+	expect(fields.title).toBe(title);
+	expect(extendFieldMetadata).toHaveBeenCalledTimes(1);
+	expect(fields.description).not.toBe(title);
+	expect(extendFieldMetadata).toHaveBeenCalledTimes(2);
+	expect(Object.keys(fields)).toEqual([]);
+
+	const next = getFieldset(
+		{ ...context, constraint: { title: { minLength: 5 } } },
+		{ extendFieldMetadata },
+	);
+	expect(next.title).not.toBe(title);
+	expect(next.title!.minLength).toBe(5);
+	expect(extendFieldMetadata).toHaveBeenCalledTimes(3);
+});
+
 test('getFieldList', () => {
 	const context = createContext({
 		state: initializeState({

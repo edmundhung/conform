@@ -954,18 +954,32 @@ export function getFieldset<
 		form?: BaseFormMetadata<ErrorShape, any> | undefined;
 	},
 ): Fieldset<FieldShape, ErrorShape, CustomFieldMetadata> {
+	const fields = new Map<
+		string,
+		FieldMetadata<unknown, ErrorShape, CustomFieldMetadata>
+	>();
+
 	return new Proxy({} as any, {
 		get(target, name, receiver) {
 			if (typeof name === 'string') {
+				const existing = fields.get(name);
+
+				if (existing) {
+					return existing;
+				}
+
 				options.form ??= getFormMetadata(context, {
 					extendFieldMetadata: options?.extendFieldMetadata,
 				});
 
-				return getField(context, {
+				const field = getField(context, {
 					name: appendPath(options?.name, name),
 					extendFieldMetadata: options.extendFieldMetadata,
 					form: options.form,
 				});
+
+				fields.set(name, field);
+				return field;
 			}
 
 			return Reflect.get(target, name, receiver);
