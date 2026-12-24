@@ -410,7 +410,7 @@ test('parse() rejects lists that skip indexes', () => {
 	).toThrowError('"answers[1]" is missing');
 });
 
-test('parse() ignores field names deeper or longer than the maximum', () => {
+test('parse() ignores field names that cannot be parsed', () => {
 	const longName = 'c'.repeat(MAX_NAME_LENGTH + 1);
 	const submission = parse(
 		createFormData([
@@ -424,6 +424,8 @@ test('parse() ignores field names deeper or longer than the maximum', () => {
 			// Deep enough to overflow the call stack when the payload is normalized
 			[Array(10_000).fill('b').join('.'), 'value'],
 			[longName, 'value'],
+			['items[4294967295]', 'value'],
+			['items[x]', 'value'],
 		]),
 		{
 			resolve() {
@@ -437,8 +439,8 @@ test('parse() ignores field names deeper or longer than the maximum', () => {
 		status: 'error',
 		initialValue: { title: 'Example' },
 	});
-	// Names longer than the maximum are left out of the fields too
-	expect(submission.reply().fields).not.toContain(longName);
+	// They are left out of the fields too, as a list intent parses them again
+	expect(submission.reply().fields).toEqual(['title']);
 });
 
 test('parse() rejects intent values nested deeper than the maximum depth', () => {
