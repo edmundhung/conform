@@ -16,7 +16,10 @@
 		"forceConsistentCasingInFileNames": true,
 		"baseUrl": ".",
 		"paths": {
-			"~/*": ["./app/*"]
+			"~/*": ["./app/*"],
+			// Use the playground's Yup 0.32 in `@conform-to/yup` types too, like
+			// an app does. The package itself is developed against Yup 1.x.
+			"yup": ["./node_modules/yup"]
 		},
 
 		// Remix takes care of building everything in `remix build`.
