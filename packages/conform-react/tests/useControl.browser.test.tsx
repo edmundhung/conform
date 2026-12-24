@@ -1202,7 +1202,7 @@ describe('future export: useControl', () => {
 		});
 	});
 
-	it('keeps a fieldset value when a native reset is canceled', async () => {
+	it('handles a native reset that other listeners cancel or stop', async (ctx) => {
 		function TestForm() {
 			const control = useControl({
 				defaultValue: { name: 'Initial' },
@@ -1212,7 +1212,7 @@ describe('future export: useControl', () => {
 			});
 
 			return (
-				<form onReset={(event) => event.preventDefault()}>
+				<Form>
 					<BaseControl
 						type="fieldset"
 						name="profile"
@@ -1225,13 +1225,19 @@ describe('future export: useControl', () => {
 					>
 						Change profile
 					</button>
-					<button type="reset">Reset</button>
 					<output aria-label="Profile state">
 						{JSON.stringify(control.payload)}
 					</output>
-				</form>
+				</Form>
 			);
 		}
+
+		const cancelReset = (event: Event) => event.preventDefault();
+		const stopReset = (event: Event) => event.stopPropagation();
+		ctx.onTestFinished(() => {
+			window.removeEventListener('reset', cancelReset);
+			document.removeEventListener('reset', stopReset);
+		});
 
 		const screen = await render(<TestForm />);
 		const formElement = screen.container.querySelector('form');
@@ -1242,8 +1248,10 @@ describe('future export: useControl', () => {
 			.element(state)
 			.toHaveTextContent('{"name":"Draft","city":"Paris"}');
 
+		// Canceled by a listener that runs after the control's
+		window.addEventListener('reset', cancelReset);
 		await userEvent.click(screen.getByText('Reset'));
-		// Let any deferred reset handling run before checking nothing changed
+		// Let the deferred cancel check run before checking nothing changed
 		await new Promise((resolve) => setTimeout(resolve, 0));
 		await expect
 			.element(state)
@@ -1251,6 +1259,15 @@ describe('future export: useControl', () => {
 		await expect.element(formElement).toHaveFormValues({
 			'profile.name': 'Draft',
 			'profile.city': 'Paris',
+		});
+		window.removeEventListener('reset', cancelReset);
+
+		// Stopped before it reaches the window
+		document.addEventListener('reset', stopReset);
+		await userEvent.click(screen.getByText('Reset'));
+		await expect.element(state).toHaveTextContent('{"name":"Initial"}');
+		await expect.element(formElement).toHaveFormValues({
+			'profile.name': 'Initial',
 		});
 	});
 

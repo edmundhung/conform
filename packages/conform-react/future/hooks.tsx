@@ -716,6 +716,8 @@ export function useControl(options: ControlOptions = {}): Control<any> {
 	const [structuralOverride, setStructuralOverride] = useState<{
 		value: unknown;
 	} | null>(null);
+	// Mirrors the override for the native reset listener, which runs outside render
+	const structuralOverrideRef = useRef(structuralOverride);
 	const hasInternalUpdateSinceChangeRef = useRef(false);
 	const isStructuralControl = isGlobalInstance(
 		inputRef.current,
@@ -735,9 +737,11 @@ export function useControl(options: ControlOptions = {}): Control<any> {
 	 * render just to clear stale state.
 	 *
 	 * A native form reset restores each descendant to its own default, which is
-	 * the override itself. The override is dropped while the reset event is
+	 * the override itself. The override is dropped as soon as the reset event is
 	 * dispatched instead, so the descendants re-render from the latest option
-	 * before the browser resets them and before any listener reads the form.
+	 * before the browser resets them and before any listener reads the form. If
+	 * a later handler cancels the reset, the override comes back unless
+	 * control.change() has replaced it since.
 	 */
 	const defaultValue =
 		isStructuralControl &&
@@ -778,24 +782,38 @@ export function useControl(options: ControlOptions = {}): Control<any> {
 	useEffect(() => {
 		const handleReset = (event: Event) => {
 			const input = inputRef.current;
+			const override = structuralOverrideRef.current;
 
 			if (
-				!event.defaultPrevented &&
-				input instanceof HTMLFieldSetElement &&
-				event.target === input.form
+				override === null ||
+				!(input instanceof HTMLFieldSetElement) ||
+				event.target !== input.form
 			) {
-				flushSync(() => {
-					setStructuralOverride(null);
-				});
+				return;
 			}
+
+			structuralOverrideRef.current = null;
+			flushSync(() => {
+				setStructuralOverride(null);
+			});
+
+			// Handlers after this one may still cancel the reset
+			setTimeout(() => {
+				if (event.defaultPrevented && structuralOverrideRef.current === null) {
+					structuralOverrideRef.current = override;
+					flushSync(() => {
+						setStructuralOverride(override);
+					});
+				}
+			});
 		};
 
-		// The reset event fires before the browser resets the form. Listening on
-		// the window runs this after form and document handlers that may cancel it.
-		window.addEventListener('reset', handleReset);
+		// The reset event fires before the browser resets the form. Capturing on
+		// the window runs this first, before any handler can stop the event.
+		window.addEventListener('reset', handleReset, true);
 
 		return () => {
-			window.removeEventListener('reset', handleReset);
+			window.removeEventListener('reset', handleReset, true);
 		};
 	}, []);
 
@@ -1022,10 +1040,13 @@ export function useControl(options: ControlOptions = {}): Control<any> {
 					// override before rendering its new value.
 					hasInternalUpdateSinceChangeRef.current = false;
 
+					// The wrapper distinguishes no override from null / undefined, and
+					// its fresh identity reactivates an identical previous value.
+					const override = { value: serializedValue };
+
+					structuralOverrideRef.current = override;
 					flushSync(() => {
-						// The wrapper distinguishes no override from null / undefined, and
-						// its fresh identity reactivates an identical previous value.
-						setStructuralOverride({ value: serializedValue });
+						setStructuralOverride(override);
 					});
 				}
 
