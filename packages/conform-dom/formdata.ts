@@ -533,8 +533,13 @@ export function setPathValue<T extends Record<string, any>>(
 				? pointer[currentSegment]
 				: undefined;
 
-			// A list is only kept for an index, as a key like `map` would hide its methods
-			if (Array.isArray(child) && isIndex) {
+			if (Array.isArray(child)) {
+				// A key like `map` would hide the list's methods, so the value is left
+				// unchanged. Nothing is written before this, as every parent already exists.
+				if (!isIndex) {
+					return target;
+				}
+
 				child = options.mutate ? child : child.slice();
 			} else if (isPlainObject(child)) {
 				child = options.mutate ? child : { ...child };

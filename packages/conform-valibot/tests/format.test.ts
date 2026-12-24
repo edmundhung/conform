@@ -284,4 +284,18 @@ describe('formatResult', () => {
 		expect(formatResult(result)).toEqual(expected);
 		expect(formatIssues(result.issues!)).toEqual(expected);
 	});
+
+	test('throws for errors at `__proto__`', () => {
+		// Record schemas skip `__proto__`, so the result is made by hand
+		const result = {
+			typed: false,
+			success: false,
+			output: {},
+			issues: [{ message: 'Invalid', path: [{ key: '__proto__' }] }],
+		} as unknown as v.SafeParseResult<v.GenericSchema>;
+		const message = 'Issues at "__proto__" are not supported';
+
+		expect(() => formatResult(result)).toThrow(message);
+		expect(() => formatIssues(result.issues!)).toThrow(message);
+	});
 });

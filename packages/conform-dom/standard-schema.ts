@@ -32,6 +32,12 @@ export function formatIssues(
 			error.formErrors ??= [];
 			error.formErrors.push(issue.message);
 		} else {
+			// `__proto__` can't be a field name, and setting it would change the
+			// prototype instead of adding an entry, so the issue would be lost
+			if (name === '__proto__') {
+				throw new Error('Issues at "__proto__" are not supported');
+			}
+
 			// Reads own keys only, so a name like `toString` doesn't pick up the built-in one
 			const messages = Object.prototype.hasOwnProperty.call(
 				error.fieldErrors,

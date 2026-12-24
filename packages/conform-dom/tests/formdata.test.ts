@@ -536,9 +536,9 @@ describe('setPathValue', () => {
 			{ toString: undefined },
 		);
 
-		// A key on a list replaces it with an object, like it does for a string
+		// A key on a list is left out, as it would hide the list's methods
 		expect(setPathValue({ items: ['a'] }, 'items.map', 'x')).toEqual({
-			items: { map: 'x' },
+			items: ['a'],
 		});
 		expect(setPathValue({ items: 'a' }, 'items.map', 'x')).toEqual({
 			items: { map: 'x' },
@@ -632,7 +632,7 @@ describe('parseSubmission', () => {
 			parseSubmission(new URLSearchParams('rows[0].tags[1]=x'), options)
 				.payload,
 		).toEqual({ rows: [{}] });
-		// A named key replaces a list with an object, so it can't add an index to the list
+		// A named key on a list is left out, without adding an index to the list
 		for (const name of ['items.1e8[1]', 'items.07[1]']) {
 			expect(
 				parseSubmission(
@@ -642,7 +642,7 @@ describe('parseSubmission', () => {
 					]),
 					options,
 				).payload,
-			).toEqual({ items: {} });
+			).toEqual({ items: ['a'] });
 		}
 		// Lists allowed to skip indexes are kept while they're within their limit
 		expect(
@@ -1178,7 +1178,16 @@ describe('parseSubmission', () => {
 		).toEqual({ toString: 'x', valueOf: 'y' });
 		expect(
 			parseSubmission(new URLSearchParams('items[0]=a&items.map=x')).payload,
-		).toEqual({ items: { map: 'x' } });
+		).toEqual({ items: ['a'] });
+		// The list is kept, so a skipped index is still reported
+		expect(() =>
+			parseSubmission(new URLSearchParams('items[0]=a&items[2]=c&items.map=x')),
+		).toThrowError(
+			expect.objectContaining({
+				name: 'ParseError',
+				code: 'MISSING_LIST_ITEM',
+			}),
+		);
 	});
 });
 
@@ -1535,6 +1544,12 @@ describe('report', () => {
 			formErrors: null,
 			fieldErrors: { toString: ['Too short', 'Invalid'] },
 		});
+		// Setting `__proto__` would lose the issue, so it throws instead
+		expect(() =>
+			report(submission, {
+				error: { issues: [{ message: 'Invalid', path: ['__proto__'] }] },
+			}),
+		).toThrow('Issues at "__proto__" are not supported');
 	});
 });
 
