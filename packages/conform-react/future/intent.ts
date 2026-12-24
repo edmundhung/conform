@@ -666,8 +666,13 @@ export function resolveSubmission<
 			targetValue,
 		};
 	} catch (error) {
-		// e.g. an intent that would leave a list missing an item
-		if (isParseError(error)) {
+		// e.g. an intent that would leave a list missing an item. An error from a
+		// custom handler is left as is, as it may come from a bug in the app.
+		if (
+			isParseError(error) ||
+			handlers[intent.type] !==
+				defaultIntentHandlers[intent.type as keyof DefaultIntentHandlers]
+		) {
 			throw error;
 		}
 

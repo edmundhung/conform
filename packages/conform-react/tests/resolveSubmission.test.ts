@@ -126,6 +126,33 @@ test('resolveSubmission throws a ParseError for an invalid form intent', () => {
 	}
 });
 
+test('resolveSubmission keeps errors from custom intent handlers', () => {
+	const appError = new Error('Something went wrong');
+
+	try {
+		resolveSubmission(
+			{
+				intent: 'fail()',
+				payload: { email: 'test@example.com' },
+				fields: ['email'],
+			},
+			{
+				handlers: {
+					fail: {
+						parse: () => undefined,
+						resolve() {
+							throw appError;
+						},
+					},
+				},
+			},
+		);
+		expect.unreachable();
+	} catch (error) {
+		expect(error).toBe(appError);
+	}
+});
+
 test('resolveSubmission rejects intents that make a list skip indexes', () => {
 	const submission = (intent: string | null, items: string[] = ['a']) => ({
 		intent,
