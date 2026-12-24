@@ -193,14 +193,12 @@ export function getValibotConstraint<
 			}
 		} else if (schema.type === 'enum') {
 			// @ts-expect-error
-			constraint.pattern = Object.entries(schema.enum)
-				.map(([, option]) =>
+			constraint.pattern = schema.options
+				.map((option: string | number) =>
 					// To escape unsafe characters on regex
-					typeof option === 'string'
-						? option
-								.replace(/[|\\{}()[\]^$+*?.]/g, '\\$&')
-								.replace(/-/g, '\\x2d')
-						: option,
+					String(option)
+						.replace(/[|\\{}()[\]^$+*?.]/g, '\\$&')
+						.replace(/-/g, '\\x2d'),
 				)
 				.join('|');
 		} else if (schema.type === 'tuple' || schema.type === 'tuple_with_rest') {
