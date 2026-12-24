@@ -109,6 +109,7 @@ test('resolveSubmission throws a ParseError for an invalid form intent', () => {
 		// The handler rejects the arguments
 		'update({"name":"email"})',
 		'submit({"name":"email"})',
+		'submit("delete",1)',
 		// The intent fails while it is applied
 		'update({"name":"a[","value":"x"})',
 		'insert({"name":"email"})',

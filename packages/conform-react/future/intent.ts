@@ -310,8 +310,10 @@ export function updateListKeys(
 }
 
 export const submit = defineIntent<SubmitIntent>({
-	parse(value) {
-		if (!isOptional(value, isString)) {
+	parse(...args) {
+		const [value] = args;
+
+		if (args.length > 1 || !isOptional(value, isString)) {
 			throw new Error('Invalid submit intent arguments');
 		}
 
