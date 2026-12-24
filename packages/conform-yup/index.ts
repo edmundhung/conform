@@ -41,13 +41,14 @@ export function parseWithYup<Schema extends yup.AnyObjectSchema>(
 					: config.schema;
 			const resolveData = (value: yup.InferType<Schema>) => ({ value });
 			const resolveError = (error: unknown) => {
-				// Checks the error's name and shape instead of its class, so errors
-				// from another copy of Yup are recognized too. With `abortEarly: false`,
+				// An error from another copy of Yup fails `instanceof`, so it is
+				// recognized by its name and shape instead. With `abortEarly: false`,
 				// Yup lists every failed test in `inner`.
 				if (
-					yup.ValidationError.isError(error) &&
-					Array.isArray(error.inner) &&
-					error.inner.length > 0
+					error instanceof yup.ValidationError ||
+					(yup.ValidationError.isError(error) &&
+						Array.isArray(error.inner) &&
+						error.inner.length > 0)
 				) {
 					return {
 						error: error.inner.reduce<Record<string, string[]>>((result, e) => {
