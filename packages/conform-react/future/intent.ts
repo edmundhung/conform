@@ -180,46 +180,6 @@ export function deserializeIntent(
 	};
 }
 
-/**
- * Parses the intent value with the given handlers. Throws if it's a form intent
- * that can't be parsed, e.g. its type isn't registered or its arguments are malformed.
- */
-function parseIntentOrThrow<
-	Handlers extends Record<string, IntentHandler<any, any>>,
->(
-	intentValue: string | null,
-	options: {
-		handlers: Handlers;
-	},
-):
-	| FormIntent<Record<string, any>, Handlers>
-	| { type: 'submit'; payload: string | undefined } {
-	if (intentValue === null) {
-		return { type: 'submit', payload: undefined };
-	}
-
-	const transportIntent = deserializeIntent(intentValue);
-
-	if (!transportIntent) {
-		return { type: 'submit', payload: intentValue };
-	}
-
-	const handler = options.handlers[transportIntent.type];
-
-	if (!handler) {
-		throw new Error(
-			"The intent type isn't registered. Pass its handler with `options.handlers`.",
-		);
-	}
-
-	const payload = handler.parse(...transportIntent.args);
-
-	return {
-		type: transportIntent.type,
-		payload,
-	} as any;
-}
-
 export function parseIntent<
 	Handlers extends Record<string, IntentHandler<any, any>>,
 >(
@@ -231,8 +191,35 @@ export function parseIntent<
 	| FormIntent<Record<string, any>, Handlers>
 	| { type: 'submit'; payload: string | undefined }
 	| undefined {
+	if (intentValue === null) {
+		return { type: 'submit', payload: undefined };
+	}
+
+	let transportIntent: TransportIntent | undefined;
+
 	try {
-		return parseIntentOrThrow(intentValue, options);
+		transportIntent = deserializeIntent(intentValue);
+	} catch {
+		return undefined;
+	}
+
+	if (!transportIntent) {
+		return { type: 'submit', payload: intentValue };
+	}
+
+	const handler = options.handlers[transportIntent.type];
+
+	if (!handler) {
+		return undefined;
+	}
+
+	try {
+		const payload = handler.parse(...transportIntent.args);
+
+		return {
+			type: transportIntent.type,
+			payload,
+		} as any;
 	} catch {
 		return undefined;
 	}
@@ -661,9 +648,13 @@ export function resolveSubmission<
 		defaultIntentHandlers,
 		options?.handlers,
 	);
+	const intent = parseIntent(submission.intent, { handlers });
+
+	if (!intent) {
+		throw new ParseError('INVALID_INTENT', 'Invalid form intent');
+	}
 
 	try {
-		const intent = parseIntentOrThrow(submission.intent, { handlers });
 		const targetValue = resolveIntent(submission, {
 			handlers,
 			intent,
