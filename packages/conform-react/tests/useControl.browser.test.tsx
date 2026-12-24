@@ -1357,9 +1357,10 @@ describe('future export: useControl', () => {
 		});
 	});
 
-	it('keeps a fieldset draft that moves to another form during a reset', async () => {
+	it('keeps a fieldset draft that is moved or replaced during a reset', async () => {
 		function TestForm() {
 			const [formId, setFormId] = useState('first');
+			const [key, setKey] = useState(0);
 			const control = useControl({
 				defaultValue: { name: 'Initial' },
 				parse(payload) {
@@ -1372,6 +1373,7 @@ describe('future export: useControl', () => {
 					<form id="first" />
 					<form id="second" />
 					<BaseControl
+						key={key}
 						type="fieldset"
 						name="profile"
 						form={formId}
@@ -1393,6 +1395,15 @@ describe('future export: useControl', () => {
 					>
 						Reset and move
 					</button>
+					<button
+						type="button"
+						onClick={() => {
+							document.forms.namedItem('second')?.reset();
+							flushSync(() => setKey((key) => key + 1));
+						}}
+					>
+						Reset and replace
+					</button>
 					<output aria-label="Profile state">
 						{JSON.stringify(control.payload)}
 					</output>
@@ -1407,14 +1418,24 @@ describe('future export: useControl', () => {
 		await userEvent.click(screen.getByText('Change profile'));
 		await expect.element(state).toHaveTextContent(draft);
 
-		await userEvent.click(screen.getByText('Reset and move'));
 		// Let deferred reset handling run before checking the draft is kept
-		await new Promise((resolve) => setTimeout(resolve, 0));
-		await expect.element(state).toHaveTextContent(draft);
+		const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 		// The inputs join the form through the form attribute, which FormData includes
-		expect(
-			Object.fromEntries(new FormData(document.forms.namedItem('second')!)),
-		).toEqual({
+		const getSecondFormValues = () =>
+			Object.fromEntries(new FormData(document.forms.namedItem('second')!));
+
+		await userEvent.click(screen.getByText('Reset and move'));
+		await settle();
+		await expect.element(state).toHaveTextContent(draft);
+		expect(getSecondFormValues()).toEqual({
+			'profile.name': 'Draft',
+			'profile.city': 'Paris',
+		});
+
+		await userEvent.click(screen.getByText('Reset and replace'));
+		await settle();
+		await expect.element(state).toHaveTextContent(draft);
+		expect(getSecondFormValues()).toEqual({
 			'profile.name': 'Draft',
 			'profile.city': 'Paris',
 		});

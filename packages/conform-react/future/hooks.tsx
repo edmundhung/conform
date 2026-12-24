@@ -818,14 +818,14 @@ export function useControl(options: ControlOptions = {}): Control<any> {
 			// Any later handler may still cancel the reset, so wait until the
 			// event is done. This timer is set before the forms observer schedules
 			// its reset notification, so listeners read the rebuilt descendants.
+			// Skip it if control.change() replaced the override, or the fieldset
+			// was replaced or moved to another form in the meantime.
 			scheduleResetUpdate(() => {
-				const current = inputRef.current;
-
 				if (
 					!event.defaultPrevented &&
 					structuralOverrideRef.current === override &&
-					current instanceof HTMLFieldSetElement &&
-					current.form === form
+					inputRef.current === input &&
+					input.form === form
 				) {
 					structuralOverrideRef.current = null;
 					setStructuralOverride(null);
