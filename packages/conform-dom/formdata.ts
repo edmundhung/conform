@@ -922,7 +922,7 @@ export function report<ErrorShape>(
 	if (options.error == null) {
 		error = options.error;
 	} else if ('issues' in options.error) {
-		error = formatIssues(options.error.issues ?? []);
+		error = formatIssues(options.error.issues ?? [], submission.payload);
 	} else {
 		error = normalizeFormError(options.error);
 	}
