@@ -369,6 +369,7 @@ export function enableTypeCoercion<Schema extends ZodTypeAny>(
 			items: def.items.map((item: ZodTypeAny) =>
 				enableTypeCoercion(item, options),
 			),
+			rest: def.rest && enableTypeCoercion(def.rest, options),
 		});
 	} else if (def.typeName === 'ZodNullable') {
 		schema = new ZodNullable({

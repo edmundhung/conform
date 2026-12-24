@@ -462,6 +462,7 @@ function coerceType(type: $ZodType, options: CoerceTypeOptions): $ZodType {
 		schema = new constr({
 			...def,
 			items: def.items.map((item: $ZodType) => coerceType(item, options)),
+			rest: def.rest && coerceType(def.rest, options),
 		});
 	} else if (def.type === 'nullable') {
 		schema = new constr({
