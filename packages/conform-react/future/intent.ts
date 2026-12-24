@@ -12,6 +12,8 @@ import {
 	getRelativePath,
 	checkMissingItems,
 	isPathPrefix,
+	isParseError,
+	ParseError,
 } from '@conform-to/dom/future';
 import {
 	getPathArray,
@@ -178,6 +180,46 @@ export function deserializeIntent(
 	};
 }
 
+/**
+ * Parses the intent value with the given handlers. Throws if it's a form intent
+ * that can't be parsed, e.g. its type isn't registered or its arguments are malformed.
+ */
+function parseIntentOrThrow<
+	Handlers extends Record<string, IntentHandler<any, any>>,
+>(
+	intentValue: string | null,
+	options: {
+		handlers: Handlers;
+	},
+):
+	| FormIntent<Record<string, any>, Handlers>
+	| { type: 'submit'; payload: string | undefined } {
+	if (intentValue === null) {
+		return { type: 'submit', payload: undefined };
+	}
+
+	const transportIntent = deserializeIntent(intentValue);
+
+	if (!transportIntent) {
+		return { type: 'submit', payload: intentValue };
+	}
+
+	const handler = options.handlers[transportIntent.type];
+
+	if (!handler) {
+		throw new Error(
+			"The intent type isn't registered. Pass its handler with `options.handlers`.",
+		);
+	}
+
+	const payload = handler.parse(...transportIntent.args);
+
+	return {
+		type: transportIntent.type,
+		payload,
+	} as any;
+}
+
 export function parseIntent<
 	Handlers extends Record<string, IntentHandler<any, any>>,
 >(
@@ -189,35 +231,8 @@ export function parseIntent<
 	| FormIntent<Record<string, any>, Handlers>
 	| { type: 'submit'; payload: string | undefined }
 	| undefined {
-	if (intentValue === null) {
-		return { type: 'submit', payload: undefined };
-	}
-
-	let transportIntent: TransportIntent | undefined;
-
 	try {
-		transportIntent = deserializeIntent(intentValue);
-	} catch {
-		return undefined;
-	}
-
-	if (!transportIntent) {
-		return { type: 'submit', payload: intentValue };
-	}
-
-	const handler = options.handlers[transportIntent.type];
-
-	if (!handler) {
-		return undefined;
-	}
-
-	try {
-		const payload = handler.parse(...transportIntent.args);
-
-		return {
-			type: transportIntent.type,
-			payload,
-		} as any;
+		return parseIntentOrThrow(intentValue, options);
 	} catch {
 		return undefined;
 	}
@@ -625,6 +640,7 @@ export const defaultIntentHandlers: DefaultIntentHandlers = {
 
 /**
  * Parses and resolves a submission payload using the default form intent handlers.
+ * Throws a `ParseError` if the form intent is invalid.
  *
  * See https://conform.guide/api/react/future/resolveSubmission
  */
@@ -638,23 +654,35 @@ export function resolveSubmission<
 ): {
 	intent:
 		| FormIntent<Record<string, any>, DefaultIntentHandlers & IntentHandlers>
-		| { type: 'submit'; payload: string | undefined }
-		| undefined;
+		| { type: 'submit'; payload: string | undefined };
 	targetValue: Record<string, FormValue> | undefined;
 } {
 	const handlers = mergeIntentHandlers(
 		defaultIntentHandlers,
 		options?.handlers,
 	);
-	const intent = parseIntent(submission.intent, { handlers });
-	const targetValue = resolveIntent(submission, {
-		handlers,
-		intent,
-		allowMissingItems: options?.allowMissingItems,
-	});
 
-	return {
-		intent,
-		targetValue,
-	};
+	try {
+		const intent = parseIntentOrThrow(submission.intent, { handlers });
+		const targetValue = resolveIntent(submission, {
+			handlers,
+			intent,
+			allowMissingItems: options?.allowMissingItems,
+		});
+
+		return {
+			intent,
+			targetValue,
+		};
+	} catch (error) {
+		// e.g. an intent that would leave a list missing an item
+		if (isParseError(error)) {
+			throw error;
+		}
+
+		throw new ParseError(
+			'INVALID_INTENT',
+			error instanceof Error ? error.message : String(error),
+		);
+	}
 }
