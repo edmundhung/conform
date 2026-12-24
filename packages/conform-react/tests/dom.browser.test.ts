@@ -7,6 +7,8 @@ import {
 	deriveDefaultPayload,
 	updateFormValue,
 	createIntentDispatcher,
+	preserveInputs,
+	cleanupPreservedInputs,
 } from '../future/dom';
 
 test('getFormElement', () => {
@@ -369,6 +371,31 @@ test('updateFormValue', () => {
 	expect(checkbox.checked).toBe(false);
 	expect(textarea.value).toBe('');
 	expect(select.value).toBe('');
+});
+
+test('restores selections by the first preserved option with each value', () => {
+	const form = document.createElement('form');
+	const boundary = document.createElement('fieldset');
+	const select = document.createElement('select');
+	select.multiple = true;
+	select.name = 'colors';
+	select.append(
+		new Option('Red', 'red'),
+		new Option('Also red', 'red', false, true),
+		new Option('Blue', 'blue', false, true),
+	);
+	boundary.append(select);
+	form.append(boundary);
+	preserveInputs([select], form);
+
+	select.replaceChildren(
+		new Option('Blue', 'blue'),
+		new Option('Green', 'green', false, true),
+		new Option('Red', 'red', false, true),
+	);
+	cleanupPreservedInputs(boundary, form);
+
+	expect(new FormData(form).getAll('colors')).toEqual(['blue']);
 });
 
 test('createIntentDispatcher', () => {

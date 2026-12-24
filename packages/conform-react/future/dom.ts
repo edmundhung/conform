@@ -398,11 +398,16 @@ export function cleanupPreservedInputs(
 				input instanceof HTMLSelectElement &&
 				persisted instanceof HTMLSelectElement
 			) {
+				const selectedByValue = new Map<string, boolean>();
+
+				for (const option of persisted.options) {
+					if (!selectedByValue.has(option.value)) {
+						selectedByValue.set(option.value, option.selected);
+					}
+				}
+
 				for (const option of input.options) {
-					const persistedOption = Array.from(persisted.options).find(
-						(o) => o.value === option.value,
-					);
-					option.selected = persistedOption?.selected ?? false;
+					option.selected = selectedByValue.get(option.value) ?? false;
 				}
 			} else if (
 				input instanceof HTMLTextAreaElement &&
