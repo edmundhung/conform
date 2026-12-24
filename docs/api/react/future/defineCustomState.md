@@ -25,6 +25,8 @@ Custom state is updated as part of the same transition as Conform's built-in sta
 
 An object that defines the initial value and how it changes in response to form transitions.
 
+Treat state as immutable. Return the existing value when nothing changes. When updating an object or array, return a new one instead of modifying the original.
+
 ### `definition.initialize()`
 
 Returns the initial state value. This method is required, and its return value is used to infer the state type.

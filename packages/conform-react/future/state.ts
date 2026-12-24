@@ -1149,7 +1149,7 @@ export function updateCustomState<
 		return state;
 	}
 
-	return Object.fromEntries(
+	const updates = Object.fromEntries(
 		Object.entries(options.handlers).map(([key, handler]) => {
 			let nextState = state[key];
 
@@ -1178,4 +1178,6 @@ export function updateCustomState<
 			return [key, nextState];
 		}),
 	) as FormCustomState<CustomStateHandlers>;
+
+	return merge<typeof state>(state, updates);
 }
