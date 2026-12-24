@@ -1207,8 +1207,8 @@ importers:
         specifier: ^18.2.0
         version: 18.3.1(react@18.3.1)
       yup:
-        specifier: ^0.32.11
-        version: 0.32.11
+        specifier: ^1.7.1
+        version: 1.7.1
       zod:
         specifier: ^3.25.75
         version: 3.25.76
