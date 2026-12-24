@@ -367,9 +367,12 @@ export function configureForms<
 			options = schemaOrOptions;
 		}
 
-		const constraint =
-			options.constraint ??
-			(schema ? globalConfig.getConstraints?.(schema) : undefined);
+		const constraint = useMemo(
+			() =>
+				options.constraint ??
+				(schema ? globalConfig.getConstraints?.(schema) : undefined),
+			[options.constraint, schema],
+		);
 		const optionsRef = useLatest(options);
 		const serialize = useMemo(
 			() => resolveSerialize(options.serialize, globalSerialize),
