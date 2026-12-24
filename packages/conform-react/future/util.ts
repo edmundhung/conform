@@ -262,18 +262,6 @@ export function transformKeys<Value>(
 	return result;
 }
 
-/**
- * Appends item to array only if not already present.
- * Returns original array if item exists, new array if added.
- */
-export function appendUniqueItem<Item>(list: Array<Item>, item: Item) {
-	if (list.includes(item)) {
-		return list;
-	}
-
-	return list.concat(item);
-}
-
 export function generateUniqueKey() {
 	return Math.trunc(Date.now() * Math.random()).toString(36);
 }

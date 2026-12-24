@@ -31,11 +31,7 @@ import {
 	useLayoutEffect,
 	forwardRef,
 } from 'react';
-import {
-	appendUniqueItem,
-	resolveDefaultValue,
-	resolveValidateResult,
-} from './util';
+import { resolveDefaultValue, resolveValidateResult } from './util';
 import { getApplyStatus, initializeState, updateState } from './state';
 import type {
 	FormContext,
@@ -491,13 +487,16 @@ export function useConform<
 				});
 
 				// Patch missing fields in the submission object
+				const fieldNames = new Set(submission.fields);
+
 				for (const element of formElement.elements) {
 					if (isFieldElement(element) && element.name) {
-						submission.fields = appendUniqueItem(
-							submission.fields,
-							element.name,
-						);
+						fieldNames.add(element.name);
 					}
+				}
+
+				if (fieldNames.size !== submission.fields.length) {
+					submission.fields = Array.from(fieldNames);
 				}
 
 				// Override submission value if the pending value is not applied yet (i.e. batch updates)

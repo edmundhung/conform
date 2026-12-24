@@ -13,7 +13,6 @@ import {
 	resolveStandardSchemaResult,
 	merge,
 	transformKeys,
-	appendUniqueItem,
 	generateUniqueKey,
 } from '../future/util';
 import type { FormError } from '@conform-to/dom/future';
@@ -325,24 +324,6 @@ test('transformKeys', () => {
 		'items[2].name': 'Bob',
 		other: 'value',
 	});
-});
-
-test('appendUniqueItem', () => {
-	const list = ['a', 'b', 'c'];
-
-	// Test adding new item
-	const result1 = appendUniqueItem(list, 'd');
-	expect(result1).toEqual(['a', 'b', 'c', 'd']);
-	expect(result1).not.toBe(list); // Different reference
-
-	// Test adding existing item
-	const result2 = appendUniqueItem(list, 'b');
-	expect(result2).toBe(list); // Same reference
-	expect(result2).toEqual(['a', 'b', 'c']);
-
-	// Test with empty list
-	const result3 = appendUniqueItem([], 'first');
-	expect(result3).toEqual(['first']);
 });
 
 test('generateUniqueKey', () => {
