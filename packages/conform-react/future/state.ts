@@ -260,7 +260,7 @@ export function invalidateState<
 		return state;
 	}
 
-	let changedNames: string[] = [];
+	const changedPaths: Array<Array<string | number>> = [];
 	const stack: Array<{
 		previousValue: unknown;
 		nextValue: unknown;
@@ -275,14 +275,6 @@ export function invalidateState<
 		}
 
 		if (Object.is(current.previousValue, current.nextValue)) {
-			continue;
-		}
-
-		if (
-			Array.isArray(current.previousValue) &&
-			Array.isArray(current.nextValue)
-		) {
-			changedNames = changedNames.concat(current.name);
 			continue;
 		}
 
@@ -304,72 +296,34 @@ export function invalidateState<
 			continue;
 		}
 
-		const basePath = parsePath(current.name);
-
-		if (
-			changedNames.some(
-				(existingName) =>
-					getRelativePath(current.name, parsePath(existingName)) !== null,
-			)
-		) {
-			continue;
-		}
-
-		changedNames = changedNames
-			.filter(
-				(existingName) => getRelativePath(existingName, basePath) === null,
-			)
-			.concat(current.name);
+		changedPaths.push(parsePath(current.name));
 	}
 
-	const basePaths = changedNames.map(parsePath);
-
-	if (basePaths.length === 0) {
+	if (changedPaths.length === 0) {
 		return state;
 	}
 
-	let listKeys = state.listKeys;
-	let touchedFields = state.touchedFields;
+	function isUnchanged(name: string) {
+		const path = parsePath(name);
 
-	if (Object.keys(state.listKeys).length > 0) {
-		let changed = false;
-
-		const entries = Object.entries(state.listKeys).filter(([name]) => {
-			const keep = !basePaths.some(
-				(basePath) => getRelativePath(name, basePath) !== null,
-			);
-
-			changed ||= !keep;
-
-			return keep;
-		});
-
-		if (changed) {
-			listKeys = Object.fromEntries(entries);
-		}
+		return !changedPaths.some(
+			(basePath) => getRelativePath(path, basePath) !== null,
+		);
 	}
 
-	if (state.touchedFields.length > 0) {
-		let changed = false;
-
-		const nextTouchedFields = state.touchedFields.filter((name) => {
-			const keep = !basePaths.some(
-				(basePath) => getRelativePath(name, basePath) !== null,
-			);
-
-			changed ||= !keep;
-
-			return keep;
-		});
-
-		if (changed) {
-			touchedFields = nextTouchedFields;
-		}
-	}
+	const entries = Object.entries(state.listKeys);
+	const listKeys = entries.filter(([name]) => isUnchanged(name));
+	const touchedFields = state.touchedFields.filter(isUnchanged);
 
 	return merge(state, {
-		listKeys,
-		touchedFields,
+		listKeys:
+			listKeys.length === entries.length
+				? state.listKeys
+				: Object.fromEntries(listKeys),
+		touchedFields:
+			touchedFields.length === state.touchedFields.length
+				? state.touchedFields
+				: touchedFields,
 	});
 }
 

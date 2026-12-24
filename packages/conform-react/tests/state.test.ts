@@ -18,6 +18,7 @@ import {
 	isValid,
 	getListKey,
 	initializeState,
+	invalidateState,
 	isTouched,
 	updateState,
 	isDefaultChecked,
@@ -830,6 +831,44 @@ describe('form state', () => {
 		expect(getErrors(context.state, 'password')).toEqual([
 			'Password is required',
 		]);
+	});
+
+	test('invalidateState only clears state at or below changed paths', () => {
+		const state = {
+			...initializeState(),
+			listKeys: {
+				'profile.tags': ['one'],
+				'profile.tags[0].labels': ['two'],
+				'profile.tagsExtra': ['three'],
+			},
+			touchedFields: [
+				'',
+				'profile',
+				'profile.name',
+				'profile.tags',
+				'profile.tags[0]',
+				'profile.tagsExtra[0]',
+				'address.city',
+			],
+		};
+		const previous = {
+			profile: { name: 'Jane', tags: [{ labels: ['A'] }], tagsExtra: ['B'] },
+			address: { city: 'London' },
+		};
+		const next = {
+			profile: { ...previous.profile, name: 'John', tags: [] },
+		};
+		const result = invalidateState(state, previous, next);
+
+		expect(result.listKeys).toEqual({ 'profile.tagsExtra': ['three'] });
+		expect(result.touchedFields).toEqual([
+			'',
+			'profile',
+			'profile.tagsExtra[0]',
+		]);
+		expect(invalidateState(state, previous, { ...previous, note: 'new' })).toBe(
+			state,
+		);
 	});
 
 	test('resolve handlers invalidate stale touched fields when list shape changes', () => {
