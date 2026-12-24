@@ -1095,14 +1095,16 @@ describe('future export: useControl', () => {
 			);
 		}
 
-		const screen = render(<TestForm defaultValue={{ name: 'Initial' }} />);
+		const screen = await render(
+			<TestForm defaultValue={{ name: 'Initial' }} />,
+		);
 		const formElement = screen.container.querySelector('form');
 		const state = screen.getByLabelText('Profile state');
 
 		await userEvent.click(screen.getByText('Change profile'));
 		await expect.element(state).toHaveTextContent('{"name":"Draft"}');
 
-		screen.rerender(<TestForm defaultValue={{ name: 'Updated' }} />);
+		await screen.rerender(<TestForm defaultValue={{ name: 'Updated' }} />);
 		await expect.element(state).toHaveTextContent('{"name":"Draft"}');
 
 		await userEvent.click(screen.getByText('Reset'));
