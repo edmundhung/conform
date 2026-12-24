@@ -185,19 +185,29 @@ function withCoercion(
 	options: EnableTypeCoercionOptions,
 ): AnySchema {
 	if (!options.structural) {
-		const [firstTransform] = schema.transforms;
+		const [firstTransform, ...laterTransforms] = schema.transforms;
 		const coercion =
 			firstTransform !== undefined
 				? coercionTransforms.get(firstTransform)
 				: undefined;
 
-		if (!fn || coercion?.options === options) {
+		if (coercion?.options === options || (!fn && !coercion)) {
 			return schema;
 		}
 
-		// Replace the coercion added by another configuration
-		const transforms = coercion?.transforms ?? schema.transforms;
+		// Replace the coercion added by another configuration, but keep the
+		// transforms added after it
+		const transforms = coercion
+			? [...coercion.transforms, ...laterTransforms]
+			: schema.transforms;
 		const next = schema.clone();
+
+		if (!fn) {
+			next.transforms = transforms;
+
+			return next;
+		}
+
 		const transform: AnySchema['transforms'][number] = function (
 			value,
 			originalValue,

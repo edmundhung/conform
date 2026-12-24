@@ -620,6 +620,27 @@ describe('coercion', () => {
 			expect(coerced.validateSync('3')).toBe(3);
 			expect(coerceDoubled(coerced).validateSync('2')).toBe(4);
 			expect(() => coerceDoubled(coerced).validateSync('3')).toThrow();
+
+			// transforms added after the coercion are kept
+			expect(
+				coerceDoubled(coerced.transform((value) => value + 1)).validateSync(
+					'2',
+				),
+			).toBe(5);
+
+			// the default coercion of an object drops another configuration's
+			const { coerceFormValue: coerceCustom } = configureCoercion({
+				customize: (schema) =>
+					schema.type === 'object' ? () => ({ name: 'custom' }) : null,
+			});
+			const custom = coerceCustom(yup.object({ name: yup.string() }));
+
+			expect(custom.validateSync({ name: 'text' })).toEqual({
+				name: 'custom',
+			});
+			expect(coerceFormValue(custom).validateSync({ name: 'text' })).toEqual({
+				name: 'text',
+			});
 		});
 
 		test('stripEmptyString', () => {
