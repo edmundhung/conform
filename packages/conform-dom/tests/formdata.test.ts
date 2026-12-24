@@ -1432,6 +1432,24 @@ describe('report', () => {
 				'items[0].name': ['Required'],
 			},
 		});
+
+		// e.g. a list item added on the server
+		expect(
+			report(
+				{ ...submission, payload: {} },
+				{
+					error: {
+						issues: [{ path: ['items', '0', 'name'], message: 'Required' }],
+					},
+					targetValue: { items: [{ name: '' }] },
+				},
+			).error,
+		).toEqual({
+			formErrors: null,
+			fieldErrors: {
+				'items[0].name': ['Required'],
+			},
+		});
 	});
 
 	it('supports explicit error payloads', () => {

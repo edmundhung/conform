@@ -49,12 +49,15 @@ export function formatIssues(
 						? Number(key)
 						: key;
 
-				value =
-					typeof value === 'object' &&
-					value !== null &&
-					Object.prototype.hasOwnProperty.call(value, path)
+				if (Array.isArray(value) || isPlainObject(value)) {
+					value = Object.prototype.hasOwnProperty.call(value, path)
 						? (value as Record<string | number, unknown>)[path]
 						: undefined;
+				} else if (typeof path !== 'number') {
+					value = undefined;
+				}
+				// Otherwise the value is a single item of a list, e.g. `'a'` validated
+				// as `[['a']]`, so it is kept for the next index
 
 				return path;
 			}) ?? [];

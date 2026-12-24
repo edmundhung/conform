@@ -922,7 +922,12 @@ export function report<ErrorShape>(
 	if (options.error == null) {
 		error = options.error;
 	} else if ('issues' in options.error) {
-		error = formatIssues(options.error.issues ?? [], submission.payload);
+		// The issues may come from validating the target value, e.g. after
+		// applying an intent on the server
+		error = formatIssues(
+			options.error.issues ?? [],
+			options.targetValue ?? submission.payload,
+		);
 	} else {
 		error = normalizeFormError(options.error);
 	}
