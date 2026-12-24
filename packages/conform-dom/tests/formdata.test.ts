@@ -259,6 +259,12 @@ test('getPathValue', () => {
 	expect(getPathValue(target, 'baz')).toBe(undefined);
 	expect(getPathValue(target, ['bar', 0, 'baz'])).toBe(undefined);
 
+	// Indexes use brackets, so a number after a dot is a key, which a list doesn't have
+	expect(getPathValue(target, 'foo.bar.0')).toBe(undefined);
+	expect(getPathValue(target, ['foo', 'bar', '0'])).toBe(undefined);
+	expect(getPathValue(target, 'foo.bar.length')).toBe(undefined);
+	expect(getPathValue({ foo: { '0': 'a' } }, 'foo.0')).toBe('a');
+
 	expect(() => getPathValue(target, 'foo.bar[]')).toThrowError();
 });
 

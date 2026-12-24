@@ -608,6 +608,9 @@ export function getPathValue(
 
 		if (
 			pointer == null ||
+			// Indexes use brackets, so a key like `items.0` or `items.length` finds
+			// nothing on a list, the same as when setting a value
+			(Array.isArray(pointer) && typeof segment !== 'number') ||
 			!Object.prototype.hasOwnProperty.call(pointer, segment)
 		) {
 			return undefined;
