@@ -118,6 +118,18 @@ test('resolveSubmission throws a ParseError for an invalid form intent', () => {
 		);
 	}
 
+	// The destination is a key on a list, which can't be set, so the intent fails
+	// instead of only clearing the source
+	expect(() =>
+		resolveSubmission({
+			intent: 'insert({"name":"items.tags","from":"email"})',
+			payload: { email: 'test@example.com', items: ['a'] },
+			fields: ['email', 'items[0]'],
+		}),
+	).toThrowError(
+		expect.objectContaining({ name: 'ParseError', code: 'INVALID_INTENT' }),
+	);
+
 	try {
 		resolve('unknown()')();
 		expect.unreachable();

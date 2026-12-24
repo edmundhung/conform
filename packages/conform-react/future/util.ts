@@ -96,7 +96,16 @@ export function updatePathValue<Data>(
 		return value;
 	}
 
-	return setPathValue(data, parsePath(name), value);
+	const result = setPathValue(data, parsePath(name), value);
+
+	// setPathValue returns a copy whenever it writes, and the same object when it
+	// leaves out a key on a list, e.g. `items.map`. Throw instead, so an intent
+	// that changes several fields is never applied halfway.
+	if (result === data) {
+		throw new Error(`Cannot set "${name}", as it is a key on a list`);
+	}
+
+	return result;
 }
 
 /**
