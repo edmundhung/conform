@@ -159,17 +159,22 @@ describe('conform-yup', () => {
 	});
 
 	test('parseWithYup re-throws other errors named ValidationError', () => {
-		const namedError = Object.assign(new Error('unexpected'), {
-			name: 'ValidationError',
-		});
-		const schema = yup.object({
-			text: yup.string().transform(() => {
-				throw namedError;
+		for (const namedError of [
+			Object.assign(new Error('unexpected'), { name: 'ValidationError' }),
+			Object.assign(new Error('unexpected'), {
+				name: 'ValidationError',
+				inner: [],
 			}),
-		});
+		]) {
+			const schema = yup.object({
+				text: yup.string().transform(() => {
+					throw namedError;
+				}),
+			});
 
-		expect(() =>
-			parseWithYup(createFormData([['text', 'abc']]), { schema }),
-		).toThrow(namedError);
+			expect(() =>
+				parseWithYup(createFormData([['text', 'abc']]), { schema }),
+			).toThrow(namedError);
+		}
 	});
 });

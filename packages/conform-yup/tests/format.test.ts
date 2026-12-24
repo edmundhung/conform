@@ -185,6 +185,15 @@ describe('formatResult', () => {
 		});
 
 		expect(() => formatResult(namedError)).toThrow(namedError);
+
+		const namedErrorWithInner = Object.assign(new Error('unexpected'), {
+			name: 'ValidationError',
+			inner: [],
+		});
+
+		expect(() => formatResult(namedErrorWithInner)).toThrow(
+			namedErrorWithInner,
+		);
 	});
 
 	test('issues at "__proto__" are not supported', () => {
