@@ -1,5 +1,5 @@
 /// <reference types="@vitest/browser/matchers" />
-import { describe, test, expect, vi, beforeAll, afterAll } from 'vitest';
+import { describe, test, expect, vi } from 'vitest';
 import { type RenderResult, render } from 'vitest-browser-react';
 import { Locator, userEvent, server } from 'vitest/browser';
 import { createPortal } from 'react-dom';
@@ -2087,15 +2087,10 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 	});
 
 	describe('async validation', () => {
-		beforeAll(() => {
-			vi.useFakeTimers();
-		});
-
-		afterAll(() => {
-			vi.useRealTimers();
-		});
-
 		test('default behavior', async () => {
+			// Each async validation waits here until the test settles it, so the
+			// test decides when each result arrives instead of relying on timing
+			const pendingValidations: Array<() => void> = [];
 			const screen = await render(
 				<Form
 					shouldRevalidate="onInput"
@@ -2105,15 +2100,13 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 						// Validate whether title is unique only if it has no errors
 						if (!result.error.fieldErrors.title) {
 							return new Promise((resolve) => {
-								// Move the timer forward each time so we can incrementally resolve the async validation
-								vi.advanceTimersByTime(1);
-								setTimeout(() => {
+								pendingValidations.push(() => {
 									if (result.value.title !== 'example') {
 										result.error.fieldErrors.title = ['Title is already taken'];
 									}
 
 									resolve(result);
-								}, 100);
+								});
 							});
 						}
 
@@ -2130,22 +2123,25 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 			await expectErrorMessage(form.title, 'Title is required');
 
 			await userEvent.type(form.title, 'exampl');
+			// One validation for each character typed
+			await expect.poll(() => pendingValidations.length).toBe(6);
 			// Still waiting for async validation to complete
 			await expectErrorMessage(form.title, 'Title is required');
 
-			for (let i = 0; i < 'exampl'.length; i++) {
-				// This resolves the async validation, but the result is invalidated because of the next character typed
-				vi.advanceTimersToNextTimer();
-				await expectErrorMessage(form.title, 'Title is required');
-			}
-
-			// Now we type the last character, which should resolve the last async validation result
+			// Settle only the validation of the latest input
+			pendingValidations.pop()?.();
 			await expectErrorMessage(form.title, 'Title is already taken');
 
 			await userEvent.type(form.title, 'e');
+			// The 5 earlier validations are still pending, plus the one for "example"
+			await expect.poll(() => pendingValidations.length).toBe(6);
 			await expectErrorMessage(form.title, 'Title is already taken');
 
-			vi.advanceTimersToNextTimer();
+			// Settle the latest validation first, then the earlier ones. Their results
+			// must be ignored, or "Title is already taken" would show up again
+			for (const settle of pendingValidations.reverse()) {
+				settle();
+			}
 			await expectNoErrorMessages(form.title);
 		});
 	});
