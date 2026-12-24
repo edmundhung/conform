@@ -44,6 +44,7 @@ describe('getConstraints', () => {
 					patterns: yup.string().matches(/[A-Z]/).matches(/[0-9]/),
 					caseInsensitive: yup.string().matches(/abc/i),
 					options: yup.string().oneOf(['a.b', 'c-d', 'e']),
+					reference: yup.string().oneOf(['fixed', yup.ref('options')]),
 				}),
 			),
 		).toEqual({
@@ -60,6 +61,7 @@ describe('getConstraints', () => {
 			},
 			caseInsensitive: { required: false },
 			options: { required: false, pattern: 'a\\.b|c\\x2dd|e' },
+			reference: { required: false },
 		});
 	});
 
@@ -119,6 +121,25 @@ describe('getConstraints', () => {
 			range: { required: false },
 			'range[0]': { required: true, min: 0 },
 			'range[1]': { required: false },
+		});
+	});
+
+	test('defaults', () => {
+		expect(
+			getConstraints(
+				yup.object({
+					tags: yup.array(yup.string()).required().default(['fallback']),
+					address: yup
+						.object({ city: yup.string().required() })
+						.required()
+						.default({ city: 'London' }),
+				}),
+			),
+		).toEqual({
+			tags: { required: false, multiple: true },
+			'tags[]': { required: false },
+			address: { required: false },
+			'address.city': { required: true },
 		});
 	});
 

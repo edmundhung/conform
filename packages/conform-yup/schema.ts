@@ -14,6 +14,7 @@ import {
 	type TupleSchema,
 	isSchema as isYupSchema,
 } from 'yup';
+import { getEmptyList } from './coercion';
 
 /**
  * Escapes a value so it can be used as one alternative in an HTML `pattern`.
@@ -76,10 +77,16 @@ function getStringConstraint(
 }
 
 function getOneOfPattern(values: unknown[]): string | undefined {
-	const options = values.filter(
-		(value): value is string | number =>
-			typeof value === 'string' || typeof value === 'number',
-	);
+	const options: Array<string | number> = [];
+
+	for (const value of values) {
+		if (typeof value === 'string' || typeof value === 'number') {
+			options.push(value);
+		} else if (value != null) {
+			// e.g. a reference to another field, which allows more values
+			return undefined;
+		}
+	}
 
 	if (options.length === 0) {
 		return undefined;
@@ -109,22 +116,16 @@ function getRangeConstraint(
 
 /**
  * A field is required if it must be defined and has no default to fall back on.
- * Objects and lists always fall back to a value (`{}` from their fields, `[]` once
- * coerced), so only the optional flag counts for them.
+ * The empty list a coerced list falls back to doesn't count as a default.
  */
 function isRequired(schema: AnySchema): boolean {
 	if (schema.spec.optional) {
 		return false;
 	}
 
-	switch (schema.type) {
-		case 'object':
-		case 'array':
-		case 'tuple':
-			return true;
-		default:
-			return schema.spec.default === undefined;
-	}
+	return (
+		schema.spec.default === undefined || schema.spec.default === getEmptyList
+	);
 }
 
 function getYupConstraints(

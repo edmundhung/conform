@@ -97,7 +97,8 @@ export const { useForm } = configureForms({
   getConstraints,
   validateSchema(schema, payload) {
     try {
-      // Use `schema.validate()` instead if any of your tests are async
+      // If any of your tests are async, make `validateSchema` async and
+      // use `await schema.validate()` instead
       const value = (schema as Schema).validateSync(payload, {
         abortEarly: false,
       });

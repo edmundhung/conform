@@ -88,24 +88,26 @@ function createValidationCoercion(
 }
 
 /**
- * On error returns the sentinel (e.g. NaN, false) so the type check accepts it.
+ * On error returns a sentinel (e.g. NaN, false) so the type check accepts it.
+ * The sentinel is created on each failure, as a date can be modified.
  */
 function createStructuralCoercion(
 	convert: (text: string) => unknown,
-	emptySentinel: unknown,
+	getSentinel: () => unknown,
 ): CoercionFunction {
 	return (value) =>
 		coerceString(value, (text) => {
 			try {
 				return convert(text);
 			} catch {
-				return emptySentinel;
+				return getSentinel();
 			}
 		});
 }
 
 /**
- * Wraps a single value in a list. A missing or empty value becomes an empty list.
+ * Wraps a single value in a list. An empty value becomes `undefined`, so Yup
+ * falls back to the list's default, which is an empty list unless set.
  */
 function createListCoercion(
 	stripEmptyValue: CoercionFunction = (value) => value,
@@ -115,12 +117,20 @@ function createListCoercion(
 			return value;
 		}
 
-		if (typeof value === 'undefined' || stripEmptyValue(value) === undefined) {
-			return [];
+		if (stripEmptyValue(value) === undefined) {
+			return undefined;
 		}
 
 		return [value];
 	};
+}
+
+/**
+ * The default of a coerced list without one. Transforms don't run on
+ * `undefined`, and a missing list in form data is an empty one.
+ */
+export function getEmptyList(): unknown[] {
+	return [];
 }
 
 /**
@@ -133,10 +143,17 @@ const structuralTypeChecks: Record<string, (value: unknown) => boolean> = {
 };
 
 /**
- * Every transform added by this module. A schema derived from a coerced one,
- * e.g. by `when()`, keeps the transform and doesn't need it again.
+ * Every transform added by this module, with the configuration that added it
+ * and the transforms it replaced. A schema derived from a coerced one, e.g. by
+ * `when()`, keeps the transform and doesn't need it again.
  */
-const coercionTransforms = new WeakSet<object>();
+const coercionTransforms = new WeakMap<
+	object,
+	{
+		options: EnableTypeCoercionOptions;
+		transforms: AnySchema['transforms'];
+	}
+>();
 
 type EnableTypeCoercionOptions = {
 	/** Coerced version of each schema, including the coerced schemas themselves */
@@ -168,16 +185,18 @@ function withCoercion(
 	options: EnableTypeCoercionOptions,
 ): AnySchema {
 	if (!options.structural) {
-		const transforms = schema.transforms;
-		const [firstTransform] = transforms;
+		const [firstTransform] = schema.transforms;
+		const coercion =
+			firstTransform !== undefined
+				? coercionTransforms.get(firstTransform)
+				: undefined;
 
-		if (
-			!fn ||
-			(firstTransform !== undefined && coercionTransforms.has(firstTransform))
-		) {
+		if (!fn || coercion?.options === options) {
 			return schema;
 		}
 
+		// Replace the coercion added by another configuration
+		const transforms = coercion?.transforms ?? schema.transforms;
 		const next = schema.clone();
 		const transform: AnySchema['transforms'][number] = function (
 			value,
@@ -197,7 +216,7 @@ function withCoercion(
 			);
 		};
 
-		coercionTransforms.add(transform);
+		coercionTransforms.set(transform, { options, transforms });
 		next.transforms = [transform];
 
 		return next;
@@ -257,8 +276,7 @@ function coerceArray(
 		return next;
 	}
 
-	// Transforms don't run on `undefined`. A missing list in form data is an empty one.
-	next.spec.default = () => [];
+	next.spec.default = getEmptyList;
 
 	return next;
 }
@@ -434,15 +452,14 @@ export function configureCoercion(config?: {
 	const stripEmptyValue: CoercionFunction = (value) =>
 		coerceFile(coerceString(value, stripEmptyString));
 	const validationMap: Record<string, CoercionFunction> = {
-		string: (value) => coerceString(value, stripEmptyString),
 		number: createValidationCoercion(stripEmptyString, convertNumber),
 		boolean: createValidationCoercion(stripEmptyString, convertBoolean),
 		date: createValidationCoercion(stripEmptyString, convertDate),
 	};
 	const structuralMap: Record<string, CoercionFunction> = {
-		number: createStructuralCoercion(convertNumber, NaN),
-		boolean: createStructuralCoercion(convertBoolean, false),
-		date: createStructuralCoercion(convertDate, new Date('')),
+		number: createStructuralCoercion(convertNumber, () => NaN),
+		boolean: createStructuralCoercion(convertBoolean, () => false),
+		date: createStructuralCoercion(convertDate, () => new Date('')),
 	};
 	const customize = config?.customize
 		? (schema: AnySchema) => config.customize?.(schema) ?? null
@@ -450,8 +467,13 @@ export function configureCoercion(config?: {
 	const validationOptions: EnableTypeCoercionOptions = {
 		cache: new WeakMap(),
 		conditions: new WeakSet(),
-		// Other types, e.g. `mixed()` for files, only have empty values stripped
-		coerce: (schema) => validationMap[schema.type] ?? stripEmptyValue,
+		coerce: (schema) => {
+			const coerce = validationMap[schema.type];
+
+			// Other types, e.g. `string()` or `mixed()` for files, only have empty
+			// values stripped
+			return coerce ? (value) => coerce(coerceFile(value)) : stripEmptyValue;
+		},
 		coerceList: createListCoercion(stripEmptyValue),
 		customize,
 		structural: false,

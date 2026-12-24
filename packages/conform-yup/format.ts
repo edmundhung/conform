@@ -56,7 +56,9 @@ export function formatResult<ErrorShape>(
 		formatIssues?: (issues: ValidationError[], name: string) => ErrorShape;
 	},
 ): FormError<string[] | ErrorShape> {
-	if (!ValidationError.isError(error)) {
+	// Checks the error's name and shape instead of its class, so errors from
+	// another copy of Yup are recognized too
+	if (!ValidationError.isError(error) || !Array.isArray(error.inner)) {
 		throw error;
 	}
 

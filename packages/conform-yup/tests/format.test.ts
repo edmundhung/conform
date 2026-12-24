@@ -178,6 +178,13 @@ describe('formatResult', () => {
 		const error = new Error('unexpected');
 
 		expect(() => formatResult(error)).toThrow(error);
+
+		// not from Yup, despite the name
+		const namedError = Object.assign(new Error('unexpected'), {
+			name: 'ValidationError',
+		});
+
+		expect(() => formatResult(namedError)).toThrow(namedError);
 	});
 
 	test('issues at "__proto__" are not supported', () => {

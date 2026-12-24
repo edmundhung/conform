@@ -41,9 +41,9 @@ export function parseWithYup<Schema extends yup.AnyObjectSchema>(
 					: config.schema;
 			const resolveData = (value: yup.InferType<Schema>) => ({ value });
 			const resolveError = (error: unknown) => {
-				// Checks the error name instead of the class, so errors from another
-				// copy of Yup are recognized too
-				if (yup.ValidationError.isError(error)) {
+				// Checks the error's name and shape instead of its class, so errors
+				// from another copy of Yup are recognized too
+				if (yup.ValidationError.isError(error) && Array.isArray(error.inner)) {
 					return {
 						error: error.inner.reduce<Record<string, string[]>>((result, e) => {
 							const name = e.path ?? '';

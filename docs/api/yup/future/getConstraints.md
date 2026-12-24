@@ -78,6 +78,10 @@ const { useForm } = configureForms({
 
 A field is `required` if it must be defined (e.g. `required()` or `defined()`) and has no `default()`. Conditions added with `when()` are not considered, so a field that is only required in some cases is not marked as `required`.
 
+### Date bounds
+
+A `min()` or `max()` given as a `Date` is returned as an ISO string, e.g. `2026-01-01T00:00:00.000Z`. Date inputs expect another format, e.g. `2026-01-01` for `<input type="date">`, so pass the bound as a string in that format or convert the value before using it.
+
 ### Lazy schemas
 
 `yup.lazy()` schemas are resolved once without a value to find their constraints.

@@ -161,6 +161,40 @@ describe('coercion', () => {
 				success: true,
 				data: { tags: ['default'] },
 			});
+			expect(getResult(schema, { tags: '' })).toEqual({
+				success: true,
+				data: { tags: ['default'] },
+			});
+			expect(getResult(schema, { tags: [] })).toEqual({
+				success: true,
+				data: { tags: [] },
+			});
+		});
+
+		test('empty files for other types', () => {
+			const schema = coerceFormValue(
+				yup.object({
+					text: yup.string().required('required'),
+					num: yup.number().required('required'),
+					timestamp: yup.date().required('required'),
+				}),
+			);
+			const emptyFile = new File([], '');
+
+			expect(
+				getResult(schema, {
+					text: emptyFile,
+					num: emptyFile,
+					timestamp: emptyFile,
+				}),
+			).toEqual({
+				success: false,
+				error: {
+					text: ['required'],
+					num: ['required'],
+					timestamp: ['required'],
+				},
+			});
 		});
 
 		test('nested object', () => {
@@ -400,6 +434,10 @@ describe('coercion', () => {
 			expect(schema.validateSync('abc').getTime()).toBeNaN();
 			expect(schema.validateSync('').getTime()).toBeNaN();
 
+			// each invalid date is a new one
+			schema.validateSync('abc').setTime(0);
+			expect(schema.validateSync('abc').getTime()).toBeNaN();
+
 			// invalid type
 			expect(() => schema.validateSync(42)).toThrow();
 		});
@@ -571,6 +609,17 @@ describe('coercion', () => {
 			date: yup.date().required('required'),
 			confirmed: yup.boolean().required('required'),
 			file: yup.mixed<File>().required('required'),
+		});
+
+		test('replaces the coercion of another configuration', () => {
+			const { coerceFormValue: coerceDoubled } = configureCoercion({
+				type: { number: (text) => Number(text) * 2 },
+			});
+			const coerced = coerceFormValue(yup.number().max(5));
+
+			expect(coerced.validateSync('3')).toBe(3);
+			expect(coerceDoubled(coerced).validateSync('2')).toBe(4);
+			expect(() => coerceDoubled(coerced).validateSync('3')).toThrow();
 		});
 
 		test('stripEmptyString', () => {
