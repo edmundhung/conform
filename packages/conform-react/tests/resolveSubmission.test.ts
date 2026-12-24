@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest';
 import type { IntentHandler } from '../future';
-import { resolveSubmission } from '../future';
+import { isParseError, resolveSubmission } from '../future';
 import { serializeIntent } from '../future/intent';
 
 test('resolveSubmission', () => {
@@ -79,7 +79,7 @@ test('resolveSubmission', () => {
 		},
 	});
 
-	expect(
+	expect(() =>
 		resolveSubmission(
 			{
 				intent: 'unknown()',
@@ -90,12 +90,67 @@ test('resolveSubmission', () => {
 				handlers: customHandlers,
 			},
 		),
-	).toEqual({
-		intent: undefined,
-		targetValue: {
-			email: 'test@example.com',
-		},
-	});
+	).toThrowError(expect.objectContaining({ code: 'INVALID_INTENT' }));
+});
+
+test('resolveSubmission throws a ParseError for an invalid form intent', () => {
+	const resolve = (intent: string) => () =>
+		resolveSubmission({
+			intent,
+			payload: { email: 'test@example.com' },
+			fields: ['email'],
+		});
+
+	for (const intent of [
+		// The type isn't registered
+		'unknown()',
+		// The arguments are malformed
+		'update({)',
+		// The handler rejects the arguments
+		'update({"name":"email"})',
+		// The intent fails while it is applied
+		'update({"name":"a[","value":"x"})',
+		'insert({"name":"email"})',
+		'remove({"name":"email","index":0})',
+	]) {
+		expect(resolve(intent)).toThrowError(
+			expect.objectContaining({ name: 'ParseError', code: 'INVALID_INTENT' }),
+		);
+	}
+
+	try {
+		resolve('unknown()')();
+		expect.unreachable();
+	} catch (error) {
+		expect(isParseError(error)).toBe(true);
+	}
+});
+
+test('resolveSubmission keeps errors from custom intent handlers', () => {
+	const appError = new Error('Something went wrong');
+
+	try {
+		resolveSubmission(
+			{
+				intent: 'fail()',
+				payload: { email: 'test@example.com' },
+				fields: ['email'],
+			},
+			{
+				handlers: {
+					fail: {
+						parse: () => undefined,
+						resolve() {
+							throw appError;
+						},
+					},
+				},
+			},
+		);
+		expect.unreachable();
+	} catch (error) {
+		expect(error).toBe(appError);
+	}
 });
 
 test('resolveSubmission rejects intents that make a list skip indexes', () => {

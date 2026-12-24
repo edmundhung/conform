@@ -10,6 +10,7 @@ import {
 	parsePath,
 	checkMissingItems,
 	checkValuePaths,
+	ParseError,
 	MAX_NAME_LENGTH,
 } from './formdata';
 import type { ParseSubmissionOptions } from './formdata';
@@ -82,11 +83,9 @@ export function getSubmissionContext(
 	const intent = body.get(INTENT);
 	const state = body.get(STATE);
 
-	invariant(
-		(typeof intent === 'string' || intent === null) &&
-			(typeof state === 'string' || state === null),
-		`The input name "${INTENT}" and "${STATE}" are reserved by Conform. Please use another name for your input.`,
-	);
+	if (typeof intent !== 'string' && intent !== null) {
+		throw new ParseError('INVALID_INTENT', 'Unknown form control intent');
+	}
 
 	const context: SubmissionContext = {
 		payload: {},
@@ -94,20 +93,22 @@ export function getSubmissionContext(
 		intent: getIntent(intent),
 	};
 
-	if (state) {
-		const validated = JSON.parse(state)?.validated;
+	if (typeof state === 'string' && state !== '') {
+		try {
+			const validated = JSON.parse(state)?.validated;
 
-		// Other values could make the validated state a list, e.g. one that a huge
-		// field index then makes very large, or be too deep to send back
-		if (
-			!isPlainObject(validated) ||
-			Object.values(validated).some((value) => typeof value !== 'boolean')
-		) {
-			throw new Error('Unknown form state');
+			// Other values could make the validated state a list, e.g. one that a huge
+			// field index then makes very large, or be too deep to send back
+			if (
+				isPlainObject(validated) &&
+				Object.values(validated).every((value) => typeof value === 'boolean')
+			) {
+				// Anything else in the state is left out, as it's never used
+				context.state = { validated: validated as Record<string, boolean> };
+			}
+		} catch {
+			// A malformed state is left out, as it only tracks which fields have been validated
 		}
-
-		// Anything else in the state is left out, as it's never used
-		context.state = { validated: validated as Record<string, boolean> };
 	}
 
 	for (const [name, next] of body.entries()) {
@@ -202,43 +203,54 @@ export function parse<FormValue, FormError>(
 	checkMissingItems(context.payload, options.allowMissingItems);
 
 	if (intent) {
-		switch (intent.type) {
-			case 'update': {
-				const name = appendPath(intent.payload.name, intent.payload.index);
-				const value = intent.payload.value;
+		try {
+			switch (intent.type) {
+				case 'update': {
+					const name = appendPath(intent.payload.name, intent.payload.index);
+					const value = intent.payload.value;
 
-				if (typeof intent.payload.value !== 'undefined') {
+					if (typeof intent.payload.value !== 'undefined') {
+						if (name) {
+							setPathValue(context.payload, name, () => value, {
+								mutate: true,
+							});
+						} else {
+							context.payload = value;
+						}
+					}
+					break;
+				}
+				case 'reset': {
+					const name = appendPath(intent.payload.name, intent.payload.index);
+
 					if (name) {
-						setPathValue(context.payload, name, () => value, {
+						setPathValue(context.payload, name, () => undefined, {
 							mutate: true,
 						});
 					} else {
-						context.payload = value;
+						context.payload = {};
 					}
+					break;
 				}
-				break;
+				case 'insert':
+				case 'remove':
+				case 'reorder': {
+					setListValue(context.payload, intent);
+					break;
+				}
 			}
-			case 'reset': {
-				const name = appendPath(intent.payload.name, intent.payload.index);
 
-				if (name) {
-					setPathValue(context.payload, name, () => undefined, {
-						mutate: true,
-					});
-				} else {
-					context.payload = {};
-				}
-				break;
+			checkMissingItems(context.payload, options.allowMissingItems);
+		} catch (error) {
+			if (error instanceof ParseError) {
+				throw error;
 			}
-			case 'insert':
-			case 'remove':
-			case 'reorder': {
-				setListValue(context.payload, intent);
-				break;
-			}
+
+			throw new ParseError(
+				'INVALID_INTENT',
+				error instanceof Error ? error.message : String(error),
+			);
 		}
-
-		checkMissingItems(context.payload, options.allowMissingItems);
 	}
 
 	const result = options.resolve(context.payload, intent);
@@ -423,29 +435,36 @@ export function getIntent(
 		return null;
 	}
 
-	const control = JSON.parse(serializedIntent);
+	try {
+		const control = JSON.parse(serializedIntent);
 
-	if (
-		typeof control.type !== 'string' ||
-		!isPlainObject(control.payload) ||
-		// The name and indexes are used to build field paths, so any other type
-		// could reach properties that a path string can't, like `__proto__`
-		(typeof control.payload.name !== 'undefined' &&
-			typeof control.payload.name !== 'string') ||
-		(typeof control.payload.index !== 'undefined' &&
-			typeof control.payload.index !== 'number') ||
-		(typeof control.payload.from !== 'undefined' &&
-			typeof control.payload.from !== 'number') ||
-		(typeof control.payload.to !== 'undefined' &&
-			typeof control.payload.to !== 'number')
-	) {
-		throw new Error('Unknown form control intent');
+		if (
+			typeof control.type !== 'string' ||
+			!isPlainObject(control.payload) ||
+			// The name and indexes are used to build field paths, so any other type
+			// could reach properties that a path string can't, like `__proto__`
+			(typeof control.payload.name !== 'undefined' &&
+				typeof control.payload.name !== 'string') ||
+			(typeof control.payload.index !== 'undefined' &&
+				typeof control.payload.index !== 'number') ||
+			(typeof control.payload.from !== 'undefined' &&
+				typeof control.payload.from !== 'number') ||
+			(typeof control.payload.to !== 'undefined' &&
+				typeof control.payload.to !== 'number')
+		) {
+			throw new Error('Unknown form control intent');
+		}
+
+		checkValuePaths(control.payload);
+
+		// Anything else in the intent is left out, as it's never used
+		return { type: control.type, payload: control.payload };
+	} catch (error) {
+		throw new ParseError(
+			'INVALID_INTENT',
+			error instanceof Error ? error.message : String(error),
+		);
 	}
-
-	checkValuePaths(control.payload);
-
-	// Anything else in the intent is left out, as it's never used
-	return { type: control.type, payload: control.payload };
 }
 
 export function serializeIntent<Schema>(intent: Intent<Schema>): string {

@@ -12,6 +12,8 @@ import {
 	getRelativePath,
 	checkMissingItems,
 	isPathPrefix,
+	isParseError,
+	ParseError,
 } from '@conform-to/dom/future';
 import {
 	getPathArray,
@@ -625,6 +627,7 @@ export const defaultIntentHandlers: DefaultIntentHandlers = {
 
 /**
  * Parses and resolves a submission payload using the default form intent handlers.
+ * Throws a `ParseError` if the form intent is invalid.
  *
  * See https://conform.guide/api/react/future/resolveSubmission
  */
@@ -638,8 +641,7 @@ export function resolveSubmission<
 ): {
 	intent:
 		| FormIntent<Record<string, any>, DefaultIntentHandlers & IntentHandlers>
-		| { type: 'submit'; payload: string | undefined }
-		| undefined;
+		| { type: 'submit'; payload: string | undefined };
 	targetValue: Record<string, FormValue> | undefined;
 } {
 	const handlers = mergeIntentHandlers(
@@ -647,14 +649,36 @@ export function resolveSubmission<
 		options?.handlers,
 	);
 	const intent = parseIntent(submission.intent, { handlers });
-	const targetValue = resolveIntent(submission, {
-		handlers,
-		intent,
-		allowMissingItems: options?.allowMissingItems,
-	});
 
-	return {
-		intent,
-		targetValue,
-	};
+	if (!intent) {
+		throw new ParseError('INVALID_INTENT', 'Invalid form intent');
+	}
+
+	try {
+		const targetValue = resolveIntent(submission, {
+			handlers,
+			intent,
+			allowMissingItems: options?.allowMissingItems,
+		});
+
+		return {
+			intent,
+			targetValue,
+		};
+	} catch (error) {
+		// e.g. an intent that would leave a list missing an item. An error from a
+		// custom handler is left as is, as it may come from a bug in the app.
+		if (
+			isParseError(error) ||
+			handlers[intent.type] !==
+				defaultIntentHandlers[intent.type as keyof DefaultIntentHandlers]
+		) {
+			throw error;
+		}
+
+		throw new ParseError(
+			'INVALID_INTENT',
+			error instanceof Error ? error.message : String(error),
+		);
+	}
 }
