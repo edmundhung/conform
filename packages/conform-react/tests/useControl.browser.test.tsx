@@ -6,7 +6,8 @@ import { BaseControl, useControl, useForm, useFormData } from '../future';
 import { createFileList } from '@conform-to/dom';
 import type { FormValue, SubmissionResult } from '@conform-to/dom/future';
 import { parseSubmission, report } from '@conform-to/dom/future';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 
 describe('future export: useControl', () => {
 	function Form(props: { id?: string; children: React.ReactNode }) {
@@ -1279,6 +1280,143 @@ describe('future export: useControl', () => {
 		await expect.element(state).toHaveTextContent('{"name":"Initial"}');
 		await expect.element(formElement).toHaveFormValues({
 			'profile.name': 'Initial',
+		});
+	});
+
+	it('resets every fieldset in a form together', async () => {
+		const seen: string[] = [];
+
+		function Preview(props: {
+			formRef: React.RefObject<HTMLFormElement | null>;
+		}) {
+			const names = useFormData(
+				props.formRef,
+				(formData) => `${formData.get('a.name')}|${formData.get('b.name')}`,
+			);
+
+			seen.push(String(names));
+
+			return null;
+		}
+
+		function Profile(props: { name: string }) {
+			const control = useControl({
+				defaultValue: { name: 'Initial' },
+				parse(payload) {
+					return payload;
+				},
+			});
+
+			return (
+				<>
+					<BaseControl
+						type="fieldset"
+						name={props.name}
+						ref={control.register}
+						defaultValue={control.defaultValue}
+					/>
+					<button
+						type="button"
+						onClick={() => control.change({ name: 'Draft', city: 'Paris' })}
+					>
+						Change {props.name}
+					</button>
+				</>
+			);
+		}
+
+		function TestForm() {
+			const formRef = useRef<HTMLFormElement>(null);
+
+			return (
+				<form ref={formRef}>
+					<Preview formRef={formRef} />
+					<Profile name="a" />
+					<Profile name="b" />
+				</form>
+			);
+		}
+
+		const screen = await render(<TestForm />);
+		const formElement = screen.container.querySelector('form')!;
+
+		await userEvent.click(screen.getByText('Change a'));
+		await userEvent.click(screen.getByText('Change b'));
+		await vi.waitFor(() => expect(seen[seen.length - 1]).toBe('Draft|Draft'));
+
+		seen.length = 0;
+		formElement.reset();
+		await vi.waitFor(() =>
+			expect(seen[seen.length - 1]).toBe('Initial|Initial'),
+		);
+		expect(seen).not.toContain('Initial|Draft');
+		expect(seen).not.toContain('Draft|Initial');
+		await expect.element(formElement).toHaveFormValues({
+			'a.name': 'Initial',
+			'b.name': 'Initial',
+		});
+	});
+
+	it('keeps a fieldset draft that moves to another form during a reset', async () => {
+		function TestForm() {
+			const [formId, setFormId] = useState('first');
+			const control = useControl({
+				defaultValue: { name: 'Initial' },
+				parse(payload) {
+					return payload;
+				},
+			});
+
+			return (
+				<>
+					<form id="first" />
+					<form id="second" />
+					<BaseControl
+						type="fieldset"
+						name="profile"
+						form={formId}
+						ref={control.register}
+						defaultValue={control.defaultValue}
+					/>
+					<button
+						type="button"
+						onClick={() => control.change({ name: 'Draft', city: 'Paris' })}
+					>
+						Change profile
+					</button>
+					<button
+						type="button"
+						onClick={() => {
+							document.forms.namedItem('first')?.reset();
+							flushSync(() => setFormId('second'));
+						}}
+					>
+						Reset and move
+					</button>
+					<output aria-label="Profile state">
+						{JSON.stringify(control.payload)}
+					</output>
+				</>
+			);
+		}
+
+		const screen = await render(<TestForm />);
+		const state = screen.getByLabelText('Profile state');
+		const draft = '{"name":"Draft","city":"Paris"}';
+
+		await userEvent.click(screen.getByText('Change profile'));
+		await expect.element(state).toHaveTextContent(draft);
+
+		await userEvent.click(screen.getByText('Reset and move'));
+		// Let deferred reset handling run before checking the draft is kept
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		await expect.element(state).toHaveTextContent(draft);
+		// The inputs join the form through the form attribute, which FormData includes
+		expect(
+			Object.fromEntries(new FormData(document.forms.namedItem('second')!)),
+		).toEqual({
+			'profile.name': 'Draft',
+			'profile.city': 'Paris',
 		});
 	});
 

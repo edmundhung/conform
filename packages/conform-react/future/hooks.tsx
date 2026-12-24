@@ -671,6 +671,30 @@ export function useConform<
 	return [state, handleSubmit];
 }
 
+let pendingResetUpdates: Array<() => void> = [];
+
+/**
+ * Runs an update once the native reset event is done. Updates scheduled during
+ * the same task share one timer and one render, so listeners never see a form
+ * where only some fieldset controls have been reset.
+ */
+function scheduleResetUpdate(update: () => void): void {
+	if (pendingResetUpdates.length === 0) {
+		setTimeout(() => {
+			const updates = pendingResetUpdates;
+
+			pendingResetUpdates = [];
+			flushSync(() => {
+				for (const update of updates) {
+					update();
+				}
+			});
+		});
+	}
+
+	pendingResetUpdates.push(update);
+}
+
 /**
  * A React hook that lets you sync the state of an input and dispatch native form events from it.
  * This is useful when emulating native input behavior — typically by rendering a hidden base control
@@ -781,11 +805,12 @@ export function useControl(options: ControlOptions = {}): Control<any> {
 		const handleReset = (event: Event) => {
 			const input = inputRef.current;
 			const override = structuralOverrideRef.current;
+			const form = event.target;
 
 			if (
 				override === null ||
 				!(input instanceof HTMLFieldSetElement) ||
-				event.target !== input.form
+				form !== input.form
 			) {
 				return;
 			}
@@ -793,15 +818,17 @@ export function useControl(options: ControlOptions = {}): Control<any> {
 			// Any later handler may still cancel the reset, so wait until the
 			// event is done. This timer is set before the forms observer schedules
 			// its reset notification, so listeners read the rebuilt descendants.
-			setTimeout(() => {
+			scheduleResetUpdate(() => {
+				const current = inputRef.current;
+
 				if (
 					!event.defaultPrevented &&
-					structuralOverrideRef.current === override
+					structuralOverrideRef.current === override &&
+					current instanceof HTMLFieldSetElement &&
+					current.form === form
 				) {
 					structuralOverrideRef.current = null;
-					flushSync(() => {
-						setStructuralOverride(null);
-					});
+					setStructuralOverride(null);
 				}
 			});
 		};
