@@ -1193,7 +1193,11 @@ describe('future export: useControl', () => {
 		await expect.element(formData).toHaveTextContent('Initial');
 
 		// A change made right after the reset is kept
+		await userEvent.click(screen.getByText('Change profile'));
+		await expect.element(state).toHaveTextContent('{"name":"Draft"}');
 		await userEvent.click(screen.getByText('Reset and change profile'));
+		// Let deferred reset handling run before checking the change is kept
+		await new Promise((resolve) => setTimeout(resolve, 0));
 		await expect
 			.element(state)
 			.toHaveTextContent('{"name":"Next","city":"Paris"}');
