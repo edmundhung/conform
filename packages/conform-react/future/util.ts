@@ -233,12 +233,12 @@ export function merge<Obj extends Record<string, any>>(
 ): Obj {
 	if (
 		obj === update ||
-		Object.entries(update).every(([key, value]) => obj[key] === value)
+		Object.entries(update).every(([key, value]) => Object.is(obj[key], value))
 	) {
 		return obj;
 	}
 
-	return Object.assign({}, obj, update);
+	return { ...obj, ...update };
 }
 
 /**

@@ -2207,6 +2207,39 @@ test('repeated validation preserves form state when custom state is unchanged', 
 	expect(handleResult).toHaveBeenCalledTimes(2);
 });
 
+test.each([
+	[0, -0],
+	[NaN, NaN],
+])('custom state preserves numeric updates from %s to %s', (before, after) => {
+	const handlers = {
+		value: defineCustomState<number>({
+			initialize: () => before,
+			handleIntent: () => after,
+		}),
+	};
+	const action = createAction({ type: 'client', entries: [] });
+	const initial = initializeCustomState({ handlers });
+	const next = updateCustomState(initial, action, { handlers });
+
+	expect(next.value).toBe(after);
+	expect(updateCustomState(next, action, { handlers })).toBe(next);
+});
+
+test('custom state preserves an own __proto__ key on update', () => {
+	const handlers = {
+		['__proto__']: defineCustomState<number>({
+			initialize: () => 0,
+			handleIntent: (value) => value + 1,
+		}),
+	};
+	const action = createAction({ type: 'client', entries: [] });
+	const initial = initializeCustomState({ handlers });
+	const next = updateCustomState(initial, action, { handlers });
+
+	expect(Object.hasOwn(next, '__proto__')).toBe(true);
+	expect(next['__proto__']).toBe(1);
+});
+
 test('custom state', () => {
 	// Test initialization
 	const customState = initializeCustomState({
