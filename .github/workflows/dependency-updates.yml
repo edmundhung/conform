@@ -1,11 +1,11 @@
 name: Dependency updates
 
 on:
-  # Dependabot opens a new pull request when its updates change, and its later
-  # pushes are rebases. Those keep the approval (main doesn't dismiss stale
-  # approvals) and auto-merge, so each pull request only needs checking once.
+  # Dependabot's later pushes keep auto-merge on, but main dismisses stale
+  # approvals, so approve again after each one. A push by anyone else needs a
+  # human review.
   pull_request:
-    types: [opened, reopened]
+    types: [opened, reopened, synchronize]
   schedule:
     # Often enough that a batch isn't stuck for a day when a test flakes or
     # hosted runners are short.
@@ -41,10 +41,14 @@ jobs:
           GH_REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          ACTION: ${{ github.event.action }}
         run: |
           gh api --method POST "repos/$GH_REPO/pulls/$PR_NUMBER/reviews" \
             -f commit_id="$HEAD_SHA" -f event=APPROVE
-          gh pr merge "$PR_NUMBER" --auto --squash --match-head-commit "$HEAD_SHA"
+          # Auto-merge is already on after a push, and turning it on again can fail
+          if [[ "$ACTION" != synchronize ]]; then
+            gh pr merge "$PR_NUMBER" --auto --squash --match-head-commit "$HEAD_SHA"
+          fi
 
   retry-failures:
     name: Retry failed checks
