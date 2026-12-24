@@ -735,8 +735,9 @@ export function useControl(options: ControlOptions = {}): Control<any> {
 	 * render just to clear stale state.
 	 *
 	 * A native form reset restores each descendant to its own default, which is
-	 * the override itself. The override is dropped on reset instead, so the
-	 * descendants re-render from the latest option.
+	 * the override itself. The override is dropped while the reset event is
+	 * dispatched instead, so the descendants re-render from the latest option
+	 * before the browser resets them and before any listener reads the form.
 	 */
 	const defaultValue =
 		isStructuralControl &&
@@ -774,23 +775,29 @@ export function useControl(options: ControlOptions = {}): Control<any> {
 		[observer],
 	);
 
-	useEffect(
-		() =>
-			observer.onFormUpdate((event) => {
-				const input = inputRef.current;
+	useEffect(() => {
+		const handleReset = (event: Event) => {
+			const input = inputRef.current;
 
-				if (
-					event.type === 'reset' &&
-					input instanceof HTMLFieldSetElement &&
-					event.target === input.form
-				) {
-					flushSync(() => {
-						setStructuralOverride(null);
-					});
-				}
-			}),
-		[observer],
-	);
+			if (
+				!event.defaultPrevented &&
+				input instanceof HTMLFieldSetElement &&
+				event.target === input.form
+			) {
+				flushSync(() => {
+					setStructuralOverride(null);
+				});
+			}
+		};
+
+		// The reset event fires before the browser resets the form. Listening on
+		// the window runs this after form and document handlers that may cancel it.
+		window.addEventListener('reset', handleReset);
+
+		return () => {
+			window.removeEventListener('reset', handleReset);
+		};
+	}, []);
 
 	const payloadSnapshot = useSyncExternalStore(
 		useCallback(

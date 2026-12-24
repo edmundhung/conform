@@ -2,11 +2,11 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { Locator, userEvent } from 'vitest/browser';
-import { BaseControl, useControl, useForm } from '../future';
+import { BaseControl, useControl, useForm, useFormData } from '../future';
 import { createFileList } from '@conform-to/dom';
 import type { FormValue, SubmissionResult } from '@conform-to/dom/future';
 import { parseSubmission, report } from '@conform-to/dom/future';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 describe('future export: useControl', () => {
 	function Form(props: { id?: string; children: React.ReactNode }) {
@@ -1111,6 +1111,146 @@ describe('future export: useControl', () => {
 		await expect.element(state).toHaveTextContent('{"name":"Updated"}');
 		await expect.element(formElement).toHaveFormValues({
 			'profile.name': 'Updated',
+		});
+	});
+
+	it('restores a fieldset before form data subscribers read a native reset', async () => {
+		function Preview(props: {
+			formRef: React.RefObject<HTMLFormElement | null>;
+		}) {
+			const name = useFormData(props.formRef, (formData) =>
+				formData.get('profile.name'),
+			);
+
+			return <output aria-label="Form data">{String(name)}</output>;
+		}
+
+		function Profile(props: {
+			formRef: React.RefObject<HTMLFormElement | null>;
+		}) {
+			const control = useControl({
+				defaultValue: { name: 'Initial' },
+				parse(payload) {
+					return payload;
+				},
+			});
+
+			return (
+				<>
+					<BaseControl
+						type="fieldset"
+						name="profile"
+						ref={control.register}
+						defaultValue={control.defaultValue}
+					/>
+					<button
+						type="button"
+						onClick={() => control.change({ name: 'Draft' })}
+					>
+						Change profile
+					</button>
+					<button
+						type="button"
+						onClick={() => {
+							props.formRef.current?.reset();
+							control.change({ name: 'Next', city: 'Paris' });
+						}}
+					>
+						Reset and change profile
+					</button>
+					<output aria-label="Profile state">
+						{JSON.stringify(control.payload)}
+					</output>
+				</>
+			);
+		}
+
+		function TestForm() {
+			const formRef = useRef<HTMLFormElement>(null);
+
+			return (
+				<form ref={formRef}>
+					{/* Subscribes to form updates before the control does */}
+					<Preview formRef={formRef} />
+					<Profile formRef={formRef} />
+					<button type="reset">Reset</button>
+				</form>
+			);
+		}
+
+		const screen = await render(<TestForm />);
+		const formElement = screen.container.querySelector('form');
+		const state = screen.getByLabelText('Profile state');
+		const formData = screen.getByLabelText('Form data');
+
+		await userEvent.click(screen.getByText('Change profile'));
+		await expect.element(state).toHaveTextContent('{"name":"Draft"}');
+		await expect.element(formData).toHaveTextContent('Draft');
+
+		await userEvent.click(screen.getByText('Reset'));
+		await expect.element(state).toHaveTextContent('{"name":"Initial"}');
+		await expect.element(formData).toHaveTextContent('Initial');
+
+		// A change made right after the reset is kept
+		await userEvent.click(screen.getByText('Reset and change profile'));
+		await expect
+			.element(state)
+			.toHaveTextContent('{"name":"Next","city":"Paris"}');
+		await expect.element(formElement).toHaveFormValues({
+			'profile.name': 'Next',
+			'profile.city': 'Paris',
+		});
+	});
+
+	it('keeps a fieldset value when a native reset is canceled', async () => {
+		function TestForm() {
+			const control = useControl({
+				defaultValue: { name: 'Initial' },
+				parse(payload) {
+					return payload;
+				},
+			});
+
+			return (
+				<form onReset={(event) => event.preventDefault()}>
+					<BaseControl
+						type="fieldset"
+						name="profile"
+						ref={control.register}
+						defaultValue={control.defaultValue}
+					/>
+					<button
+						type="button"
+						onClick={() => control.change({ name: 'Draft', city: 'Paris' })}
+					>
+						Change profile
+					</button>
+					<button type="reset">Reset</button>
+					<output aria-label="Profile state">
+						{JSON.stringify(control.payload)}
+					</output>
+				</form>
+			);
+		}
+
+		const screen = await render(<TestForm />);
+		const formElement = screen.container.querySelector('form');
+		const state = screen.getByLabelText('Profile state');
+
+		await userEvent.click(screen.getByText('Change profile'));
+		await expect
+			.element(state)
+			.toHaveTextContent('{"name":"Draft","city":"Paris"}');
+
+		await userEvent.click(screen.getByText('Reset'));
+		// Let any deferred reset handling run before checking nothing changed
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		await expect
+			.element(state)
+			.toHaveTextContent('{"name":"Draft","city":"Paris"}');
+		await expect.element(formElement).toHaveFormValues({
+			'profile.name': 'Draft',
+			'profile.city': 'Paris',
 		});
 	});
 
