@@ -492,11 +492,11 @@ export function pruneListKeys(
 	let result = listKeys;
 
 	for (const [name, keys] of Object.entries(listKeys)) {
-		const list = getPathArray(targetValue, name);
+		const list = getPathValue(targetValue, name);
 
-		// Reset list keys only if the length has changed
+		// Reset list keys only if the length has changed or it's no longer a list
 		// to minimize potential UI state loss due to key changes
-		if (keys.length !== list.length) {
+		if (!Array.isArray(list) || keys.length !== list.length) {
 			// Create a shallow copy to avoid mutating the original object
 			if (result === listKeys) {
 				result = { ...result };
@@ -635,9 +635,15 @@ export function getDefaultListKey(
 	initialValue: Record<string, unknown> | null,
 	name: string,
 ): string[] {
-	return getPathArray(initialValue, name).map(
-		(_, index) => `${prefix}-${appendPath(name, index)}`,
-	);
+	const list = getPathValue(initialValue, name);
+
+	// The value can come from a submission or a link, e.g. `?items=x`,
+	// so anything other than a list is rendered as an empty one
+	if (!Array.isArray(list)) {
+		return [];
+	}
+
+	return list.map((_, index) => `${prefix}-${appendPath(name, index)}`);
 }
 
 export function getListKey(context: FormContext<any>, name: string): string[] {

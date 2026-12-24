@@ -23,6 +23,7 @@ import {
 	updateState,
 	isDefaultChecked,
 	getDefaultListKey,
+	pruneListKeys,
 	getFormMetadata,
 	getField,
 	getFieldset,
@@ -1898,6 +1899,29 @@ test('getDefaultListKey', () => {
 
 	// Test non-existent field
 	expect(getDefaultListKey(prefix, initialValue, 'missing')).toEqual([]);
+
+	// Test a value that isn't a list, e.g. from a crafted link
+	expect(getDefaultListKey(prefix, { items: 'x' }, 'items')).toEqual([]);
+	expect(getDefaultListKey(prefix, { items: { 0: 'x' } }, 'items')).toEqual([]);
+});
+
+test('pruneListKeys', () => {
+	const listKeys = { items: ['a', 'b'], tags: ['c'] };
+
+	// Keep the keys if every list has the same length
+	expect(pruneListKeys(listKeys, { items: ['x', 'y'], tags: ['z'] })).toBe(
+		listKeys,
+	);
+
+	// Remove the keys of a list with a different length
+	expect(pruneListKeys(listKeys, { items: ['x'], tags: ['z'] })).toEqual({
+		tags: ['c'],
+	});
+
+	// Remove the keys of a value that isn't a list anymore
+	expect(pruneListKeys(listKeys, { items: 'x', tags: ['z'] })).toEqual({
+		tags: ['c'],
+	});
 });
 
 test('getFormMetadata', () => {

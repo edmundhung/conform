@@ -50,6 +50,20 @@ describe.each(testCases)('future export: useForm - $name', ({ useForm }) => {
 		expect(fields.tags.getFieldList()).toHaveLength(0);
 	});
 
+	test('renders a list from a URLSearchParams default value that is not a list as empty', () => {
+		for (const search of ['tags=x', 'tags.name=x']) {
+			const { fields } = serverRenderHook(() =>
+				useForm<{ tags: string[] }, string[]>({
+					lastResult: null,
+					defaultValue: new URLSearchParams(search),
+					onValidate: () => undefined,
+				}),
+			);
+
+			expect(fields.tags.getFieldList()).toHaveLength(0);
+		}
+	});
+
 	test('default value', () => {
 		const { form, fields } = serverRenderHook(() =>
 			useForm({
