@@ -540,10 +540,15 @@ describe('setPathValue', () => {
 		expect(setPathValue({ items: ['a'] }, 'items.map', 'x')).toEqual({
 			items: ['a'],
 		});
-		// A numeric key still sets an item
+		// An index written as a key still sets an item, but other numbers don't
 		expect(setPathValue({ items: ['a'] }, 'items.1', 'b')).toEqual({
 			items: ['a', 'b'],
 		});
+		for (const key of ['NaN', 'Infinity', '-1', '01']) {
+			const result = setPathValue({ items: ['a'] }, ['items', key], 'x');
+
+			expect(Object.keys(result.items)).toEqual(['0']);
+		}
 		expect(setPathValue({ items: 'a' }, 'items.map', 'x')).toEqual({
 			items: { map: 'x' },
 		});
