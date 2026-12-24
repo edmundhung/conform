@@ -92,6 +92,8 @@ Validates form data against a schema. Returns validation errors and optionally t
 
 Extracts HTML validation attributes (required, minLength, pattern, etc.) from a schema.
 
+`useForm` reuses the extracted constraints while the schema stays the same. Pass a new schema object when the rules change. Providing `constraint` explicitly skips `getConstraints`.
+
 ### `extendFormMetadata?: (metadata) => CustomFormMetadata`
 
 Extends form metadata with custom properties. The returned object is merged into the form metadata.

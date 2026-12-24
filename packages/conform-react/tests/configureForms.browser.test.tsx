@@ -1,5 +1,5 @@
 /// <reference types="@vitest/browser/matchers" />
-import { describe, test, expect } from 'vitest';
+import { describe, test, expect, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { userEvent } from 'vitest/browser';
 import { configureForms, defineIntent, defineCustomState } from '../future';
@@ -402,6 +402,61 @@ describe('configureForms', () => {
 		await userEvent.keyboard('{Enter}');
 		await expectNoErrorMessages(title);
 		expect(formElement.getAttribute('data-valid')).toBe('true');
+	});
+
+	test('reuses schema constraints until the schema or override changes', async () => {
+		const first: MockSchema<{ title: string }> = {
+			__brand: 'mockSchema',
+			fields: { title: { minLength: 3 } },
+		};
+		const second = { ...first, fields: { title: { minLength: 5 } } };
+		const getConstraints = vi.fn((schema: MockSchema) => schema.fields);
+		const customized = configureForms<string[], MockSchema>({
+			isSchema(value): value is MockSchema {
+				return value === first || value === second;
+			},
+			getConstraints,
+		});
+
+		function Form({
+			schema,
+			constraint,
+		}: {
+			schema: typeof first;
+			constraint?: typeof first.fields;
+		}) {
+			const { form, fields } = customized.useForm(schema, { constraint });
+
+			return (
+				<form {...form.props}>
+					<input
+						name={fields.title.name}
+						aria-label="Title"
+						minLength={fields.title.minLength}
+					/>
+				</form>
+			);
+		}
+
+		const screen = await render(<Form schema={first} />);
+		const title = screen.getByLabelText('Title');
+		await expect.element(title).toHaveAttribute('minlength', '3');
+		await screen.rerender(<Form schema={first} />);
+		expect(getConstraints).toHaveBeenCalledTimes(1);
+
+		await screen.rerender(<Form schema={second} />);
+		await expect.element(title).toHaveAttribute('minlength', '5');
+		expect(getConstraints).toHaveBeenCalledTimes(2);
+
+		await screen.rerender(
+			<Form schema={second} constraint={{ title: { minLength: 7 } }} />,
+		);
+		await expect.element(title).toHaveAttribute('minlength', '7');
+		expect(getConstraints).toHaveBeenCalledTimes(2);
+
+		await screen.rerender(<Form schema={second} />);
+		await expect.element(title).toHaveAttribute('minlength', '5');
+		expect(getConstraints).toHaveBeenCalledTimes(3);
 	});
 
 	test('schema integration', async () => {
