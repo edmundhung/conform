@@ -43,6 +43,9 @@ test('parsePath', () => {
 	expect(parsePath('amount.currency')).toEqual(['amount', 'currency']);
 	expect(parsePath('[0]')).toEqual([0]);
 	expect(parsePath('tasks[0]')).toEqual(['tasks', 0]);
+	// Up to the largest index a list can have
+	expect(parsePath('tasks[4294967294]')).toEqual(['tasks', 4294967294]);
+	expect(() => parsePath('tasks[4294967295]')).toThrow();
 	expect(parsePath('tasks[1].completed')).toEqual(['tasks', 1, 'completed']);
 	expect(parsePath('multiple[0][1][2]')).toEqual(['multiple', 0, 1, 2]);
 	expect(parsePath('books[0].chapters[1]')).toEqual([
@@ -544,7 +547,12 @@ describe('setPathValue', () => {
 		expect(setPathValue({ items: ['a'] }, 'items.1', 'b')).toEqual({
 			items: ['a', 'b'],
 		});
-		for (const key of ['NaN', 'Infinity', '-1', '01']) {
+		expect(
+			Object.keys(
+				setPathValue({ items: ['a'] }, ['items', '4294967294'], 'x').items,
+			),
+		).toEqual(['0', '4294967294']);
+		for (const key of ['NaN', 'Infinity', '-1', '01', '4294967295']) {
 			const result = setPathValue({ items: ['a'] }, ['items', key], 'x');
 
 			expect(Object.keys(result.items)).toEqual(['0']);
