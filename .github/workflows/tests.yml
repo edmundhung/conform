@@ -78,8 +78,10 @@ jobs:
           cache: true
       - name: Build packages
         run: pnpm build
+      # The system dependencies are only needed on Linux. On Windows they add the
+      # Media Foundation feature, which takes a few minutes and isn't used here.
       - name: Install Playwright Browsers
-        run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
+        run: pnpm exec playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} ${{ matrix.browser }}
       - name: Run Playwright tests
         run: pnpm exec playwright test --project=${{ matrix.browser }}
       - name: Upload report to GitHub Actions Artifacts
@@ -158,10 +160,17 @@ jobs:
         with:
           runtime: node@${{ matrix.node }}
           cache: true
+          install: false
+      # Only the packages and the root tools, without the guide, examples and
+      # playground, which make the install several times larger
+      - name: Install dependencies
+        run: pnpm install --filter "./packages/*" --filter "{.}"
       - name: Build packages
         run: pnpm build
+      # The system dependencies are only needed on Linux. On Windows they add the
+      # Media Foundation feature, which takes a few minutes and isn't used here.
       - name: Install Playwright Browsers
-        run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
+        run: pnpm exec playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} ${{ matrix.browser }}
       - name: Run Vitest tests
         run: pnpm run test:future --browser.name=${{ matrix.browser }}
   typecheck:
