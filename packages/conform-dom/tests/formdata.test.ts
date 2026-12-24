@@ -540,6 +540,10 @@ describe('setPathValue', () => {
 		expect(setPathValue({ items: ['a'] }, 'items.map', 'x')).toEqual({
 			items: ['a'],
 		});
+		// A numeric key still sets an item
+		expect(setPathValue({ items: ['a'] }, 'items.1', 'b')).toEqual({
+			items: ['a', 'b'],
+		});
 		expect(setPathValue({ items: 'a' }, 'items.map', 'x')).toEqual({
 			items: { map: 'x' },
 		});
@@ -1179,6 +1183,9 @@ describe('parseSubmission', () => {
 		expect(
 			parseSubmission(new URLSearchParams('items[0]=a&items.map=x')).payload,
 		).toEqual({ items: ['a'] });
+		expect(
+			parseSubmission(new URLSearchParams('items[0]=a&items.1=b')).payload,
+		).toEqual({ items: ['a', 'b'] });
 		// The list is kept, so a skipped index is still reported
 		expect(() =>
 			parseSubmission(new URLSearchParams('items[0]=a&items[2]=c&items.map=x')),
@@ -1527,6 +1534,16 @@ describe('report', () => {
 			},
 			error: undefined,
 		});
+	});
+	it('hides fields in a list named with a numeric key', () => {
+		const submission = parseSubmission(
+			new URLSearchParams('items[0].name=a&items[0].password=secret'),
+		);
+
+		expect(
+			report(submission, { hideFields: ['items.0.password'] }).submission
+				?.payload,
+		).toEqual({ items: [{ name: 'a', password: undefined }] });
 	});
 	it('formats issues at keys named like built-in members', () => {
 		const submission = parseSubmission(new URLSearchParams('toString=x'));
