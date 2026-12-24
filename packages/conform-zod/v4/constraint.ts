@@ -295,10 +295,16 @@ export function getZodConstraint(
 				constraint.max = maximum;
 			}
 		} else if (def.type === 'enum') {
-			constraint.pattern = Object.keys(def.entries)
-				.map((option: string) =>
+			const values = Object.values(def.entries);
+			constraint.pattern = Object.entries(def.entries)
+				// A numeric TypeScript enum also maps each number back to its name
+				// `indexOf` skips `NaN`, which `includes` would match for every string key
+				.filter(([key]) => values.indexOf(Number(key)) === -1)
+				.map(([, option]) =>
 					// To escape unsafe characters on regex
-					option.replace(/[|\\{}()[\]^$+*?.]/g, '\\$&').replace(/-/g, '\\x2d'),
+					String(option)
+						.replace(/[|\\{}()[\]^$+*?.]/g, '\\$&')
+						.replace(/-/g, '\\x2d'),
 				)
 				.join('|');
 		} else if (def.type === 'tuple') {
