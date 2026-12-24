@@ -541,15 +541,9 @@ export function setPathValue<T extends Record<string, any>>(
 
 			if (Array.isArray(child)) {
 				// A key like `map` would hide the list's methods, so the value is left
-				// unchanged, but an index written as a key, like `items.0`, still sets
-				// an item. Nothing is written before this, as every parent already exists.
-				if (
-					!isIndex &&
-					!(
-						/^(?:0|[1-9]\d*)$/.test(String(nextSegment)) &&
-						Number(nextSegment) <= MAX_LIST_INDEX
-					)
-				) {
+				// unchanged. Indexes use brackets, so `items.0` is a key too. Nothing is
+				// written before this, as every parent already exists.
+				if (!isIndex) {
 					return target;
 				}
 

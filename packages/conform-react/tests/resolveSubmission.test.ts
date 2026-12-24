@@ -120,12 +120,7 @@ test('resolveSubmission throws a ParseError for an invalid form intent', () => {
 
 	// The destination is a key on a list, which can't be set, so the intent fails
 	// instead of only clearing the source
-	for (const name of [
-		'items.tags',
-		'items.NaN',
-		'items.4294967295',
-		'items[4294967295]',
-	]) {
+	for (const name of ['items.tags', 'items[4294967295]']) {
 		expect(() =>
 			resolveSubmission({
 				intent: `insert(${JSON.stringify({ name, from: 'email' })})`,
