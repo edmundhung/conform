@@ -1293,6 +1293,45 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 			.toHaveValue('Local 2 preserved');
 	});
 
+	test('appends missing field names once in form order after submitted names', async () => {
+		const names = defineCustomState<string[]>({
+			initialize: () => [],
+			handleIntent(_, { submission }) {
+				return submission.fields;
+			},
+		});
+
+		function SubmissionFields() {
+			const { form } = useForm({
+				customState: { names },
+				onValidate({ error }) {
+					return error;
+				},
+				onSubmit(event) {
+					event.preventDefault();
+				},
+			});
+
+			return (
+				<form {...form.props}>
+					<input type="checkbox" name="tags" value="one" />
+					<input name="title" />
+					<input type="checkbox" name="tags" value="two" />
+					<input name="notes" disabled />
+					<input name="category" />
+					<button>Submit</button>
+					<output>{form.customState.names.join(',')}</output>
+				</form>
+			);
+		}
+
+		const screen = await render(<SubmissionFields />);
+		await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+		await expect
+			.poll(() => screen.getByRole('status').element().textContent)
+			.toBe('title,category,tags,notes');
+	});
+
 	test('custom state', async () => {
 		const submitCount = defineCustomState({
 			initialize() {
