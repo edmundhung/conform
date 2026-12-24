@@ -401,4 +401,26 @@ describe('constraint', () => {
 			},
 		});
 	});
+
+	test('enum patterns', () => {
+		enum Color {
+			Red = 'red',
+			Green = 'green',
+		}
+		enum Priority {
+			Low,
+			High,
+		}
+		const schema = object({
+			stringEnum: enum_(Color),
+			numericEnum: enum_(Priority),
+			escaped: enum_({ Range: 'a-b', Either: 'a|b' }),
+		});
+
+		expect(getValibotConstraint(schema)).toEqual({
+			stringEnum: { required: true, pattern: 'red|green' },
+			numericEnum: { required: true, pattern: '0|1' },
+			escaped: { required: true, pattern: 'a\\x2db|a\\|b' },
+		});
+	});
 });
