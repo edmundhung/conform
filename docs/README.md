@@ -76,3 +76,10 @@
     - [formatResult](./api/valibot/future/formatResult.md)
     - [getConstraints](./api/valibot/future/getConstraints.md)
     - [isSchema](./api/valibot/future/isSchema.md)
+  - @conform-to/yup
+    - [coerceFormValue](./api/yup/future/coerceFormValue.md)
+    - [coerceStructure](./api/yup/future/coerceStructure.md)
+    - [configureCoercion](./api/yup/future/configureCoercion.md)
+    - [formatResult](./api/yup/future/formatResult.md)
+    - [getConstraints](./api/yup/future/getConstraints.md)
+    - [isSchema](./api/yup/future/isSchema.md)
