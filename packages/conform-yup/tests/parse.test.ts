@@ -12,8 +12,10 @@ test('parseWithYup keeps a Yup error thrown without nested errors', () => {
 
 	formData.append('text', 'abc');
 
-	const submission = parseWithYup(formData, { schema });
-
-	expect(submission.status).toBe('error');
-	expect(submission.error).toEqual({});
+	expect(parseWithYup(formData, { schema })).toEqual({
+		status: 'error',
+		payload: { text: 'abc' },
+		error: {},
+		reply: expect.any(Function),
+	});
 });
