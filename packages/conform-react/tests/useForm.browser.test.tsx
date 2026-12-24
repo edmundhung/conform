@@ -2123,28 +2123,25 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 			await expectErrorMessage(form.title, 'Title is required');
 
 			await userEvent.type(form.title, 'exampl');
-			await expect.poll(() => pendingValidations.length).toBe('exampl'.length);
+			// One validation for each character typed
+			await expect.poll(() => pendingValidations.length).toBe(6);
 			// Still waiting for async validation to complete
 			await expectErrorMessage(form.title, 'Title is required');
 
-			// Settle the validations of the earlier input. Their results are ignored
-			// because a newer validation was started after each of them
-			for (const settle of pendingValidations.splice(0, 'exampl'.length - 1)) {
-				settle();
-			}
-			// Give an ignored result time to show up if it was applied by mistake
-			await new Promise((resolve) => setTimeout(resolve, 100));
-			await expectErrorMessage(form.title, 'Title is required');
-
-			// Settle the validation of the latest input
-			pendingValidations.shift()?.();
+			// Settle only the validation of the latest input
+			pendingValidations.pop()?.();
 			await expectErrorMessage(form.title, 'Title is already taken');
 
 			await userEvent.type(form.title, 'e');
-			await expect.poll(() => pendingValidations.length).toBe(1);
+			// The 5 earlier validations are still pending, plus the one for "example"
+			await expect.poll(() => pendingValidations.length).toBe(6);
 			await expectErrorMessage(form.title, 'Title is already taken');
 
-			pendingValidations.shift()?.();
+			// Settle the latest validation first, then the earlier ones. Their results
+			// must be ignored, or "Title is already taken" would show up again
+			for (const settle of pendingValidations.reverse()) {
+				settle();
+			}
 			await expectNoErrorMessages(form.title);
 		});
 	});
