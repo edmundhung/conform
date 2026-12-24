@@ -77,22 +77,47 @@ export const INTENT = '__intent__';
  */
 export const STATE = '__state__';
 
+/**
+ * Returns the form state submitted by `<FormStateInput />`, or `undefined` if it's
+ * missing or malformed. It only tracks which fields have been validated, so a
+ * malformed state is left out instead of failing the submission.
+ */
+function getSubmissionState(
+	state: FormDataEntryValue | null,
+): SubmissionState | undefined {
+	if (typeof state !== 'string' || state === '') {
+		return undefined;
+	}
+
+	let validated: unknown;
+
+	try {
+		validated = JSON.parse(state)?.validated;
+	} catch {
+		return undefined;
+	}
+
+	// Other values could make the validated state a list, e.g. one that a huge
+	// field index then makes very large, or be too deep to send back
+	if (
+		!isPlainObject(validated) ||
+		Object.values(validated).some((value) => typeof value !== 'boolean')
+	) {
+		return undefined;
+	}
+
+	// Anything else in the state is left out, as it's never used
+	return { validated: validated as Record<string, boolean> };
+}
+
 export function getSubmissionContext(
 	body: FormData | URLSearchParams,
 ): SubmissionContext {
 	const intent = body.get(INTENT);
-	const state = body.get(STATE);
 
 	if (typeof intent !== 'string' && intent !== null) {
 		throw new ParseError(
 			'INVALID_INTENT',
-			`The input name "${INTENT}" and "${STATE}" are reserved by Conform. Please use another name for your input.`,
-		);
-	}
-
-	if (typeof state !== 'string' && state !== null) {
-		throw new ParseError(
-			'INVALID_STATE',
 			`The input name "${INTENT}" and "${STATE}" are reserved by Conform. Please use another name for your input.`,
 		);
 	}
@@ -102,28 +127,10 @@ export function getSubmissionContext(
 		fields: new Set(),
 		intent: getIntent(intent),
 	};
+	const state = getSubmissionState(body.get(STATE));
 
 	if (state) {
-		try {
-			const validated = JSON.parse(state)?.validated;
-
-			// Other values could make the validated state a list, e.g. one that a huge
-			// field index then makes very large, or be too deep to send back
-			if (
-				!isPlainObject(validated) ||
-				Object.values(validated).some((value) => typeof value !== 'boolean')
-			) {
-				throw new Error('Unknown form state');
-			}
-
-			// Anything else in the state is left out, as it's never used
-			context.state = { validated: validated as Record<string, boolean> };
-		} catch (error) {
-			throw new ParseError(
-				'INVALID_STATE',
-				error instanceof Error ? error.message : String(error),
-			);
-		}
+		context.state = state;
 	}
 
 	for (const [name, next] of body.entries()) {
@@ -468,10 +475,6 @@ export function getIntent(
 				typeof control.payload.to !== 'number')
 		) {
 			throw new Error('Unknown form control intent');
-		}
-
-		if (typeof control.payload.name === 'string') {
-			parsePath(control.payload.name);
 		}
 
 		checkValuePaths(control.payload);

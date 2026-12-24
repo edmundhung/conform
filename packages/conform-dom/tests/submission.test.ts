@@ -542,9 +542,9 @@ test('parse() rejects intents with a name or index of the wrong type', () => {
 	expect(Object.hasOwn(Array.prototype, 'polluted')).toBe(false);
 });
 
-test('parse() rejects a malformed form state', () => {
+test('parse() leaves out a malformed form state', () => {
 	const resolve = () => ({ error: {} });
-	const submit = (state: string) =>
+	const submit = (state: FormDataEntryValue) =>
 		parse(
 			createFormData([
 				['email', 'x'],
@@ -556,50 +556,53 @@ test('parse() rejects a malformed form state', () => {
 	expect(submit('{"validated":{"email":true}}').reply().state).toEqual({
 		validated: { email: true },
 	});
-	expect(() => submit('{"validated":[]}')).toThrow('Unknown form state');
-	expect(() => submit('{"validated":null}')).toThrow('Unknown form state');
-	expect(() => submit('[]')).toThrow('Unknown form state');
-	expect(() => submit('null')).toThrow('Unknown form state');
-	expect(() => submit('{"validated":{"email":[]}}')).toThrow(
-		'Unknown form state',
-	);
+
+	for (const state of [
+		'x',
+		'{"validated":[]}',
+		'{"validated":null}',
+		'[]',
+		'null',
+		'{"validated":{"email":[]}}',
+		'{"validated":{"email":"yes"}}',
+		new File(['{}'], 'state.json'),
+	]) {
+		expect(submit(state).reply().state).toBeUndefined();
+	}
+
 	// Anything else in the state is left out
 	expect(
 		submit('{"validated":{"email":true},"other":[[]]}').reply().state,
 	).toEqual({ validated: { email: true } });
 });
 
-test('parse() throws a ParseError for a malformed intent or state', () => {
+test('parse() throws a ParseError for a malformed intent', () => {
 	const resolve = () => ({ error: {} });
-	const submit = (name: string, value: string) => () =>
+	const submit = (intent: FormDataEntryValue) => () =>
 		parse(
 			createFormData([
 				['email', 'a@example.com'],
-				[name, value],
+				[INTENT, intent],
 			]),
 			{ resolve },
 		);
 
-	for (const value of [
+	for (const intent of [
 		'x',
 		'{"type":1,"payload":{}}',
+		// These fail while the intent is applied
 		'{"type":"reset","payload":{"name":"a["}}',
+		'{"type":"insert","payload":{"name":"email"}}',
+		new File(['{}'], 'intent.json'),
 	]) {
-		expect(submit(INTENT, value)).toThrowError(ParseError);
-		expect(submit(INTENT, value)).toThrowError(
+		expect(submit(intent)).toThrowError(ParseError);
+		expect(submit(intent)).toThrowError(
 			expect.objectContaining({ code: 'INVALID_INTENT' }),
 		);
 	}
 
-	for (const value of ['x', '{"validated":{"email":"yes"}}']) {
-		expect(submit(STATE, value)).toThrowError(ParseError);
-		expect(submit(STATE, value)).toThrowError(
-			expect.objectContaining({ code: 'INVALID_STATE' }),
-		);
-	}
-
 	try {
-		submit(INTENT, 'x')();
+		submit('x')();
 		expect.unreachable();
 	} catch (error) {
 		expect(isParseError(error)).toBe(true);

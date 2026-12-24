@@ -2,4 +2,4 @@
 '@conform-to/dom': patch
 ---
 
-Throw a `ParseError` with code `INVALID_INTENT` or `INVALID_STATE` when the `__intent__` or `__state__` field is malformed, so `isParseError` can tell bad input apart from other errors.
+`parse`, `parseWithZod`, `parseWithValibot` and `parseWithYup` now throw a `ParseError` with `code: 'INVALID_INTENT'` for a malformed intent, so `isParseError` can tell it apart from other errors. A malformed form state is now left out instead of throwing.
