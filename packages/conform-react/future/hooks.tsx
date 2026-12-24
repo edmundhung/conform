@@ -733,6 +733,10 @@ export function useControl(options: ControlOptions = {}): Control<any> {
 	 * the source of truth until the next control.change(), which replaces the
 	 * override and clears the marker. Keeping the inactive override avoids another
 	 * render just to clear stale state.
+	 *
+	 * A native form reset restores each descendant to its own default, which is
+	 * the override itself. The override is dropped on reset instead, so the
+	 * descendants re-render from the latest option.
 	 */
 	const defaultValue =
 		isStructuralControl &&
