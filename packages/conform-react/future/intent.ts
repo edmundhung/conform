@@ -310,6 +310,13 @@ export function updateListKeys(
 }
 
 export const submit = defineIntent<SubmitIntent>({
+	parse(value) {
+		if (!isOptional(value, isString)) {
+			throw new Error('Invalid submit intent arguments');
+		}
+
+		return value;
+	},
 	touch() {
 		return true;
 	},

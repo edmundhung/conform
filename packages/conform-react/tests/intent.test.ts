@@ -260,6 +260,16 @@ test('parseIntent', () => {
 		type: 'submit',
 		payload: 'delete',
 	});
+	expect(parseIntent('submit()', { handlers: defaultIntentHandlers })).toEqual({
+		type: 'submit',
+		payload: undefined,
+	});
+	// The payload must be a string, as typed
+	for (const args of ['{"name":"delete"}', '["delete"]', '1', 'true', 'null']) {
+		expect(
+			parseIntent(`submit(${args})`, { handlers: defaultIntentHandlers }),
+		).toBeUndefined();
+	}
 	expect(parseIntent('custom', { handlers: defaultIntentHandlers })).toEqual({
 		type: 'submit',
 		payload: 'custom',
