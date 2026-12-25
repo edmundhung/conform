@@ -132,6 +132,21 @@ test('resolveSubmission throws a ParseError for an invalid form intent', () => {
 		);
 	}
 
+	// A `__proto__` key in the value can't be a field name, so it fails like one
+	expect(() =>
+		resolveSubmission({
+			intent: 'update({"name":"meta","value":{"__proto__":{"x":"y"}}})',
+			payload: { email: 'test@example.com' },
+			fields: ['email'],
+		}),
+	).toThrowError(
+		expect.objectContaining({
+			name: 'ParseError',
+			code: 'INVALID_NAME',
+			message: 'Invalid field name "meta.__proto__"',
+		}),
+	);
+
 	try {
 		resolve('unknown()')();
 		expect.unreachable();

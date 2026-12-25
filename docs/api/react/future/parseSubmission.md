@@ -136,7 +136,7 @@ function MyForm() {
 
 `parseSubmission` throws a `ParseError` if the form data can't be parsed. Use `isParseError` to respond with a 400 instead of a 500, and its `code` to tell the cases apart:
 
-- `INVALID_NAME`: a field name is malformed, e.g. `tasks[`.
+- `INVALID_NAME`: a field name is malformed, e.g. `tasks[`, or is one no field can have, like `__proto__`.
 - `MISSING_LIST_ITEM`: a list is missing an item before its last one.
 - `LIST_TOO_LONG`: a list named in `allowMissingItems` has more items than its limit.
 

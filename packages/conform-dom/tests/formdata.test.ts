@@ -345,6 +345,25 @@ test('checkMissingItems', () => {
 	expect(() => checkMissingItems({ tasks })).toThrowError(
 		expect.objectContaining({ name: 'ParseError', code: 'MISSING_LIST_ITEM' }),
 	);
+
+	// A value parsed from JSON can have its own `__proto__` key, which no field name can have
+	const json = () =>
+		JSON.parse('{"title":"a","meta":[{"__proto__":{"x":"y"},"ok":"b"}]}');
+
+	expect(() => checkMissingItems(json())).toThrowError(
+		expect.objectContaining({
+			name: 'ParseError',
+			code: 'INVALID_NAME',
+			message: 'Invalid field name "meta[0].__proto__"',
+		}),
+	);
+
+	const jsonValue = json();
+
+	checkMissingItems(jsonValue, {}, true);
+
+	expect(jsonValue).toEqual({ title: 'a', meta: [{ ok: 'b' }] });
+	expect(Object.keys(jsonValue.meta[0])).toEqual(['ok']);
 });
 
 test('isParseError', () => {

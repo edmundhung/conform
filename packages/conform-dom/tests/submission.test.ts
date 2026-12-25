@@ -492,6 +492,23 @@ test('parse() rejects intents with names longer than the maximum length', () => 
 	);
 });
 
+test('parse() rejects an intent that sets a __proto__ key', () => {
+	const intent =
+		'{"type":"update","payload":{"value":{"__proto__":{"x":"y"}}}}';
+
+	expect(() =>
+		parse(createFormData([[INTENT, intent]]), {
+			resolve: () => ({ error: {} }),
+		}),
+	).toThrowError(
+		expect.objectContaining({
+			name: 'ParseError',
+			code: 'INVALID_NAME',
+			message: 'Invalid field name "__proto__"',
+		}),
+	);
+});
+
 test('parse() leaves out anything else in the intent', () => {
 	const submission = parse(
 		createFormData([
