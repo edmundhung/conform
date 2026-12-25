@@ -601,6 +601,7 @@ test('parse() throws a ParseError for a malformed intent', () => {
 		parse(
 			createFormData([
 				['email', 'a@example.com'],
+				['tasks[0]', 'a'],
 				[INTENT, intent],
 			]),
 			{ resolve },
@@ -612,6 +613,9 @@ test('parse() throws a ParseError for a malformed intent', () => {
 		// These fail while the intent is applied
 		'{"type":"reset","payload":{"name":"a["}}',
 		'{"type":"insert","payload":{"name":"email"}}',
+		// A key on a list, as it would hide the list's methods
+		'{"type":"update","payload":{"name":"tasks.map","value":"x"}}',
+		'{"type":"insert","payload":{"name":"tasks.0"}}',
 		new File(['{}'], 'intent.json'),
 	]) {
 		expect(submit(intent)).toThrowError(ParseError);

@@ -543,20 +543,28 @@ describe('setPathValue', () => {
 			setPathValue(target, 'foo.bar[].baz', 'test', { silent: true }),
 		).not.toThrowError();
 	});
-	it('ignores built-in members and keys that would hide list methods', () => {
+	it('ignores built-in members and rejects keys that would hide list methods', () => {
 		// A name like `toString` doesn't pick up the built-in function
 		expect(setPathValue({}, 'toString', (current: unknown) => current)).toEqual(
 			{ toString: undefined },
 		);
 
-		// A key on a list is left out, as it would hide the list's methods.
+		// A key on a list can't be set, as it would hide the list's methods.
 		// Indexes use brackets, so `items.1` is a key too.
-		expect(setPathValue({ items: ['a'] }, 'items.map', 'x')).toEqual({
-			items: ['a'],
-		});
-		expect(setPathValue({ items: ['a'] }, 'items.1', 'b')).toEqual({
-			items: ['a'],
-		});
+		expect(() => setPathValue({ items: ['a'] }, 'items.map', 'x')).toThrowError(
+			'Cannot set "items.map", as "items" is a list',
+		);
+		expect(() =>
+			setPathValue({ list: [{ items: ['a'] }] }, 'list[0].items.1.name', 'b'),
+		).toThrowError(
+			'Cannot set "list[0].items.1.name", as "list[0].items" is a list',
+		);
+		// Nothing is written before it throws
+		const target = { items: ['a'] };
+		expect(
+			setPathValue(target, 'items.map', 'x', { mutate: true, silent: true }),
+		).toBe(target);
+		expect(target).toEqual({ items: ['a'] });
 		expect(setPathValue({ items: 'a' }, 'items.map', 'x')).toEqual({
 			items: { map: 'x' },
 		});
@@ -1415,6 +1423,23 @@ describe('report', () => {
 			reset: undefined,
 			error: undefined,
 		});
+
+		// A name that doesn't fit the value has nothing to hide
+		const submission3 = {
+			payload: { items: ['a'] },
+			fields: ['items[0]'],
+			intent: null,
+		};
+
+		expect(
+			report(submission3, { hideFields: ['items.map', 'items.0.secret'] }),
+		).toEqual({
+			submission: submission3,
+			targetValue: undefined,
+			reset: undefined,
+			error: undefined,
+		});
+		expect(submission3.payload).toEqual({ items: ['a'] });
 	});
 
 	it('supports standard schema issues', () => {

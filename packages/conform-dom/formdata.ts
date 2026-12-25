@@ -547,11 +547,13 @@ export function setPathValue<T extends Record<string, any>>(
 				: undefined;
 
 			if (Array.isArray(child)) {
-				// A key like `map` would hide the list's methods, so the value is left
-				// unchanged. Indexes use brackets, so `items.0` is a key too. Nothing is
-				// written before this, as every parent already exists.
+				// A key like `map` would hide the list's methods, so it can't be set.
+				// Indexes use brackets, so `items.0` is a key too. Nothing is written
+				// before this, as every parent already exists.
 				if (!isIndex) {
-					return target;
+					throw new Error(
+						`Cannot set "${formatPath(segments)}", as "${formatPath(segments.slice(0, i + 1))}" is a list`,
+					);
 				}
 
 				child = options.mutate ? child : child.slice();
@@ -956,9 +958,12 @@ export function report<ErrorShape>(
 		for (const name of options.hideFields) {
 			const path = parsePath(name);
 
-			setPathValue(submission.payload, path, undefined, { mutate: true });
-			if (targetValue) {
-				setPathValue(targetValue, path, undefined, { mutate: true });
+			// Only a value that is there is hidden, so a name that doesn't fit the
+			// value, like `items.map` on a list, is skipped as it has nothing to hide
+			for (const value of [submission.payload, targetValue]) {
+				if (value && getPathValue(value, path) !== undefined) {
+					setPathValue(value, path, undefined, { mutate: true });
+				}
 			}
 		}
 	}
