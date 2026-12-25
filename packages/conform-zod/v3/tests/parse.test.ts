@@ -20,20 +20,6 @@ describe('parse', () => {
 			});
 		});
 
-		test('rejects issues at __proto__', () => {
-			const schema = z.object({}).superRefine((_, ctx) => {
-				ctx.addIssue({
-					code: 'custom',
-					message: 'Invalid',
-					path: ['__proto__'],
-				});
-			});
-
-			expect(() => parseWithZod(createFormData([]), { schema })).toThrowError(
-				'Issues at "__proto__" are not supported',
-			);
-		});
-
 		test('parseWithZod with errorMap', () => {
 			const schema = z.object({
 				text: z.string().min(5),

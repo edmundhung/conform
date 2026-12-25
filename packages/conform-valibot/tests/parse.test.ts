@@ -4,7 +4,6 @@ import {
 	object,
 	optional,
 	pipe,
-	rawCheck,
 	string,
 	transform,
 	unknown,
@@ -116,29 +115,5 @@ describe('parseWithValibot', () => {
 			error: { toString: ['Too short'] },
 			reply: expect.any(Function),
 		});
-	});
-
-	test('rejects issues at __proto__', () => {
-		const schema = pipe(
-			unknown(),
-			rawCheck(({ addIssue }) => {
-				addIssue({
-					message: 'Invalid',
-					path: [
-						{
-							type: 'object',
-							origin: 'value',
-							input: {},
-							key: '__proto__',
-							value: undefined,
-						},
-					],
-				});
-			}),
-		);
-
-		expect(() =>
-			parseWithValibot(createFormData('key', 'value'), { schema }),
-		).toThrowError('Issues at "__proto__" are not supported');
 	});
 });

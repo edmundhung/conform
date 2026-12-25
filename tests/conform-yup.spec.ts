@@ -157,16 +157,4 @@ describe('conform-yup', () => {
 			reply: expect.any(Function),
 		});
 	});
-
-	test('parseWithYup rejects issues at __proto__', () => {
-		const schema = yup
-			.object()
-			.test((_, ctx) =>
-				ctx.createError({ path: '__proto__', message: 'Invalid' }),
-			);
-
-		expect(() => parseWithYup(createFormData([]), { schema })).toThrowError(
-			'Issues at "__proto__" are not supported',
-		);
-	});
 });

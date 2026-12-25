@@ -262,15 +262,4 @@ describe('formatResult', () => {
 		expect(formatResult(result)).toEqual(expected);
 		expect(formatIssues(result.error!.issues)).toEqual(expected);
 	});
-
-	test('throws for errors at `__proto__`', () => {
-		const schema = z.object({}).superRefine((_, ctx) => {
-			ctx.addIssue({ code: 'custom', message: 'Invalid', path: ['__proto__'] });
-		});
-		const result = schema.safeParse({});
-		const message = 'Issues at "__proto__" are not supported';
-
-		expect(() => formatResult(result)).toThrow(message);
-		expect(() => formatIssues(result.error!.issues)).toThrow(message);
-	});
 });

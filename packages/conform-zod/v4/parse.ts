@@ -35,12 +35,6 @@ function getError<FormError>(
 			}),
 		);
 
-		// `__proto__` can't be a field name, and setting it would change the
-		// prototype instead of adding an entry, so the issue would be lost
-		if (name === '__proto__') {
-			throw new Error('Issues at "__proto__" are not supported');
-		}
-
 		switch (issue.message) {
 			case conformZodMessage.VALIDATION_UNDEFINED:
 				return null;

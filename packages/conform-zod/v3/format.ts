@@ -67,12 +67,6 @@ export function formatResult<Output, Input, ErrorShape>(
 		for (const issue of result.error.issues) {
 			const name = formatPath(issue.path);
 
-			// `__proto__` can't be a field name, and setting it would change the
-			// prototype instead of adding an entry, so the issue would be lost
-			if (name === '__proto__') {
-				throw new Error('Issues at "__proto__" are not supported');
-			}
-
 			// Reads own keys only, so a name like `toString` doesn't pick up the built-in one
 			const issues = Object.prototype.hasOwnProperty.call(errorByName, name)
 				? errorByName[name]

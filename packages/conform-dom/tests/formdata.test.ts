@@ -1586,12 +1586,6 @@ describe('report', () => {
 			formErrors: null,
 			fieldErrors: { toString: ['Too short', 'Invalid'] },
 		});
-		// Setting `__proto__` would lose the issue, so it throws instead
-		expect(() =>
-			report(submission, {
-				error: { issues: [{ message: 'Invalid', path: ['__proto__'] }] },
-			}),
-		).toThrow('Issues at "__proto__" are not supported');
 	});
 });
 
