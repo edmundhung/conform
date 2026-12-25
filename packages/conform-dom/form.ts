@@ -1039,7 +1039,11 @@ export function createFormContext<
 
 		if (formElement && result.status === 'error') {
 			for (const element of formElement.elements) {
-				if (isFieldElement(element) && meta.error[element.name]) {
+				if (
+					isFieldElement(element) &&
+					element.name !== '' &&
+					meta.error[element.name]
+				) {
 					element.focus();
 					break;
 				}

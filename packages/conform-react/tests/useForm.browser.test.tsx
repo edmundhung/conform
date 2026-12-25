@@ -2327,3 +2327,34 @@ describe('subscription', () => {
 		},
 	);
 });
+
+describe('stable export focus management', () => {
+	test('does not focus an input without a name on a form error', async () => {
+		function Form() {
+			const [form] = useLegacyForm({
+				onValidate({ formData }) {
+					return parse(formData, {
+						resolve: () => ({ error: { '': ['Form error'] } }),
+					});
+				},
+			});
+
+			return (
+				<form id={form.id} onSubmit={form.onSubmit} noValidate>
+					<input aria-label="Search" />
+					<input aria-label="Title" name="title" />
+					<button>Submit</button>
+					<p>{form.errors}</p>
+				</form>
+			);
+		}
+
+		const screen = await render(<Form />);
+		const button = screen.getByRole('button', { name: 'Submit' });
+
+		await userEvent.click(button);
+
+		await expect.element(screen.getByText('Form error')).toBeVisible();
+		await expect.element(button).toHaveFocus();
+	});
+});
