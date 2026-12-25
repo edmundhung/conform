@@ -2355,6 +2355,10 @@ describe('stable export focus management', () => {
 		await userEvent.click(button);
 
 		await expect.element(screen.getByText('Form error')).toBeVisible();
-		await expect.element(button).toHaveFocus();
+		// WebKit on macOS does not focus a button on click, so check the
+		// unnamed input instead of the button.
+		await expect
+			.element(screen.getByRole('textbox', { name: 'Search' }))
+			.not.toHaveFocus();
 	});
 });
