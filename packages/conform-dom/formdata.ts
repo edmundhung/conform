@@ -1222,6 +1222,198 @@ export function normalize(
 }
 
 /**
+ * Lists the name and serialized value of every entry in a value, for building a
+ * `FormData` or a query string from it. Objects and arrays that `serialize` returns
+ * `undefined` for are walked recursively, and any other `undefined` result is skipped.
+ */
+function getValueEntries<Serialized>(
+	value: Record<string, unknown>,
+	options: {
+		serialize: (value: unknown, name: string) => Serialized | undefined;
+		/**
+		 * Name the items of a list after the list itself, e.g. `ids` instead of `ids[0]`.
+		 * A list with a nested object or array still needs the index to tell its items apart.
+		 */
+		repeatListName: boolean;
+	},
+): Array<[name: string, value: Serialized]> {
+	const result: Array<[string, Serialized]> = [];
+
+	function visit(
+		parent: Record<string, unknown> | unknown[],
+		parentName: string,
+	) {
+		const isList = Array.isArray(parent);
+		const keys = isList ? Array.from(parent.keys()) : Object.keys(parent);
+		const children = keys.map((key) => {
+			const name = appendPath(parentName, key);
+			const value = (parent as Record<string | number, unknown>)[key];
+			const serialized = options.serialize(value, name);
+
+			return {
+				name,
+				serialized,
+				nested:
+					serialized === undefined &&
+					(Array.isArray(value) || isPlainObject(value))
+						? value
+						: undefined,
+			};
+		});
+		const useParentName =
+			options.repeatListName &&
+			isList &&
+			children.every((child) => child.nested === undefined);
+
+		for (const { name, serialized, nested } of children) {
+			if (serialized !== undefined) {
+				result.push([useParentName ? parentName : name, serialized]);
+			} else if (nested !== undefined) {
+				visit(nested, name);
+			}
+		}
+	}
+
+	visit(value, '');
+
+	return result;
+}
+
+/**
+ * Convert a parsed value into a string for an endpoint that isn't an HTML form.
+ * Unlike `defaultSerialize`, it keeps `false` and the timezone of a date.
+ */
+function serializeParsedValue(value: unknown): string | undefined {
+	if (typeof value === 'string') {
+		return value;
+	}
+
+	if (
+		typeof value === 'boolean' ||
+		typeof value === 'number' ||
+		typeof value === 'bigint'
+	) {
+		return value.toString();
+	}
+
+	if (value instanceof Date) {
+		return value.toISOString();
+	}
+}
+
+/**
+ * Create a `FormData` from a parsed value, e.g. to send it to an API that expects
+ * multipart form data. Nested fields are named like Conform does,
+ * i.e. `parent.child` and `items[0]`.
+ *
+ * See https://conform.guide/api/react/future/createFormData
+ *
+ * **Example:**
+ * ```ts
+ * createFormData({
+ *   title: 'Resume',
+ *   public: true,
+ *   tags: ['a', 'b'],
+ *   attachment: file,
+ * });
+ * // title=Resume, public=true, tags[0]=a, tags[1]=b, attachment=(file)
+ * ```
+ */
+export function createFormData(
+	value: Record<string, unknown>,
+	/**
+	 * A function to customize how each value is serialized. If it returns `undefined`,
+	 * the properties of an object or array are serialized instead and anything else is skipped.
+	 * If not provided, a default serializer is used that behaves as follows:
+	 *
+	 * - string / File / Blob: as-is
+	 * - boolean: 'true' or 'false'
+	 * - number / bigint: converted to string using `.toString()`
+	 * - Date: converted to an ISO string (e.g. `2026-01-01T12:00:00.000Z`)
+	 * - anything else: `undefined`
+	 */
+	serialize?: (
+		value: unknown,
+		ctx: {
+			name: string;
+			defaultSerialize: (value: unknown) => string | Blob | undefined;
+		},
+	) => string | Blob | undefined,
+): FormData {
+	const defaultSerialize = (value: unknown) =>
+		isGlobalInstance(value, 'Blob') ? value : serializeParsedValue(value);
+	const formData = new FormData();
+
+	for (const [name, entryValue] of getValueEntries<string | Blob>(value, {
+		serialize: (value, name) =>
+			serialize
+				? serialize(value, { name, defaultSerialize })
+				: defaultSerialize(value),
+		repeatListName: false,
+	})) {
+		// The overloads of `append` don't accept the union
+		if (typeof entryValue === 'string') {
+			formData.append(name, entryValue);
+		} else {
+			formData.append(name, entryValue);
+		}
+	}
+
+	return formData;
+}
+
+/**
+ * Create a query string from a parsed value, including the leading `?`.
+ * Returns an empty string if there is nothing to include.
+ *
+ * Nested fields are named like Conform does, e.g. `parent.child`, and a list
+ * repeats its name for each item unless it contains objects or arrays.
+ *
+ * See https://conform.guide/api/react/future/createSearchParams
+ *
+ * **Example:**
+ * ```ts
+ * createSearchParams({ name: 'John', age: 30, ids: [1, 2] }); // → "?name=John&age=30&ids=1&ids=2"
+ * createSearchParams({ name: '' }); // → ""
+ * ```
+ */
+export function createSearchParams(
+	value: Record<string, unknown>,
+	/**
+	 * A function to customize how each value is serialized. If it returns `undefined`,
+	 * the properties of an object or array are serialized instead and anything else is skipped.
+	 * If not provided, a default serializer is used that behaves as follows:
+	 *
+	 * - string: as-is, or `undefined` if empty
+	 * - boolean: 'true' or 'false'
+	 * - number / bigint: converted to string using `.toString()`
+	 * - Date: converted to an ISO string (e.g. `2026-01-01T12:00:00.000Z`)
+	 * - anything else, including File: `undefined`
+	 */
+	serialize?: (
+		value: unknown,
+		ctx: {
+			name: string;
+			defaultSerialize: (value: unknown) => string | undefined;
+		},
+	) => string | undefined,
+): string {
+	const defaultSerialize = (value: unknown) =>
+		serializeParsedValue(value) || undefined;
+	const searchParams = new URLSearchParams(
+		getValueEntries<string>(value, {
+			serialize: (value, name) =>
+				serialize
+					? serialize(value, { name, defaultSerialize })
+					: defaultSerialize(value),
+			repeatListName: true,
+		}),
+	).toString();
+
+	return searchParams ? `?${searchParams}` : '';
+}
+
+/**
  * Retrieve a field value from FormData with optional type guards.
  *
  * **Example:**

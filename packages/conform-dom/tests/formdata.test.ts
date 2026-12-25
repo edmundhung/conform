@@ -16,6 +16,8 @@ import {
 	MAX_PATH_DEPTH,
 	checkValuePaths,
 	defaultSerialize,
+	createFormData as createFormDataFromValue,
+	createSearchParams,
 	getFieldValue,
 	normalizeFormError,
 	checkMissingItems,
@@ -1763,6 +1765,240 @@ test('serialize', () => {
 	expect(defaultSerialize({ a: 1, b: 2, c: 3 })).toBeUndefined();
 	expect(defaultSerialize(['foo', 'bar'])).toEqual(['foo', 'bar']);
 	expect(defaultSerialize([{ foo: 'bar' }])).toBeUndefined();
+});
+
+describe('createFormData', () => {
+	it('keeps booleans, dates and files of a parsed value', () => {
+		const file = new File(['hello'], 'cv.pdf', { type: 'application/pdf' });
+		const formData = createFormDataFromValue({
+			name: 'John',
+			includeInCv: true,
+			archived: false,
+			size: 0,
+			views: 987654321n,
+			date: new Date('2026-01-01T12:00:00.000Z'),
+			file,
+		});
+
+		expect(Array.from(formData)).toEqual([
+			['name', 'John'],
+			['includeInCv', 'true'],
+			['archived', 'false'],
+			['size', '0'],
+			['views', '987654321'],
+			['date', '2026-01-01T12:00:00.000Z'],
+			['file', expect.any(File)],
+		]);
+		expect(formData.get('file')).toBe(file);
+	});
+
+	it('names nested fields so that parseSubmission can read them back', () => {
+		const files = [new File(['a'], 'a.txt'), new File(['b'], 'b.txt')];
+		const formData = createFormDataFromValue({
+			address: { city: 'Paris', geo: { lat: 1.5 } },
+			tags: ['one'],
+			items: [{ title: 'first', files }, { title: 'second' }],
+			matrix: [[1, 2], [3]],
+		});
+
+		expect(Array.from(formData.keys())).toEqual([
+			'address.city',
+			'address.geo.lat',
+			'tags[0]',
+			'items[0].title',
+			'items[0].files[0]',
+			'items[0].files[1]',
+			'items[1].title',
+			'matrix[0][0]',
+			'matrix[0][1]',
+			'matrix[1][0]',
+		]);
+		expect(parseSubmission(formData).payload).toEqual({
+			address: { city: 'Paris', geo: { lat: '1.5' } },
+			tags: ['one'],
+			items: [{ title: 'first', files }, { title: 'second' }],
+			matrix: [['1', '2'], ['3']],
+		});
+	});
+
+	it('accepts a Blob', async () => {
+		const result = createFormDataFromValue({ data: new Blob(['hello']) }).get(
+			'data',
+		);
+
+		expect(result).toBeInstanceOf(File);
+		expect(await (result as File).text()).toBe('hello');
+	});
+
+	it('keeps empty strings but skips values that cannot be represented', () => {
+		const formData = createFormDataFromValue({
+			bio: '',
+			none: null,
+			missing: undefined,
+			map: new Map([['a', 1]]),
+			list: [],
+			object: {},
+		});
+
+		expect(Array.from(formData)).toEqual([['bio', '']]);
+	});
+
+	it('keeps the index of the items after a skipped one', () => {
+		const value = { tags: ['a', null, 'b'] };
+
+		expect(Array.from(createFormDataFromValue(value))).toEqual([
+			['tags[0]', 'a'],
+			['tags[2]', 'b'],
+		]);
+		expect(
+			parseSubmission(
+				createFormDataFromValue(value, (value, { defaultSerialize }) =>
+					value === null ? '' : defaultSerialize(value),
+				),
+			).payload,
+		).toEqual({ tags: ['a', '', 'b'] });
+	});
+
+	it('supports a custom serializer', () => {
+		const file = new File(['a'], 'a.txt');
+		const formData = createFormDataFromValue(
+			{
+				active: true,
+				count: 1,
+				deletedAt: null,
+				tags: ['a', 'b'],
+				user: { password: 'secret', avatar: file },
+			},
+			(value, { name, defaultSerialize }) => {
+				if (name === 'user.password') return undefined;
+				if (name === 'tags') return JSON.stringify(value);
+				if (value === null) return '';
+				if (typeof value === 'boolean') return value ? '1' : '0';
+
+				return defaultSerialize(value);
+			},
+		);
+
+		expect(Array.from(formData)).toEqual([
+			['active', '1'],
+			['count', '1'],
+			['deletedAt', ''],
+			['tags', '["a","b"]'],
+			['user.avatar', file],
+		]);
+	});
+});
+
+describe('createSearchParams', () => {
+	it('returns a query string with the leading question mark', () => {
+		expect(createSearchParams({ name: 'John', age: 30 })).toBe(
+			'?name=John&age=30',
+		);
+		expect(createSearchParams({ q: 'a&b=c d' })).toBe('?q=a%26b%3Dc+d');
+	});
+
+	it('returns an empty string if there is nothing to include', () => {
+		expect(createSearchParams({})).toBe('');
+		expect(
+			createSearchParams({
+				empty: '',
+				none: null,
+				missing: undefined,
+				list: [],
+				nested: { empty: '' },
+				file: new File(['a'], 'a.txt'),
+			}),
+		).toBe('');
+	});
+
+	it('serializes booleans, zero and dates', () => {
+		const params = new URLSearchParams(
+			createSearchParams({
+				active: true,
+				archived: false,
+				page: 0,
+				since: new Date('2026-01-01T12:00:00.000Z'),
+			}),
+		);
+
+		expect(Array.from(params)).toEqual([
+			['active', 'true'],
+			['archived', 'false'],
+			['page', '0'],
+			['since', '2026-01-01T12:00:00.000Z'],
+		]);
+	});
+
+	it('repeats the name of a list for each item', () => {
+		expect(createSearchParams({ ids: [1, null, 2] })).toBe('?ids=1&ids=2');
+		expect(createSearchParams({ filter: { status: ['open', 'closed'] } })).toBe(
+			'?filter.status=open&filter.status=closed',
+		);
+	});
+
+	it('uses the index for lists with nested objects or arrays', () => {
+		const value = {
+			sort: [
+				{ key: 'name', order: 'asc' },
+				{ key: 'age', order: 'desc' },
+			],
+			ranges: [
+				['1', '2'],
+				['3', '4'],
+			],
+			mixed: ['a', { b: 'c' }],
+		};
+		const params = new URLSearchParams(createSearchParams(value));
+
+		expect(Array.from(params.keys())).toEqual([
+			'sort[0].key',
+			'sort[0].order',
+			'sort[1].key',
+			'sort[1].order',
+			'ranges[0]',
+			'ranges[0]',
+			'ranges[1]',
+			'ranges[1]',
+			'mixed[0]',
+			'mixed[1].b',
+		]);
+		expect(parseSubmission(params).payload).toEqual(value);
+	});
+
+	it('keeps the index of the items after a skipped one', () => {
+		const value = { sort: [{ key: '' }, { key: 'name' }] };
+
+		expect(createSearchParams(value)).toBe('?sort%5B1%5D.key=name');
+		expect(
+			parseSubmission(
+				new URLSearchParams(
+					createSearchParams(value, (value, { defaultSerialize }) =>
+						value === '' ? value : defaultSerialize(value),
+					),
+				),
+			).payload,
+		).toEqual(value);
+	});
+
+	it('supports a custom serializer', () => {
+		expect(
+			createSearchParams(
+				{
+					q: '',
+					active: true,
+					ids: [1, 2],
+					range: { from: new Date('2026-01-01T12:00:00.000Z'), to: null },
+				},
+				(value, { name, defaultSerialize }) => {
+					if (name === 'q') return String(value);
+					if (name === 'ids' && Array.isArray(value)) return value.join('-');
+					if (value instanceof Date) return value.toISOString().slice(0, 10);
+
+					return defaultSerialize(value);
+				},
+			),
+		).toBe('?q=&active=true&ids=1-2&range.from=2026-01-01');
+	});
 });
 
 describe('getFieldValue', () => {

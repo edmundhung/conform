@@ -7,7 +7,14 @@ import type {
 	SubmissionResult,
 	ValidationAttributes,
 } from '../future';
-import { getFieldValue, isDirty, parseSubmission, report } from '../future';
+import {
+	createFormData,
+	createSearchParams,
+	getFieldValue,
+	isDirty,
+	parseSubmission,
+	report,
+} from '../future';
 
 test('ValidationAttributes', () => {
 	assertType<ValidationAttributes>({});
@@ -287,4 +294,23 @@ test('report', () => {
 	).toEqualTypeOf<
 		SubmissionResult<string[], string | number | boolean | File | null>
 	>();
+});
+
+test('createFormData and createSearchParams', () => {
+	type Value = { name: string; active: boolean; file?: File | undefined };
+	const value: Value = { name: 'John', active: true };
+
+	expectTypeOf(createFormData(value)).toEqualTypeOf<FormData>();
+	expectTypeOf(createSearchParams(value)).toEqualTypeOf<string>();
+
+	createFormData(value, (value) => {
+		expectTypeOf(value).toEqualTypeOf<unknown>();
+		return new File([], 'example.txt');
+	});
+	createSearchParams(value, (_, { name, defaultSerialize }) => {
+		expectTypeOf(name).toEqualTypeOf<string>();
+		return defaultSerialize(value);
+	});
+	// @ts-expect-error A query string can't include files
+	createSearchParams(value, () => new File([], 'example.txt'));
 });
