@@ -39,9 +39,10 @@ const MAX_LIST_INDEX = 2 ** 32 - 2;
 
 /**
  * Throws if a path in the value, e.g. `tasks[0].title` in `{ tasks: [{ title: '' }] }`,
- * is deeper than `MAX_PATH_DEPTH` or longer than `MAX_NAME_LENGTH`, which no field
- * name could be. Used to check values sent by the client, e.g. in an intent, before
- * they reach code that walks them or builds field names from them.
+ * is deeper than `MAX_PATH_DEPTH` or longer than `MAX_NAME_LENGTH`, or has a
+ * `__proto__` key, which no field name could have. Used to check values sent by the
+ * client, e.g. in an intent, before they reach code that walks them or builds field
+ * names from them.
  */
 export function checkValuePaths(value: unknown, depth = 0, length = 0): void {
 	// Checks any object, as `isPlainObject` is false for one with its own `constructor` key
@@ -56,6 +57,12 @@ export function checkValuePaths(value: unknown, depth = 0, length = 0): void {
 	}
 
 	for (const [key, item] of Object.entries(value)) {
+		// JSON keeps `__proto__` as a key, but copying it to another object would
+		// change that object's prototype instead
+		if (key === '__proto__') {
+			throw new Error('Invalid value: "__proto__" is not a valid key');
+		}
+
 		// Counted like `formatPath` writes it, e.g. `[0]` or `.title`
 		const itemLength = Array.isArray(value)
 			? length + key.length + 2
@@ -395,9 +402,8 @@ export function isParseError(error: unknown): error is ParseError {
 
 /**
  * Throws a `ParseError` if a list in the value skips an index, e.g. `tasks[2]` is set without
- * `tasks[1]`, unless `allowMissingItems` allows it and the list is within its limit, or if
- * the value has a `__proto__` key, which no field name can have.
- * With `ignore`, such lists and keys are left out instead.
+ * `tasks[1]`, unless `allowMissingItems` allows it and the list is within its limit.
+ * With `ignore`, such lists are left out instead.
  *
  * Field names are client-controlled, so a list that can skip indexes would let a small request
  * create a list far larger than what it sent, which is expensive to validate or serialize.
@@ -480,21 +486,6 @@ export function checkMissingItems(
 		}
 
 		for (const childKey of keys) {
-			// A value parsed from JSON, e.g. one set by an intent, can have its own
-			// `__proto__` key. Copying it to another object would change that object's
-			// prototype instead of adding a key.
-			if (childKey === '__proto__') {
-				if (!ignore) {
-					throw new ParseError(
-						'INVALID_NAME',
-						`Invalid field name "${appendPath(name, childKey)}"`,
-					);
-				}
-
-				delete (current as Record<string, unknown>)[childKey];
-				continue;
-			}
-
 			const child = (current as Record<string, unknown>)[childKey];
 			const isIndex =
 				Array.isArray(current) && String(Number(childKey)) === childKey;

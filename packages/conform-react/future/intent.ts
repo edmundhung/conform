@@ -157,6 +157,12 @@ export function deserializeIntent(
 				}
 
 				for (const [key, child] of Object.entries(value)) {
+					// JSON keeps `__proto__` as a key, but copying it to another object would
+					// change that object's prototype instead
+					if (key === '__proto__') {
+						throw new Error('Invalid value: "__proto__" is not a valid key');
+					}
+
 					// Counted like `formatPath` writes it, e.g. `[0]` or `.title`
 					const childLength = Array.isArray(value)
 						? length + key.length + 2

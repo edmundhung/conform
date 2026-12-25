@@ -98,4 +98,4 @@ if (intent.type === 'submit') {
 
 ### Invalid form intents
 
-`resolveSubmission` throws a `ParseError` with `code: 'INVALID_INTENT'` if a form intent's type isn't registered, its arguments are malformed, or its handler rejects or fails to apply them. If the value an intent produces has a list that is missing an item or a `__proto__` key, it throws `MISSING_LIST_ITEM` or `INVALID_NAME` instead, like [`parseSubmission`](./parseSubmission.md) does for form data. Use `isParseError` to respond with a 400, as in the example above.
+`resolveSubmission` throws a `ParseError` with `code: 'INVALID_INTENT'` if a form intent's type isn't registered, its arguments are malformed, or its handler rejects or fails to apply them. Use `isParseError` to respond with a 400, as in the example above.

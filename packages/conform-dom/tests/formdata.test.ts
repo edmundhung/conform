@@ -130,6 +130,10 @@ test('checkValuePaths', () => {
 	expect(() => checkValuePaths({ [key(MAX_NAME_LENGTH - 2)]: ['x'] })).toThrow(
 		lengthError,
 	);
+	// `__proto__` can't be a field name, though JSON keeps it as a key
+	expect(() =>
+		checkValuePaths(JSON.parse('{"items":[{"__proto__":1}]}')),
+	).toThrow('Invalid value: "__proto__" is not a valid key');
 });
 
 test('formatPath', () => {
@@ -345,25 +349,6 @@ test('checkMissingItems', () => {
 	expect(() => checkMissingItems({ tasks })).toThrowError(
 		expect.objectContaining({ name: 'ParseError', code: 'MISSING_LIST_ITEM' }),
 	);
-
-	// A value parsed from JSON can have its own `__proto__` key, which no field name can have
-	const json = () =>
-		JSON.parse('{"title":"a","meta":[{"__proto__":{"x":"y"},"ok":"b"}]}');
-
-	expect(() => checkMissingItems(json())).toThrowError(
-		expect.objectContaining({
-			name: 'ParseError',
-			code: 'INVALID_NAME',
-			message: 'Invalid field name "meta[0].__proto__"',
-		}),
-	);
-
-	const jsonValue = json();
-
-	checkMissingItems(jsonValue, {}, true);
-
-	expect(jsonValue).toEqual({ title: 'a', meta: [{ ok: 'b' }] });
-	expect(Object.keys(jsonValue.meta[0])).toEqual(['ok']);
 });
 
 test('isParseError', () => {

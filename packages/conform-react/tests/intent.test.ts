@@ -156,6 +156,10 @@ test('deserializeIntent', () => {
 			`update(${'{"constructor":1,"a":'.repeat(32)}"x"${'}'.repeat(32)})`,
 		),
 	).toThrow('Invalid value: exceeds the maximum depth of 32');
+	// `__proto__` can't be a field name, though JSON keeps it as a key
+	expect(() =>
+		deserializeIntent('update({"value":{"items":[{"__proto__":1}]}})'),
+	).toThrow('Invalid value: "__proto__" is not a valid key');
 	// Test arguments with paths longer than the maximum length of field names (1024)
 	const createKey = (length: number) =>
 		JSON.stringify({ value: { ['a'.repeat(length)]: 'x' } });

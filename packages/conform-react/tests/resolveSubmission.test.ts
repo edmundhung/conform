@@ -106,6 +106,7 @@ test('resolveSubmission throws a ParseError for an invalid form intent', () => {
 		'unknown()',
 		// The arguments are malformed
 		'update({)',
+		'update({"value":{"__proto__":1}})',
 		// The handler rejects the arguments
 		'update({"name":"email"})',
 		// The intent fails while it is applied
@@ -131,21 +132,6 @@ test('resolveSubmission throws a ParseError for an invalid form intent', () => {
 			expect.objectContaining({ name: 'ParseError', code: 'INVALID_INTENT' }),
 		);
 	}
-
-	// A `__proto__` key in the value can't be a field name, so it fails like one
-	expect(() =>
-		resolveSubmission({
-			intent: 'update({"name":"meta","value":{"__proto__":{"x":"y"}}})',
-			payload: { email: 'test@example.com' },
-			fields: ['email'],
-		}),
-	).toThrowError(
-		expect.objectContaining({
-			name: 'ParseError',
-			code: 'INVALID_NAME',
-			message: 'Invalid field name "meta.__proto__"',
-		}),
-	);
 
 	try {
 		resolve('unknown()')();
