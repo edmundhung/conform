@@ -958,12 +958,16 @@ export function report<ErrorShape>(
 		for (const name of options.hideFields) {
 			const path = parsePath(name);
 
-			// Only a value that is there is hidden, so a name that doesn't fit the
-			// value, like `items.map` on a list, is skipped as it has nothing to hide
-			for (const value of [submission.payload, targetValue]) {
-				if (value && getPathValue(value, path) !== undefined) {
-					setPathValue(value, path, undefined, { mutate: true });
-				}
+			// A name that doesn't fit the value, like `items.map` on a list, is skipped
+			setPathValue(submission.payload, path, undefined, {
+				mutate: true,
+				silent: true,
+			});
+			if (targetValue) {
+				setPathValue(targetValue, path, undefined, {
+					mutate: true,
+					silent: true,
+				});
 			}
 		}
 	}
