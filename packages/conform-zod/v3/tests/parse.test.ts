@@ -11,8 +11,13 @@ describe('parse', () => {
 			});
 
 			expect(
-				parseWithZod(createFormData([['toString', 'abc']]), { schema }).error,
-			).toEqual({ toString: ['Too short'] });
+				parseWithZod(createFormData([['toString', 'abc']]), { schema }),
+			).toEqual({
+				status: 'error',
+				payload: { toString: 'abc' },
+				error: { toString: ['Too short'] },
+				reply: expect.any(Function),
+			});
 		});
 
 		test('rejects issues at __proto__', () => {

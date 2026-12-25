@@ -108,10 +108,14 @@ describe('parseWithValibot', () => {
 				check((input) => input.length >= 5, 'Too short'),
 			),
 		});
-		const output = parseWithValibot(createFormData('toString', 'abc'), {
-			schema,
+		expect(
+			parseWithValibot(createFormData('toString', 'abc'), { schema }),
+		).toEqual({
+			status: 'error',
+			payload: { toString: 'abc' },
+			error: { toString: ['Too short'] },
+			reply: expect.any(Function),
 		});
-		expect(output.error).toEqual({ toString: ['Too short'] });
 	});
 
 	test('rejects issues at __proto__', () => {

@@ -149,8 +149,13 @@ describe('conform-yup', () => {
 		});
 
 		expect(
-			parseWithYup(createFormData([['toString', 'abc']]), { schema }).error,
-		).toEqual({ toString: ['Too short'] });
+			parseWithYup(createFormData([['toString', 'abc']]), { schema }),
+		).toEqual({
+			status: 'error',
+			payload: { toString: 'abc' },
+			error: { toString: ['Too short'] },
+			reply: expect.any(Function),
+		});
 	});
 
 	test('parseWithYup rejects issues at __proto__', () => {
