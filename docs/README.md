@@ -56,6 +56,8 @@
     - [parseSubmission](./api/react/future/parseSubmission.md)
     - [report](./api/react/future/report.md)
     - [getFieldValue](./api/react/future/getFieldValue.md)
+    - [createFormData](./api/react/future/createFormData.md)
+    - [createSearchParams](./api/react/future/createSearchParams.md)
     - [configureForms](./api/react/future/configureForms.md)
     - [isDirty](./api/react/future/isDirty.md)
     - [BaseControl](./api/react/future/BaseControl.md)

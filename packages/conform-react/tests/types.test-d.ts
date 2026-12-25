@@ -26,6 +26,8 @@ import {
 	defineIntent,
 	defineCustomState,
 	resolveSubmission,
+	createFormData,
+	createSearchParams,
 } from '@conform-to/react/future';
 import { useRef } from 'react';
 
@@ -1616,4 +1618,9 @@ test('InferBaseErrorShape, InferCustomFormMetadata, and InferCustomFieldMetadata
 		MyFieldMetadata<ListSchema>['getFieldList']
 	>[number];
 	expectTypeOf<ItemMetadata['inputProps']>().not.toBeNever();
+});
+
+test('createFormData and createSearchParams', () => {
+	expectTypeOf(createFormData({ active: true })).toEqualTypeOf<FormData>();
+	expectTypeOf(createSearchParams({ page: 1 })).toEqualTypeOf<string>();
 });
