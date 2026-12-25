@@ -881,6 +881,19 @@ test('actionHandlers.insert', () => {
 			},
 		}),
 	).toBe(normalResult);
+
+	// A list named like a built-in member is only reverted on its own error
+	const builtInNameResult: SubmissionResult<string[]> = {
+		submission: { intent: null, payload: { toString: ['a'] }, fields: [] },
+		targetValue: { toString: ['a', 'b'] },
+		error: { formErrors: [], fieldErrors: { email: ['Required'] } },
+	};
+	expect(
+		defaultIntentHandlers.insert.apply?.({
+			result: builtInNameResult,
+			payload: { name: 'toString', onInvalid: 'revert' },
+		}),
+	).toBe(builtInNameResult);
 });
 
 test('actionHandlers.remove', () => {
@@ -926,6 +939,19 @@ test('actionHandlers.remove', () => {
 		targetValue: undefined,
 		error: { formErrors: [], fieldErrors: { items: ['Min 1 item'] } },
 	});
+
+	// A list named like a built-in member is only reverted on its own error
+	const builtInNameResult: SubmissionResult<string[]> = {
+		submission: { intent: null, payload: { toString: ['a', 'b'] }, fields: [] },
+		targetValue: { toString: ['a'] },
+		error: { formErrors: [], fieldErrors: { email: ['Required'] } },
+	};
+	expect(
+		defaultIntentHandlers.remove.apply?.({
+			result: builtInNameResult,
+			payload: { name: 'toString', index: 1, onInvalid: 'revert' },
+		}),
+	).toBe(builtInNameResult);
 
 	const insertResult: SubmissionResult<string[]> = {
 		submission: { intent: null, payload: { items: ['a'] }, fields: [] },

@@ -432,7 +432,15 @@ export const insert = defineIntent<InsertIntent>({
 			return result;
 		}
 
-		const listError = result.error?.fieldErrors[payload.name];
+		// Own keys only, so a name like `toString` doesn't read the built-in one.
+		// An item path ends with an index, so it can't match one.
+		const fieldErrors = result.error?.fieldErrors ?? {};
+		const listError = Object.prototype.hasOwnProperty.call(
+			fieldErrors,
+			payload.name,
+		)
+			? fieldErrors[payload.name]
+			: undefined;
 
 		if (payload.onInvalid === 'revert' && listError != null) {
 			return {
@@ -446,8 +454,13 @@ export const insert = defineIntent<InsertIntent>({
 				payload.index ??
 				getPathArray(result.submission.payload, payload.name).length;
 			const insertedItemPath = appendPath(payload.name, index);
-			const insertedItemError = result.error?.fieldErrors[insertedItemPath];
-			const fromFieldError = result.error?.fieldErrors[payload.from];
+			const insertedItemError = fieldErrors[insertedItemPath];
+			const fromFieldError = Object.prototype.hasOwnProperty.call(
+				fieldErrors,
+				payload.from,
+			)
+				? fieldErrors[payload.from]
+				: undefined;
 
 			if (fromFieldError != null) {
 				return {
@@ -526,7 +539,14 @@ export const remove = defineIntent<RemoveIntent>({
 			return result;
 		}
 
-		if (result.targetValue && result.error?.fieldErrors[payload.name]) {
+		// Own keys only, so a list named like `toString` doesn't read the built-in one
+		const fieldErrors = result.error?.fieldErrors ?? {};
+
+		if (
+			result.targetValue &&
+			Object.prototype.hasOwnProperty.call(fieldErrors, payload.name) &&
+			fieldErrors[payload.name]
+		) {
 			switch (payload.onInvalid) {
 				case 'revert':
 					return {

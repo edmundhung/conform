@@ -950,6 +950,62 @@ describe('form state', () => {
 		]);
 	});
 
+	test('fields named like a built-in member', () => {
+		const context = createContext({
+			state: initializeState({
+				defaultValue: { toString: ['a', 'b'] },
+			}),
+		});
+
+		// A list named `toString` gets its own keys, not the built-in function
+		expect(getListKey(context, 'toString')).toEqual([
+			'0-toString[0]',
+			'0-toString[1]',
+		]);
+
+		context.state = updateState(
+			context.state,
+			createAction({
+				type: 'client',
+				entries: [
+					['toString[0]', 'a'],
+					['toString[1]', 'b'],
+					[
+						DEFAULT_INTENT_NAME,
+						serializeIntent({
+							type: 'insert',
+							args: [{ name: 'toString' }],
+						}),
+					],
+				],
+			}),
+		);
+
+		// Inserting an item keeps the keys of the items already there
+		expect(getListKey(context, 'toString').slice(0, 2)).toEqual([
+			'0-toString[0]',
+			'0-toString[1]',
+		]);
+		expect(getListKey(context, 'toString')).toHaveLength(3);
+
+		context.state = updateState(
+			context.state,
+			createAction({
+				type: 'client',
+				entries: [
+					['valueOf', ''],
+					['email', ''],
+				],
+				error: { fieldErrors: { email: ['Required'] } },
+			}),
+		);
+
+		// A field has no errors unless it has its own, even if another field has one
+		expect(isTouched(context.state, 'valueOf')).toBe(true);
+		expect(getErrors(context.state, 'valueOf')).toBe(undefined);
+		expect(getErrors(context.state, 'email')).toEqual(['Required']);
+	});
+
 	test('modify list on the client', () => {
 		const context = createContext({
 			state: initializeState({

@@ -431,17 +431,28 @@ export function moveState<
 		};
 	}
 
-	const targetSlots: Record<string, Array<string | undefined>> = {};
+	const targetSlots = new Map<string, Array<string | undefined>>();
 
-	const getTargetSlots = (listName: string): Array<string | undefined> =>
-		(targetSlots[listName] ??= Array.from<unknown, string | undefined>(
-			{ length: getPathArray(nextValue, listName).length },
-			() => undefined,
-		));
+	const getTargetSlots = (listName: string): Array<string | undefined> => {
+		let slots = targetSlots.get(listName);
+
+		if (!slots) {
+			slots = Array.from<unknown, string | undefined>(
+				{ length: getPathArray(nextValue, listName).length },
+				() => undefined,
+			);
+			targetSlots.set(listName, slots);
+		}
+
+		return slots;
+	};
 
 	for (const listName of collectListEntries(previousValue)) {
+		// Own keys only, so a list named like `toString` doesn't read the built-in one
 		const sourceKeys =
-			state.listKeys[listName] ??
+			(Object.prototype.hasOwnProperty.call(state.listKeys, listName)
+				? state.listKeys[listName]
+				: undefined) ??
 			getDefaultListKey(state.resetKey, previousValue, listName);
 
 		for (let index = 0; index < sourceKeys.length; index++) {
@@ -492,12 +503,17 @@ export function moveState<
 	const result: Record<string, string[]> = {};
 	const listNames = new Set([
 		...Object.keys(state.listKeys),
-		...Object.keys(targetSlots),
+		...targetSlots.keys(),
 	]);
 
 	for (const listName of listNames) {
-		const keys = targetSlots[listName];
-		const currentKeys = state.listKeys[listName];
+		const keys = targetSlots.get(listName);
+		const currentKeys = Object.prototype.hasOwnProperty.call(
+			state.listKeys,
+			listName,
+		)
+			? state.listKeys[listName]
+			: undefined;
 
 		if (!keys) {
 			changed = true;
@@ -687,8 +703,13 @@ export function getDefaultListKey(
 }
 
 export function getListKey(context: FormContext<any>, name: string): string[] {
+	const listKeys = context.state.listKeys;
+
+	// Own keys only, so a list named like `toString` doesn't read the built-in one
 	return (
-		context.state.listKeys?.[name] ??
+		(Object.prototype.hasOwnProperty.call(listKeys, name)
+			? listKeys[name]
+			: undefined) ??
 		getDefaultListKey(
 			context.state.resetKey,
 			context.state.serverValue ??
@@ -709,7 +730,12 @@ export function getErrors<ErrorShape>(
 		return;
 	}
 
-	const errors = name ? error.fieldErrors[name] : error.formErrors;
+	// Own keys only, so a field named like `toString` doesn't read the built-in one
+	const errors = name
+		? Object.prototype.hasOwnProperty.call(error.fieldErrors, name)
+			? error.fieldErrors[name]
+			: undefined
+		: error.formErrors;
 
 	if (errors != null) {
 		return errors;
