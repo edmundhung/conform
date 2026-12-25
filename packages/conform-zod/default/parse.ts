@@ -25,6 +25,12 @@ function getError<FormError>(
 	for (const issue of zodError.errors) {
 		const name = formatPaths(issue.path);
 
+		// `__proto__` can't be a field name, and setting it would change the
+		// prototype instead of adding an entry, so the issue would be lost
+		if (name === '__proto__') {
+			throw new Error('Issues at "__proto__" are not supported');
+		}
+
 		switch (issue.message) {
 			case conformZodMessage.VALIDATION_UNDEFINED:
 				return null;
@@ -32,7 +38,10 @@ function getError<FormError>(
 				result[name] = null;
 				break;
 			default: {
-				const issues = result[name];
+				// Reads own keys only, so a name like `toString` doesn't pick up the built-in one
+				const issues = Object.prototype.hasOwnProperty.call(result, name)
+					? result[name]
+					: undefined;
 
 				if (issues !== null) {
 					if (issues) {

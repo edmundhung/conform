@@ -92,11 +92,22 @@ export function parseWithValibot<
 							e.path?.map((d) => d.key as string | number) ?? [],
 						);
 
+						// `__proto__` can't be a field name, and setting it would change the
+						// prototype instead of adding an entry, so the issue would be lost
+						if (name === '__proto__') {
+							throw new Error('Issues at "__proto__" are not supported');
+						}
+
+						// Reads own keys only, so a name like `toString` doesn't pick up the built-in one
+						const messages = Object.prototype.hasOwnProperty.call(result, name)
+							? result[name]
+							: undefined;
+
 						result[name] =
-							result[name] === null ||
+							messages === null ||
 							e.message === conformValibotMessage.VALIDATION_SKIPPED
 								? null
-								: [...(result[name] ?? []), e.message];
+								: [...(messages ?? []), e.message];
 
 						return result;
 					}, {}),

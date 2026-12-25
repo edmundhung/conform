@@ -142,4 +142,26 @@ describe('conform-yup', () => {
 			reply: expect.any(Function),
 		});
 	});
+
+	test('parseWithYup groups issues at names that match a built-in property', () => {
+		const schema = yup.object({
+			toString: yup.string().min(5, 'Too short'),
+		});
+
+		expect(
+			parseWithYup(createFormData([['toString', 'abc']]), { schema }).error,
+		).toEqual({ toString: ['Too short'] });
+	});
+
+	test('parseWithYup rejects issues at __proto__', () => {
+		const schema = yup
+			.object()
+			.test((_, ctx) =>
+				ctx.createError({ path: '__proto__', message: 'Invalid' }),
+			);
+
+		expect(() => parseWithYup(createFormData([]), { schema })).toThrowError(
+			'Issues at "__proto__" are not supported',
+		);
+	});
 });

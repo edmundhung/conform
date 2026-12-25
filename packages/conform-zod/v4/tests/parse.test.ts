@@ -6,6 +6,30 @@ import { createFormData } from '../../tests/helpers/FromData';
 
 describe('parse', () => {
 	describe('parseWithZod', () => {
+		test('groups issues at names that match a built-in property', () => {
+			const schema = z.object({
+				toString: z.string().min(5, 'Too short'),
+			});
+
+			expect(
+				parseWithZod(createFormData([['toString', 'abc']]), { schema }).error,
+			).toEqual({ toString: ['Too short'] });
+		});
+
+		test('rejects issues at __proto__', () => {
+			const schema = z.object({}).superRefine((_, ctx) => {
+				ctx.addIssue({
+					code: 'custom',
+					message: 'Invalid',
+					path: ['__proto__'],
+				});
+			});
+
+			expect(() => parseWithZod(createFormData([]), { schema })).toThrowError(
+				'Issues at "__proto__" are not supported',
+			);
+		});
+
 		test('rejects lists that skip indexes', () => {
 			const schema = z.object({
 				answers: z.array(z.string().optional()),
