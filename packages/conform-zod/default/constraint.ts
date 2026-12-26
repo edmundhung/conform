@@ -144,13 +144,15 @@ export function getZodConstraint(
 				}
 			}
 		} else if (def.typeName === 'ZodOptional') {
-			constraint.required = false;
 			updateConstraint(def.innerType, data, name);
+			// Set last, as a union or intersection replaces the constraint
+			data[name] = { ...data[name], required: false };
 		} else if (def.typeName === 'ZodNullable') {
 			updateConstraint(def.innerType, data, name);
 		} else if (def.typeName === 'ZodDefault') {
-			constraint.required = false;
 			updateConstraint(def.innerType, data, name);
+			// Set last, as a union or intersection replaces the constraint
+			data[name] = { ...data[name], required: false };
 		} else if (def.typeName === 'ZodNumber') {
 			const _schema = schema as ZodNumber;
 			if (_schema.minValue !== null) {

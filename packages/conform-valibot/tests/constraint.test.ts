@@ -376,6 +376,32 @@ describe('constraint', () => {
 		).toEqual({ required: true });
 	});
 
+	test('optional union and intersect', () => {
+		const schema = object({
+			optional: optional(union([string(), number()])),
+			nullish: nullish(union([string(), number()])),
+			exactOptional: exactOptional(union([string(), number()])),
+			intersect: optional(intersect([string(), pipe(string(), maxLength(5))])),
+			variant: optional(
+				variant('type', [
+					object({ type: literal('a') }),
+					object({ type: literal('b') }),
+				]),
+			),
+			required: union([string(), number()]),
+		});
+
+		expect(getValibotConstraint(schema)).toEqual({
+			optional: { required: false },
+			nullish: { required: false },
+			exactOptional: { required: false },
+			intersect: { required: false, maxLength: 5 },
+			variant: { required: false },
+			'variant.type': { required: true },
+			required: { required: true },
+		});
+	});
+
 	test('regex patterns', () => {
 		const schema = object({
 			empty: string(),
