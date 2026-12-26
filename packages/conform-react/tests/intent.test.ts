@@ -156,6 +156,10 @@ test('deserializeIntent', () => {
 			`update(${'{"constructor":1,"a":'.repeat(32)}"x"${'}'.repeat(32)})`,
 		),
 	).toThrow('Invalid value: exceeds the maximum depth of 32');
+	// `__proto__` can't be a field name, though JSON keeps it as a key
+	expect(() =>
+		deserializeIntent('update({"value":{"items":[{"__proto__":1}]}})'),
+	).toThrow('Invalid value: "__proto__" is not a valid key');
 	// Test arguments with paths longer than the maximum length of field names (1024)
 	const createKey = (length: number) =>
 		JSON.stringify({ value: { ['a'.repeat(length)]: 'x' } });
@@ -894,6 +898,36 @@ test('actionHandlers.insert', () => {
 			},
 		}),
 	).toBe(normalResult);
+
+	// A list named like a built-in member is only reverted on its own error
+	const builtInNameResult: SubmissionResult<string[]> = {
+		submission: { intent: null, payload: { toString: ['a'] }, fields: [] },
+		targetValue: { toString: ['a', 'b'] },
+		error: { formErrors: [], fieldErrors: { email: ['Required'] } },
+	};
+	expect(
+		defaultIntentHandlers.insert.apply?.({
+			result: builtInNameResult,
+			payload: { name: 'toString', onInvalid: 'revert' },
+		}),
+	).toBe(builtInNameResult);
+
+	// A field named like a built-in member is only kept in place on its own error
+	const builtInFromResult: SubmissionResult<string[]> = {
+		submission: {
+			intent: null,
+			payload: { items: [], toString: 'a' },
+			fields: [],
+		},
+		targetValue: { items: ['a'], toString: '' },
+		error: { formErrors: [], fieldErrors: { email: ['Required'] } },
+	};
+	expect(
+		defaultIntentHandlers.insert.apply?.({
+			result: builtInFromResult,
+			payload: { name: 'items', from: 'toString' },
+		}),
+	).toBe(builtInFromResult);
 });
 
 test('actionHandlers.remove', () => {
@@ -939,6 +973,19 @@ test('actionHandlers.remove', () => {
 		targetValue: undefined,
 		error: { formErrors: [], fieldErrors: { items: ['Min 1 item'] } },
 	});
+
+	// A list named like a built-in member is only reverted on its own error
+	const builtInNameResult: SubmissionResult<string[]> = {
+		submission: { intent: null, payload: { toString: ['a', 'b'] }, fields: [] },
+		targetValue: { toString: ['a'] },
+		error: { formErrors: [], fieldErrors: { email: ['Required'] } },
+	};
+	expect(
+		defaultIntentHandlers.remove.apply?.({
+			result: builtInNameResult,
+			payload: { name: 'toString', index: 1, onInvalid: 'revert' },
+		}),
+	).toBe(builtInNameResult);
 
 	const insertResult: SubmissionResult<string[]> = {
 		submission: { intent: null, payload: { items: ['a'] }, fields: [] },

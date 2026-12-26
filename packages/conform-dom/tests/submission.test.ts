@@ -490,6 +490,23 @@ test('parse() rejects intents with names longer than the maximum length', () => 
 	);
 });
 
+test('parse() rejects an intent with a __proto__ key in its value', () => {
+	expect(() =>
+		parse(
+			createFormData([
+				[INTENT, '{"type":"update","payload":{"value":{"__proto__":1}}}'],
+			]),
+			{ resolve: () => ({ error: {} }) },
+		),
+	).toThrowError(
+		expect.objectContaining({
+			name: 'ParseError',
+			code: 'INVALID_INTENT',
+			message: 'Invalid value: "__proto__" is not a valid key',
+		}),
+	);
+});
+
 test('parse() leaves out anything else in the intent', () => {
 	const submission = parse(
 		createFormData([

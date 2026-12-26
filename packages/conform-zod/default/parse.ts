@@ -32,7 +32,10 @@ function getError<FormError>(
 				result[name] = null;
 				break;
 			default: {
-				const issues = result[name];
+				// Reads own keys only, so a name like `toString` doesn't pick up the built-in one
+				const issues = Object.prototype.hasOwnProperty.call(result, name)
+					? result[name]
+					: undefined;
 
 				if (issues !== null) {
 					if (issues) {

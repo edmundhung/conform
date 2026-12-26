@@ -67,8 +67,16 @@ export function formatResult<Output, Input, ErrorShape>(
 		for (const issue of result.error.issues) {
 			const name = formatPath(issue.path);
 
-			errorByName[name] ??= [];
-			errorByName[name].push(issue);
+			// Reads own keys only, so a name like `toString` doesn't pick up the built-in one
+			const issues = Object.prototype.hasOwnProperty.call(errorByName, name)
+				? errorByName[name]
+				: undefined;
+
+			if (issues) {
+				issues.push(issue);
+			} else {
+				errorByName[name] = [issue];
+			}
 		}
 
 		const { '': formErrors = null, ...fieldErrors } = Object.entries(

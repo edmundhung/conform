@@ -92,11 +92,16 @@ export function parseWithValibot<
 							e.path?.map((d) => d.key as string | number) ?? [],
 						);
 
+						// Reads own keys only, so a name like `toString` doesn't pick up the built-in one
+						const messages = Object.prototype.hasOwnProperty.call(result, name)
+							? result[name]
+							: undefined;
+
 						result[name] =
-							result[name] === null ||
+							messages === null ||
 							e.message === conformValibotMessage.VALIDATION_SKIPPED
 								? null
-								: [...(result[name] ?? []), e.message];
+								: [...(messages ?? []), e.message];
 
 						return result;
 					}, {}),

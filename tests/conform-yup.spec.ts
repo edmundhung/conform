@@ -142,4 +142,19 @@ describe('conform-yup', () => {
 			reply: expect.any(Function),
 		});
 	});
+
+	test('parseWithYup groups issues at names that match a built-in property', () => {
+		const schema = yup.object({
+			toString: yup.string().min(5, 'Too short'),
+		});
+
+		expect(
+			parseWithYup(createFormData([['toString', 'abc']]), { schema }),
+		).toEqual({
+			status: 'error',
+			payload: { toString: 'abc' },
+			error: { toString: ['Too short'] },
+			reply: expect.any(Function),
+		});
+	});
 });

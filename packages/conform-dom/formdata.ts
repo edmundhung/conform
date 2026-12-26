@@ -33,9 +33,10 @@ export const MAX_NAME_LENGTH = 1024;
 
 /**
  * Throws if a path in the value, e.g. `tasks[0].title` in `{ tasks: [{ title: '' }] }`,
- * is deeper than `MAX_PATH_DEPTH` or longer than `MAX_NAME_LENGTH`, which no field
- * name could be. Used to check values sent by the client, e.g. in an intent, before
- * they reach code that walks them or builds field names from them.
+ * is deeper than `MAX_PATH_DEPTH` or longer than `MAX_NAME_LENGTH`, or has a
+ * `__proto__` key, which no field name could have. Used to check values sent by the
+ * client, e.g. in an intent, before they reach code that walks them or builds field
+ * names from them.
  */
 export function checkValuePaths(value: unknown, depth = 0, length = 0): void {
 	// Checks any object, as `isPlainObject` is false for one with its own `constructor` key
@@ -50,6 +51,12 @@ export function checkValuePaths(value: unknown, depth = 0, length = 0): void {
 	}
 
 	for (const [key, item] of Object.entries(value)) {
+		// JSON keeps `__proto__` as a key, but copying it to another object would
+		// change that object's prototype instead
+		if (key === '__proto__') {
+			throw new Error('Invalid value: "__proto__" is not a valid key');
+		}
+
 		// Counted like `formatPath` writes it, e.g. `[0]` or `.title`
 		const itemLength = Array.isArray(value)
 			? length + key.length + 2
@@ -527,7 +534,10 @@ export function setPathValue<T extends Record<string, any>>(
 		for (let i = 0; i < segments.length - 1; i++) {
 			const currentSegment = segments[i] as string | number;
 			const nextSegment = segments[i + 1] as string | number;
-			let child = pointer[currentSegment];
+			// Only own values, so a name like `toString` doesn't pick up the built-in one
+			let child = Object.prototype.hasOwnProperty.call(pointer, currentSegment)
+				? pointer[currentSegment]
+				: undefined;
 
 			if (Array.isArray(child)) {
 				child = options.mutate ? child : child.slice();
@@ -543,7 +553,9 @@ export function setPathValue<T extends Record<string, any>>(
 
 		// 4) final set or push
 		const last = segments[segments.length - 1] as string | number;
-		const oldValue = pointer[last];
+		const oldValue = Object.prototype.hasOwnProperty.call(pointer, last)
+			? pointer[last]
+			: undefined;
 		const newValue =
 			typeof valueOrFn === 'function' ? valueOrFn(oldValue) : valueOrFn;
 

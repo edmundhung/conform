@@ -106,6 +106,7 @@ test('resolveSubmission throws a ParseError for an invalid form intent', () => {
 		'unknown()',
 		// The arguments are malformed
 		'update({)',
+		'update({"value":{"__proto__":1}})',
 		// The handler rejects the arguments
 		'update({"name":"email"})',
 		'submit({"name":"email"})',

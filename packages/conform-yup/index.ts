@@ -46,7 +46,15 @@ export function parseWithYup<Schema extends yup.AnyObjectSchema>(
 						error: error.inner.reduce<Record<string, string[]>>((result, e) => {
 							const name = e.path ?? '';
 
-							result[name] = [...(result[name] ?? []), e.message];
+							// Reads own keys only, so a name like `toString` doesn't pick up the built-in one
+							const messages = Object.prototype.hasOwnProperty.call(
+								result,
+								name,
+							)
+								? result[name]
+								: undefined;
+
+							result[name] = [...(messages ?? []), e.message];
 
 							return result;
 						}, {}),

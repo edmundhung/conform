@@ -96,7 +96,7 @@ export function updatePathValue<Data>(
 		return value;
 	}
 
-	return setPathValue(data, parsePath(name), value);
+	return setPathValue(data, name, value);
 }
 
 /**

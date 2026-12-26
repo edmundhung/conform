@@ -99,4 +99,21 @@ describe('parseWithValibot', () => {
 		});
 		expect(output).toMatchObject({ error: null });
 	});
+
+	test('groups issues at names that match a built-in property', () => {
+		const schema = object({
+			toString: pipe(
+				string(),
+				check((input) => input.length >= 5, 'Too short'),
+			),
+		});
+		expect(
+			parseWithValibot(createFormData('toString', 'abc'), { schema }),
+		).toEqual({
+			status: 'error',
+			payload: { toString: 'abc' },
+			error: { toString: ['Too short'] },
+			reply: expect.any(Function),
+		});
+	});
 });

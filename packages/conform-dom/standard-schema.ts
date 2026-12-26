@@ -32,8 +32,19 @@ export function formatIssues(
 			error.formErrors ??= [];
 			error.formErrors.push(issue.message);
 		} else {
-			error.fieldErrors[name] ??= [];
-			error.fieldErrors[name].push(issue.message);
+			// Reads own keys only, so a name like `toString` doesn't pick up the built-in one
+			const messages = Object.prototype.hasOwnProperty.call(
+				error.fieldErrors,
+				name,
+			)
+				? error.fieldErrors[name]
+				: undefined;
+
+			if (messages) {
+				messages.push(issue.message);
+			} else {
+				error.fieldErrors[name] = [issue.message];
+			}
 		}
 	}
 

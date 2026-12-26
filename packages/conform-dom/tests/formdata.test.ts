@@ -127,6 +127,10 @@ test('checkValuePaths', () => {
 	expect(() => checkValuePaths({ [key(MAX_NAME_LENGTH - 2)]: ['x'] })).toThrow(
 		lengthError,
 	);
+	// `__proto__` can't be a field name, though JSON keeps it as a key
+	expect(() =>
+		checkValuePaths(JSON.parse('{"items":[{"__proto__":1}]}')),
+	).toThrow('Invalid value: "__proto__" is not a valid key');
 });
 
 test('formatPath', () => {
@@ -529,6 +533,12 @@ describe('setPathValue', () => {
 		expect(() =>
 			setPathValue(target, 'foo.bar[].baz', 'test', { silent: true }),
 		).not.toThrowError();
+	});
+	it('ignores built-in members', () => {
+		// A name like `toString` doesn't pick up the built-in function
+		expect(setPathValue({}, 'toString', (current: unknown) => current)).toEqual(
+			{ toString: undefined },
+		);
 	});
 });
 
@@ -1155,6 +1165,11 @@ describe('parseSubmission', () => {
 			intent: null,
 		});
 	});
+	it('ignores built-in members', () => {
+		expect(
+			parseSubmission(new URLSearchParams('toString=x&valueOf=y')).payload,
+		).toEqual({ toString: 'x', valueOf: 'y' });
+	});
 });
 
 describe('report', () => {
@@ -1492,6 +1507,23 @@ describe('report', () => {
 				name: 'Jane',
 			},
 			error: undefined,
+		});
+	});
+	it('formats issues at keys named like built-in members', () => {
+		const submission = parseSubmission(new URLSearchParams('toString=x'));
+
+		expect(
+			report(submission, {
+				error: {
+					issues: [
+						{ message: 'Too short', path: ['toString'] },
+						{ message: 'Invalid', path: ['toString'] },
+					],
+				},
+			}).error,
+		).toEqual({
+			formErrors: null,
+			fieldErrors: { toString: ['Too short', 'Invalid'] },
 		});
 	});
 });

@@ -6,6 +6,21 @@ import { createFormData } from '../../tests/helpers/FromData';
 
 describe('parse', () => {
 	describe('parseWithZod', () => {
+		test('groups issues at names that match a built-in property', () => {
+			const schema = z.object({
+				toString: z.string().min(5, 'Too short'),
+			});
+
+			expect(
+				parseWithZod(createFormData([['toString', 'abc']]), { schema }),
+			).toEqual({
+				status: 'error',
+				payload: { toString: 'abc' },
+				error: { toString: ['Too short'] },
+				reply: expect.any(Function),
+			});
+		});
+
 		test('rejects lists that skip indexes', () => {
 			const schema = z.object({
 				answers: z.array(z.string().optional()),
