@@ -678,17 +678,18 @@ describe('parseSubmission', () => {
 		).toThrowError(expect.objectContaining({ code: 'INVALID_NAME' }));
 	});
 
-	it('treats a name that sets a key other than an index on a list as invalid', () => {
+	it('leaves out a name that sets a key other than an index on a list with ignoreInvalidFields', () => {
 		const options = { ignoreInvalidFields: true };
 		const formData = new URLSearchParams('items[0]=a&items.map=x');
 
-		expect(() => parseSubmission(formData)).toThrowError(
-			expect.objectContaining({ name: 'ParseError', code: 'INVALID_NAME' }),
-		);
 		expect(parseSubmission(formData, options)).toEqual({
 			payload: { items: ['a'] },
 			fields: ['items[0]'],
 			intent: null,
+		});
+		// Without the option, the key is set on the list as before
+		expect(parseSubmission(formData).payload).toEqual({
+			items: Object.assign(['a'], { map: 'x' }),
 		});
 		// Keys are checked at any depth, including on a list made of repeated names
 		expect(
@@ -731,6 +732,7 @@ describe('parseSubmission', () => {
 		expect(
 			parseSubmission(
 				new URLSearchParams('toString.caller=x&valueOf.arguments=y'),
+				options,
 			).payload,
 		).toEqual({ toString: { caller: 'x' }, valueOf: { arguments: 'y' } });
 		// The list is kept as it is, so it's still checked for missing items
@@ -740,12 +742,15 @@ describe('parseSubmission', () => {
 		).toEqual({});
 		// An index after a dot still sets an item, and empty brackets push one
 		expect(
-			parseSubmission(new URLSearchParams('items[0]=a&items.1=b&items[][]=c'))
-				.payload,
+			parseSubmission(
+				new URLSearchParams('items[0]=a&items.1=b&items[][]=c'),
+				options,
+			).payload,
 		).toEqual({ items: ['a', 'b', ['c']] });
 		// On an object, any key is set, even if an index comes after it
 		expect(
-			parseSubmission(new URLSearchParams('items.map=x&items[0]=a')).payload,
+			parseSubmission(new URLSearchParams('items.map=x&items[0]=a'), options)
+				.payload,
 		).toEqual({ items: { map: 'x', 0: 'a' } });
 	});
 
