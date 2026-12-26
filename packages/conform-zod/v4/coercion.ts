@@ -271,6 +271,20 @@ function withOptionalInput(type: $ZodType): $ZodType {
 	return schema;
 }
 
+function coerceCatchall(
+	catchall: $ZodType | undefined,
+	options: CoerceTypeOptions,
+): $ZodType | undefined {
+	const type = catchall?._zod.def.type;
+
+	// These only say if unknown keys are allowed, which is part of the validation
+	if (options.skipValidation && (type === 'never' || type === 'unknown')) {
+		return undefined;
+	}
+
+	return catchall && coerceType(catchall, options);
+}
+
 function coerceObjectShapeEntry(
 	type: $ZodType,
 	options: CoerceTypeOptions,
@@ -348,10 +362,6 @@ function coerceType(type: $ZodType, options: CoerceTypeOptions): $ZodType {
 			}) as $ZodType<unknown, []>,
 		);
 	} else if (def.type === 'object') {
-		const objectDef = options.skipValidation
-			? { ...def, catchall: undefined }
-			: { ...def, catchall: def.catchall && coerceType(def.catchall, options) };
-
 		schema = pipeWithOptionality(
 			(value) => {
 				if (typeof value === 'undefined') {
@@ -361,7 +371,8 @@ function coerceType(type: $ZodType, options: CoerceTypeOptions): $ZodType {
 				return value;
 			},
 			new constr({
-				...objectDef,
+				...def,
+				catchall: coerceCatchall(def.catchall, options),
 				shape: Object.fromEntries(
 					Object.entries(def.shape).map(([key, def]) => [
 						key,
@@ -436,15 +447,9 @@ function coerceType(type: $ZodType, options: CoerceTypeOptions): $ZodType {
 					if (objectDef.type !== 'object') {
 						return setOriginalPropValues(coerceType(item, options));
 					}
-					const innerDef = options.skipValidation
-						? { ...objectDef, catchall: undefined }
-						: {
-								...objectDef,
-								catchall:
-									objectDef.catchall && coerceType(objectDef.catchall, options),
-							};
 					const object = new item._zod.constr({
-						...innerDef,
+						...objectDef,
+						catchall: coerceCatchall(objectDef.catchall, options),
 						shape: Object.fromEntries(
 							Object.entries(objectDef.shape).map(([key, def]) => [
 								key,
