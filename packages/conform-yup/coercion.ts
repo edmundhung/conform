@@ -202,6 +202,12 @@ function withCoercion(
 			: schema.transforms;
 		const next = schema.clone();
 
+		// Remove the empty list it added as the default too; it is added back
+		// only if this configuration uses the default list coercion
+		if (coercion && next.spec.default === getEmptyList) {
+			delete next.spec.default;
+		}
+
 		if (!fn) {
 			next.transforms = transforms;
 

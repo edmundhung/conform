@@ -641,6 +641,27 @@ describe('coercion', () => {
 			expect(coerceFormValue(custom).validateSync({ name: 'text' })).toEqual({
 				name: 'text',
 			});
+
+			// a custom list coercion drops the empty list default of the default one
+			const { coerceFormValue: coerceJson } = configureCoercion({
+				customize: (schema) =>
+					schema.type === 'array'
+						? (value) => (typeof value === 'string' ? JSON.parse(value) : value)
+						: null,
+			});
+			const list = yup.object({ tags: yup.array(yup.string()).required() });
+
+			expect(getResult(coerceJson(list), {})).toEqual({
+				success: false,
+				error: { tags: ['tags is a required field'] },
+			});
+			expect(getResult(coerceJson(coerceFormValue(list)), {})).toEqual(
+				getResult(coerceJson(list), {}),
+			);
+			expect(getResult(coerceFormValue(coerceJson(list)), {})).toEqual({
+				success: true,
+				data: { tags: [] },
+			});
 		});
 
 		test('stripEmptyString', () => {
