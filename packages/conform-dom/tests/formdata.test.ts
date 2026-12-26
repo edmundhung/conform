@@ -625,7 +625,7 @@ describe('parseSubmission', () => {
 			parseSubmission(new URLSearchParams('rows[0].tags[1]=x'), options)
 				.payload,
 		).toEqual({ rows: [{}] });
-		// A named key on a list is set to undefined, without adding an index to the list
+		// A named key on a list is left out, without adding an index to the list
 		for (const name of ['items.1e8[1]', 'items.07[1]']) {
 			expect(
 				parseSubmission(
@@ -676,6 +676,54 @@ describe('parseSubmission', () => {
 		expect(() =>
 			parseSubmission(new URLSearchParams([['a[', 'x']])),
 		).toThrowError(expect.objectContaining({ code: 'INVALID_NAME' }));
+	});
+
+	it('treats a name that sets a key other than an index on a list as invalid', () => {
+		const options = { ignoreInvalidFields: true };
+		const formData = new URLSearchParams('items[0]=a&items.map=x');
+
+		expect(() => parseSubmission(formData)).toThrowError(
+			expect.objectContaining({ name: 'ParseError', code: 'INVALID_NAME' }),
+		);
+		expect(parseSubmission(formData, options)).toEqual({
+			payload: { items: ['a'] },
+			fields: ['items[0]'],
+			intent: null,
+		});
+		// Keys are checked at any depth, including on a list made of repeated names
+		expect(
+			parseSubmission(
+				new URLSearchParams(
+					'items[0]=a&items.length=0&items.01=b&items.map.x=c&rows[0].tags[0]=d&rows[0].tags.map=e&ids=1&ids=2&ids.map=f',
+				),
+				options,
+			).payload,
+		).toEqual({ items: ['a'], rows: [{ tags: ['d'] }], ids: ['1', '2'] });
+		// Each entry is checked, so a key set before its parent became a list stays where it was set
+		expect(
+			parseSubmission(
+				new URLSearchParams('items.map=x&items=y&items.map=z'),
+				options,
+			),
+		).toEqual({
+			payload: { items: [{ map: 'x' }, 'y'] },
+			fields: ['items.map', 'items'],
+			intent: null,
+		});
+		// The list is kept as it is, so it's still checked for missing items
+		expect(
+			parseSubmission(new URLSearchParams('items[1]=a&items.map=x'), options)
+				.payload,
+		).toEqual({});
+		// An index after a dot still sets an item, and empty brackets push one
+		expect(
+			parseSubmission(new URLSearchParams('items[0]=a&items.1=b&items[][]=c'))
+				.payload,
+		).toEqual({ items: ['a', 'b', ['c']] });
+		// On an object, any key is set, even if an index comes after it
+		expect(
+			parseSubmission(new URLSearchParams('items.map=x&items[0]=a')).payload,
+		).toEqual({ items: { map: 'x', 0: 'a' } });
 	});
 
 	it('parses FormData', () => {

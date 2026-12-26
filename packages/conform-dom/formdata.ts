@@ -624,9 +624,9 @@ export type ParseSubmissionOptions = {
 	 */
 	skipEntry?: ((name: string) => boolean) | undefined;
 	/**
-	 * Leave out fields that can't be parsed instead of throwing a `ParseError`: fields with
-	 * a malformed name, and lists that are missing an item or go over their `allowMissingItems` limit.
-	 * Defaults to `false`.
+	 * Leave out fields that can't be parsed instead of throwing a `ParseError`: fields whose name
+	 * is malformed or sets a key other than an index on a list, and lists that are missing an item
+	 * or go over their `allowMissingItems` limit. Defaults to `false`.
 	 */
 	ignoreInvalidFields?: boolean | undefined;
 	/**
@@ -706,6 +706,7 @@ export function parseSubmission(
 
 		let segments = segmentsByName.get(name);
 		let isArrayField = segments != null;
+		const isNewName = segments === undefined;
 
 		// If segments are not cached for this name, parse and cache them
 		if (segments === undefined) {
@@ -734,8 +735,6 @@ export function parseSubmission(
 				if (isArrayField) {
 					segments = segments.slice(0, -1);
 				}
-
-				submission.fields.push(name);
 			}
 
 			segmentsByName.set(name, segments);
@@ -743,6 +742,41 @@ export function parseSubmission(
 
 		if (segments === null) {
 			continue;
+		}
+
+		// A list only has indexes, so a name can't set any other key on one, e.g. `map` in
+		// `items.map` after `items[0]`. It would hide the list's own `map` from code reading
+		// the value, such as a form rendering default values from a link. An index after
+		// a dot, e.g. `items.1`, still sets an item, and empty brackets push one.
+		let parent: any = submission.payload;
+		let setsListKey = false;
+
+		for (const segment of segments) {
+			if (
+				Array.isArray(parent) &&
+				typeof segment === 'string' &&
+				!/^(0|[1-9]\d*)?$/.test(segment)
+			) {
+				setsListKey = true;
+				break;
+			}
+
+			parent = parent?.[segment];
+		}
+
+		if (setsListKey) {
+			if (!options?.ignoreInvalidFields) {
+				throw new ParseError(
+					'INVALID_NAME',
+					`A list only has indexes, but "${name}" sets another key on one.`,
+				);
+			}
+
+			continue;
+		}
+
+		if (isNewName) {
+			submission.fields.push(name);
 		}
 
 		setPathValue(
