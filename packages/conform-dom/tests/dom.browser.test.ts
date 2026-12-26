@@ -585,7 +585,7 @@ describe('createGlobalFormsObserver', () => {
 			form.remove();
 		});
 
-		// The reset notification covers a mutation made before it
+		// The mutation is reported once the reset is done
 		form.reset();
 		const first = document.createElement('input');
 		form.append(first);
@@ -594,6 +594,7 @@ describe('createGlobalFormsObserver', () => {
 		expect(formListener).not.toBeCalled();
 		await settle();
 		expect(formListener.mock.calls).toEqual([
+			[{ type: 'mutation', target: form }],
 			[{ type: 'reset', target: form }],
 		]);
 

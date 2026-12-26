@@ -394,14 +394,14 @@ export function createGlobalFormsObserver(options?: {
 
 		pendingResets.delete(form);
 
-		if (!pending.applied) {
-			// Every reset was canceled, so report the mutations held back meanwhile
-			if (pending.mutated) {
-				formListeners.forEach((callback) => {
-					callback({ type: 'mutation', target: form });
-				});
-			}
+		// Report the mutations held back meanwhile
+		if (pending.mutated) {
+			formListeners.forEach((callback) => {
+				callback({ type: 'mutation', target: form });
+			});
+		}
 
+		if (!pending.applied) {
 			return;
 		}
 
@@ -535,7 +535,7 @@ export function createGlobalFormsObserver(options?: {
 
 			// Reset updates may still be catching up with the form, e.g. one
 			// fieldset is rebuilt while another waits for a later reset. Report
-			// the mutation together with the pending resets instead.
+			// the mutation once the pending resets are done instead.
 			if (pending) {
 				pending.mutated = true;
 				continue;
