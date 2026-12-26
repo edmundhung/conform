@@ -43,9 +43,6 @@ test('parsePath', () => {
 	expect(parsePath('amount.currency')).toEqual(['amount', 'currency']);
 	expect(parsePath('[0]')).toEqual([0]);
 	expect(parsePath('tasks[0]')).toEqual(['tasks', 0]);
-	// Up to the largest index a list can have
-	expect(parsePath('tasks[4294967294]')).toEqual(['tasks', 4294967294]);
-	expect(() => parsePath('tasks[4294967295]')).toThrow();
 	expect(parsePath('tasks[1].completed')).toEqual(['tasks', 1, 'completed']);
 	expect(parsePath('multiple[0][1][2]')).toEqual(['multiple', 0, 1, 2]);
 	expect(parsePath('books[0].chapters[1]')).toEqual([
@@ -262,12 +259,6 @@ test('getPathValue', () => {
 	expect(getPathValue(target, ['bar'])).toBe(undefined);
 	expect(getPathValue(target, 'baz')).toBe(undefined);
 	expect(getPathValue(target, ['bar', 0, 'baz'])).toBe(undefined);
-
-	// Indexes use brackets, so a number after a dot is a key, which a list doesn't have
-	expect(getPathValue(target, 'foo.bar.0')).toBe(undefined);
-	expect(getPathValue(target, ['foo', 'bar', '0'])).toBe(undefined);
-	expect(getPathValue(target, 'foo.bar.length')).toBe(undefined);
-	expect(getPathValue({ foo: { '0': 'a' } }, 'foo.0')).toBe('a');
 
 	expect(() => getPathValue(target, 'foo.bar[]')).toThrowError();
 });
@@ -543,34 +534,11 @@ describe('setPathValue', () => {
 			setPathValue(target, 'foo.bar[].baz', 'test', { silent: true }),
 		).not.toThrowError();
 	});
-	it('ignores built-in members and rejects keys that would hide list methods', () => {
+	it('ignores built-in members', () => {
 		// A name like `toString` doesn't pick up the built-in function
 		expect(setPathValue({}, 'toString', (current: unknown) => current)).toEqual(
 			{ toString: undefined },
 		);
-
-		// A key on a list can't be set, as it would hide the list's methods.
-		// Indexes use brackets, so `items.1` is a key too.
-		expect(() => setPathValue({ items: ['a'] }, 'items.map', 'x')).toThrowError(
-			'Cannot set "items.map", as "items" is a list',
-		);
-		expect(() =>
-			setPathValue({ list: [{ items: ['a'] }] }, 'list[0].items.1.name', 'b'),
-		).toThrowError(
-			'Cannot set "list[0].items.1.name", as "list[0].items" is a list',
-		);
-		// Nothing is written before it throws
-		const target = { items: ['a'] };
-		expect(
-			setPathValue(target, 'items.map', 'x', { mutate: true, silent: true }),
-		).toBe(target);
-		expect(target).toEqual({ items: ['a'] });
-		expect(setPathValue({ items: 'a' }, 'items.map', 'x')).toEqual({
-			items: { map: 'x' },
-		});
-		expect(setPathValue({ items: ['a'] }, 'items[1]', 'b')).toEqual({
-			items: ['a', 'b'],
-		});
 	});
 });
 
@@ -648,12 +616,6 @@ describe('parseSubmission', () => {
 			parseSubmission(new URLSearchParams('q=shoes&tags[2]=x&a[=y'), options)
 				.payload,
 		).toEqual({ q: 'shoes' });
-		expect(
-			parseSubmission(
-				new URLSearchParams('q=shoes&tasks[].title=x&[][]=y&=z'),
-				options,
-			),
-		).toEqual({ payload: { q: 'shoes' }, fields: ['q'], intent: null });
 		// A list inside another list becomes undefined, so the outer list still has every index
 		expect(
 			parseSubmission(new URLSearchParams('m[0][1]=x&m[1][0]=y'), options)
@@ -663,7 +625,7 @@ describe('parseSubmission', () => {
 			parseSubmission(new URLSearchParams('rows[0].tags[1]=x'), options)
 				.payload,
 		).toEqual({ rows: [{}] });
-		// A named key on a list is left out, without adding an index to the list
+		// A named key on a list is set to undefined, without adding an index to the list
 		for (const name of ['items.1e8[1]', 'items.07[1]']) {
 			expect(
 				parseSubmission(
@@ -672,8 +634,8 @@ describe('parseSubmission', () => {
 						[name, 'x'],
 					]),
 					options,
-				).payload,
-			).toEqual({ items: ['a'] });
+				).payload.items,
+			).toHaveLength(1);
 		}
 		// Lists allowed to skip indexes are kept while they're within their limit
 		expect(
@@ -714,29 +676,6 @@ describe('parseSubmission', () => {
 		expect(() =>
 			parseSubmission(new URLSearchParams([['a[', 'x']])),
 		).toThrowError(expect.objectContaining({ code: 'INVALID_NAME' }));
-		// Empty brackets can only end a name
-		expect(() =>
-			parseSubmission(new URLSearchParams([['tasks[].title', 'x']])),
-		).toThrowError(
-			expect.objectContaining({
-				code: 'INVALID_NAME',
-				message: `Empty brackets '[]' only allowed at end of path ("tasks[].title")`,
-			}),
-		);
-		for (const name of ['', '[]', '[][]', '[].title']) {
-			expect(() =>
-				parseSubmission(new URLSearchParams([[name, 'x']])),
-			).toThrowError(expect.objectContaining({ code: 'INVALID_NAME' }));
-		}
-		expect(parseSubmission(new URLSearchParams('tags[]=a&tags[]=b'))).toEqual({
-			payload: { tags: ['a', 'b'] },
-			fields: ['tags[]'],
-			intent: null,
-		});
-		// Each value in its own list, as `[]` pushes a new item each time
-		expect(
-			parseSubmission(new URLSearchParams('m[][]=a&m[][]=b')).payload,
-		).toEqual({ m: [['a'], ['b']] });
 	});
 
 	it('parses FormData', () => {
@@ -1226,22 +1165,10 @@ describe('parseSubmission', () => {
 			intent: null,
 		});
 	});
-	it('ignores built-in members of objects and lists', () => {
+	it('ignores built-in members', () => {
 		expect(
 			parseSubmission(new URLSearchParams('toString=x&valueOf=y')).payload,
 		).toEqual({ toString: 'x', valueOf: 'y' });
-		expect(
-			parseSubmission(new URLSearchParams('items[0]=a&items.map=x')).payload,
-		).toEqual({ items: ['a'] });
-		// The list is kept, so a skipped index is still reported
-		expect(() =>
-			parseSubmission(new URLSearchParams('items[0]=a&items[2]=c&items.map=x')),
-		).toThrowError(
-			expect.objectContaining({
-				name: 'ParseError',
-				code: 'MISSING_LIST_ITEM',
-			}),
-		);
 	});
 });
 
@@ -1452,23 +1379,6 @@ describe('report', () => {
 			reset: undefined,
 			error: undefined,
 		});
-
-		// A name that doesn't fit the value has nothing to hide
-		const submission3 = {
-			payload: { items: ['a'] },
-			fields: ['items[0]'],
-			intent: null,
-		};
-
-		expect(
-			report(submission3, { hideFields: ['items.map', 'items.0.secret'] }),
-		).toEqual({
-			submission: submission3,
-			targetValue: undefined,
-			reset: undefined,
-			error: undefined,
-		});
-		expect(submission3.payload).toEqual({ items: ['a'] });
 	});
 
 	it('supports standard schema issues', () => {

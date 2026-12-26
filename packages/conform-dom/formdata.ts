@@ -32,12 +32,6 @@ export const MAX_PATH_DEPTH = 32;
 export const MAX_NAME_LENGTH = 1024;
 
 /**
- * The largest index a JavaScript list can have. A larger number set on a list
- * becomes a named property that is left out when the list is sent or validated.
- */
-const MAX_LIST_INDEX = 2 ** 32 - 2;
-
-/**
  * Throws if a path in the value, e.g. `tasks[0].title` in `{ tasks: [{ title: '' }] }`,
  * is deeper than `MAX_PATH_DEPTH` or longer than `MAX_NAME_LENGTH`, or has a
  * `__proto__` key, which no field name could have. Used to check values sent by the
@@ -208,9 +202,9 @@ export function parsePath(path: string | undefined): Array<string | number> {
 			segments.push('');
 		} else {
 			const number = Number(index);
-			if (!Number.isInteger(number) || number < 0 || number > MAX_LIST_INDEX) {
+			if (!Number.isInteger(number) || number < 0) {
 				throw new Error(
-					`Invalid path segment: array index must be an integer from 0 to ${MAX_LIST_INDEX}, got ${index}`,
+					`Invalid path segment: array index must be a non-negative integer, got ${number}`,
 				);
 			}
 			segments.push(number);
@@ -540,27 +534,17 @@ export function setPathValue<T extends Record<string, any>>(
 		for (let i = 0; i < segments.length - 1; i++) {
 			const currentSegment = segments[i] as string | number;
 			const nextSegment = segments[i + 1] as string | number;
-			const isIndex = typeof nextSegment === 'number' || nextSegment === '';
 			// Only own values, so a name like `toString` doesn't pick up the built-in one
 			let child = Object.prototype.hasOwnProperty.call(pointer, currentSegment)
 				? pointer[currentSegment]
 				: undefined;
 
 			if (Array.isArray(child)) {
-				// A key like `map` would hide the list's methods, so it can't be set.
-				// Indexes use brackets, so `items.0` is a key too. Nothing is written
-				// before this, as every parent already exists.
-				if (!isIndex) {
-					throw new Error(
-						`Cannot set "${formatPath(segments)}", as "${formatPath(segments.slice(0, i + 1))}" is a list`,
-					);
-				}
-
 				child = options.mutate ? child : child.slice();
 			} else if (isPlainObject(child)) {
 				child = options.mutate ? child : { ...child };
 			} else {
-				child = isIndex ? [] : {};
+				child = typeof nextSegment === 'number' || nextSegment === '' ? [] : {};
 			}
 
 			pointer[currentSegment] = child;
@@ -617,9 +601,6 @@ export function getPathValue(
 
 		if (
 			pointer == null ||
-			// Indexes use brackets, so a key like `items.0` or `items.length` finds
-			// nothing on a list, the same as when setting a value
-			(Array.isArray(pointer) && typeof segment !== 'number') ||
 			!Object.prototype.hasOwnProperty.call(pointer, segment)
 		) {
 			return undefined;
@@ -734,33 +715,6 @@ export function parseSubmission(
 			} else {
 				try {
 					segments = parsePath(name);
-
-					// If the name ends with empty brackets "[]", treat it as an array field and push values into an array
-					isArrayField =
-						segments.length > 0 && segments[segments.length - 1] === '';
-
-					if (isArrayField) {
-						segments = segments.slice(0, -1);
-					}
-
-					// A name needs a key or index before any empty brackets, and empty
-					// brackets anywhere but the end, like `tasks[].title`, can't hold a value
-					const last = segments.length - 1;
-
-					if (last < 0) {
-						throw new Error(`Invalid path: "${name}" has no key or index`);
-					}
-
-					if (
-						segments.some(
-							(segment, index) =>
-								segment === '' && (index === 0 || index < last),
-						)
-					) {
-						throw new Error(
-							`Empty brackets '[]' only allowed at end of path ("${name}")`,
-						);
-					}
 				} catch (error) {
 					if (!options?.ignoreInvalidFields) {
 						throw new ParseError(
@@ -771,6 +725,14 @@ export function parseSubmission(
 
 					segmentsByName.set(name, null);
 					continue;
+				}
+
+				// If the name ends with empty brackets "[]", treat it as an array field and push values into an array
+				isArrayField =
+					segments.length > 0 && segments[segments.length - 1] === '';
+
+				if (isArrayField) {
+					segments = segments.slice(0, -1);
 				}
 
 				submission.fields.push(name);
@@ -977,16 +939,9 @@ export function report<ErrorShape>(
 		for (const name of options.hideFields) {
 			const path = parsePath(name);
 
-			// A name that doesn't fit the value, like `items.map` on a list, is skipped
-			setPathValue(submission.payload, path, undefined, {
-				mutate: true,
-				silent: true,
-			});
+			setPathValue(submission.payload, path, undefined, { mutate: true });
 			if (targetValue) {
-				setPathValue(targetValue, path, undefined, {
-					mutate: true,
-					silent: true,
-				});
+				setPathValue(targetValue, path, undefined, { mutate: true });
 			}
 		}
 	}

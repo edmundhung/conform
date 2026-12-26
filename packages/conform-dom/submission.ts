@@ -11,6 +11,7 @@ import {
 	checkMissingItems,
 	checkValuePaths,
 	ParseError,
+	MAX_NAME_LENGTH,
 } from './formdata';
 import type { ParseSubmissionOptions } from './formdata';
 import { invariant, isPlainObject } from './util';
@@ -115,21 +116,16 @@ export function getSubmissionContext(
 			continue;
 		}
 
-		let path: Array<string | number>;
-
-		try {
-			path = parsePath(name);
-		} catch {
-			// Names that can't be parsed are ignored and left out of the fields, as
-			// a list intent parses the validated names again, and many very long
-			// names make the validated state slow
+		// Ignored like other names that can't be parsed, but also left out of the
+		// fields, as the validated state gets slow with many very long names
+		if (name.length > MAX_NAME_LENGTH) {
 			continue;
 		}
 
 		context.fields.add(name);
 		setPathValue(
 			context.payload,
-			path,
+			name,
 			(prev: unknown) => {
 				if (prev === undefined) {
 					return next;

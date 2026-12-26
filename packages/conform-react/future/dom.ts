@@ -4,7 +4,6 @@ import {
 	getPathValue,
 	isFieldElement,
 	isGlobalInstance,
-	parsePath,
 	requestIntent,
 	Serialize,
 	setPathValue,
@@ -170,12 +169,7 @@ export function resolveControlPayload(
 		}
 
 		for (const [name, value] of entries) {
-			// Like parseSubmission, a name that can't be parsed throws, while a name
-			// that doesn't fit the value, like `items.map` on a list, is left out
-			setPathValue(result, parsePath(name), value, {
-				mutate: true,
-				silent: true,
-			});
+			setPathValue(result, name, value, { mutate: true });
 		}
 
 		return getPathValue(result, input.name);

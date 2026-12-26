@@ -894,6 +894,23 @@ test('actionHandlers.insert', () => {
 			payload: { name: 'toString', onInvalid: 'revert' },
 		}),
 	).toBe(builtInNameResult);
+
+	// A field named like a built-in member is only kept in place on its own error
+	const builtInFromResult: SubmissionResult<string[]> = {
+		submission: {
+			intent: null,
+			payload: { items: [], toString: 'a' },
+			fields: [],
+		},
+		targetValue: { items: ['a'], toString: '' },
+		error: { formErrors: [], fieldErrors: { email: ['Required'] } },
+	};
+	expect(
+		defaultIntentHandlers.insert.apply?.({
+			result: builtInFromResult,
+			payload: { name: 'items', from: 'toString' },
+		}),
+	).toBe(builtInFromResult);
 });
 
 test('actionHandlers.remove', () => {
