@@ -710,7 +710,7 @@ describe('parseSubmission', () => {
 			fields: ['items.map', 'items'],
 			intent: null,
 		});
-		// A name rejected once is listed in fields if a later entry with it is set
+		// A name rejected once is listed in fields if a later entry with it is set, but only once
 		expect(
 			parseSubmission(
 				new URLSearchParams('a.0[0]=x&a.0.map=y&a=z&a.0.map=w'),
@@ -721,6 +721,12 @@ describe('parseSubmission', () => {
 			fields: ['a.0[0]', 'a', 'a.0.map'],
 			intent: null,
 		});
+		expect(
+			parseSubmission(
+				new URLSearchParams('a.0.map=x&a.0=y&a.0.map=z&a=w&a.0.map=v'),
+				options,
+			).fields,
+		).toEqual(['a.0.map', 'a.0', 'a']);
 		// Only own values are checked, so a built-in value isn't read
 		expect(
 			parseSubmission(

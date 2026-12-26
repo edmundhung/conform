@@ -781,9 +781,12 @@ export function parseSubmission(
 				);
 			}
 
-			// Not cached, so the name is listed in fields if a later entry with it is set, as
-			// a parent that turns into a list can change what the name points to
-			segmentsByName.delete(name);
+			// A name not listed yet isn't cached, so it's listed in fields if a later entry with it
+			// is set, as a parent that turns into a list can change what the name points to
+			if (isNewName) {
+				segmentsByName.delete(name);
+			}
+
 			continue;
 		}
 
