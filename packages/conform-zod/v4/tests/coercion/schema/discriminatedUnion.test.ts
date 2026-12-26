@@ -381,5 +381,22 @@ describe('coercion', () => {
 				{ score: 1, total: 3 },
 			);
 		});
+
+		test('should not match an invalid discriminator without validation', () => {
+			const schema = z.discriminatedUnion('type', [
+				z.object({ type: z.literal('a').optional() }),
+				z.object({ type: z.literal(false) }),
+				z.object({ type: z.literal(BigInt(0)) }),
+				z.object({ type: z.literal(1), total: z.number() }),
+			]);
+
+			expect(coerceStructure(schema).safeParse({ type: 'typo' }).success).toBe(
+				false,
+			);
+			expect(coerceStructure(schema).parse({ type: '1', total: '3' })).toEqual({
+				type: 1,
+				total: 3,
+			});
+		});
 	});
 });

@@ -233,7 +233,7 @@ function createDiscriminatedUnionCoercion(
 		}
 
 		const match = coercions.find(
-			([expected, coercion]) => coercion?.(text) === expected,
+			([expected, coercion]) => coercion && coercion(text) === expected,
 		);
 
 		return match ? { ...value, [discriminator]: match[0] } : value;

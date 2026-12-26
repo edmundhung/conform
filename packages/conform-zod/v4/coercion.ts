@@ -20,6 +20,8 @@ type CoerceTypeOptions = {
 	resolving: Set<$ZodType>;
 	/** Returns a coercion function for the given schema type, or null to skip. */
 	coerce: (type: $ZodType) => CoercionFunction | null;
+	/** Used instead of `coerce` to match a discriminator, if `coerce` hides failures behind fallback values. */
+	convertText?: (type: $ZodType) => CoercionFunction | null;
 	/** Strip function for optional/nonoptional/array. `undefined` = no stripping. */
 	stripEmptyValue?: CoercionFunction;
 	/** Whether to replace the original schema with a type check for non-constrained leaves. */
@@ -314,7 +316,7 @@ function createDiscriminatedUnionCoercion(
 		}
 
 		const match = coercions.find(
-			([expected, coercion]) => coercion?.(text) === expected,
+			([expected, coercion]) => coercion && coercion(text) === expected,
 		);
 
 		return match ? { ...value, [discriminator]: match[0] } : value;
@@ -457,7 +459,7 @@ function coerceType(type: $ZodType, options: CoerceTypeOptions): $ZodType {
 				createDiscriminatedUnionCoercion(
 					discriminator,
 					discriminatorValues,
-					options.coerce,
+					options.convertText ?? options.coerce,
 				),
 			),
 			new constr({
@@ -721,6 +723,9 @@ export function configureCoercion(config?: {
 					resolving: new Set(),
 					coerce(type) {
 						return coerce(type, structuralMap);
+					},
+					convertText(type) {
+						return coerce(type, validationMap);
 					},
 					skipValidation: true,
 					skipDefaults: true,
