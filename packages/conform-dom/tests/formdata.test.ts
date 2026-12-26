@@ -649,7 +649,10 @@ describe('parseSubmission', () => {
 				.payload,
 		).toEqual({ q: 'shoes' });
 		expect(
-			parseSubmission(new URLSearchParams('q=shoes&tasks[].title=x'), options),
+			parseSubmission(
+				new URLSearchParams('q=shoes&tasks[].title=x&[][]=y&=z'),
+				options,
+			),
 		).toEqual({ payload: { q: 'shoes' }, fields: ['q'], intent: null });
 		// A list inside another list becomes undefined, so the outer list still has every index
 		expect(
@@ -720,11 +723,20 @@ describe('parseSubmission', () => {
 				message: `Empty brackets '[]' only allowed at end of path ("tasks[].title")`,
 			}),
 		);
+		for (const name of ['', '[]', '[][]', '[].title']) {
+			expect(() =>
+				parseSubmission(new URLSearchParams([[name, 'x']])),
+			).toThrowError(expect.objectContaining({ code: 'INVALID_NAME' }));
+		}
 		expect(parseSubmission(new URLSearchParams('tags[]=a&tags[]=b'))).toEqual({
 			payload: { tags: ['a', 'b'] },
 			fields: ['tags[]'],
 			intent: null,
 		});
+		// Each value in its own list, as `[]` pushes a new item each time
+		expect(
+			parseSubmission(new URLSearchParams('m[][]=a&m[][]=b')).payload,
+		).toEqual({ m: [['a'], ['b']] });
 	});
 
 	it('parses FormData', () => {

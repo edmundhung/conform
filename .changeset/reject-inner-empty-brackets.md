@@ -2,4 +2,4 @@
 '@conform-to/dom': patch
 ---
 
-`parseSubmission` now rejects a name with empty brackets before its end, like `tasks[].title`, with an `INVALID_NAME` error. Such a name never held a value, but it was still listed in `fields`. With `ignoreInvalidFields`, it's left out.
+`parseSubmission` now rejects a name that can't hold a value with an `INVALID_NAME` error: one with empty brackets before its end, like `tasks[].title`, or one that is empty or starts with `[]`. Such a name was still listed in `fields`. With `ignoreInvalidFields`, it's left out.

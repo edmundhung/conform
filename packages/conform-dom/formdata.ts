@@ -743,11 +743,19 @@ export function parseSubmission(
 						segments = segments.slice(0, -1);
 					}
 
-					// Empty brackets anywhere else, like `tasks[].title`, can't hold a value
+					// A name needs a key or index before any empty brackets, and empty
+					// brackets anywhere but the end, like `tasks[].title`, can't hold a value
 					const last = segments.length - 1;
 
+					if (last < 0) {
+						throw new Error(`Invalid path: "${name}" has no key or index`);
+					}
+
 					if (
-						segments.some((segment, index) => segment === '' && index < last)
+						segments.some(
+							(segment, index) =>
+								segment === '' && (index === 0 || index < last),
+						)
 					) {
 						throw new Error(
 							`Empty brackets '[]' only allowed at end of path ("${name}")`,
