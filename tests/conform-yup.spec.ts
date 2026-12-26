@@ -165,6 +165,10 @@ describe('conform-yup', () => {
 				name: 'ValidationError',
 				inner: [],
 			}),
+			Object.assign(new Error('unexpected'), {
+				name: 'ValidationError',
+				inner: [null],
+			}),
 		]) {
 			const schema = yup.object({
 				text: yup.string().transform(() => {

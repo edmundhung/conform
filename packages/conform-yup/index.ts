@@ -48,10 +48,14 @@ export function parseWithYup<Schema extends yup.AnyObjectSchema>(
 					error instanceof yup.ValidationError ||
 					(yup.ValidationError.isError(error) &&
 						Array.isArray(error.inner) &&
-						error.inner.length > 0)
+						error.inner.length > 0 &&
+						error.inner.every((e) => yup.ValidationError.isError(e)))
 				) {
+					// A Yup error thrown directly, e.g. from a transform, is the only issue
+					const issues = error.inner.length > 0 ? error.inner : [error];
+
 					return {
-						error: error.inner.reduce<Record<string, string[]>>((result, e) => {
+						error: issues.reduce<Record<string, string[]>>((result, e) => {
 							const name = e.path ?? '';
 
 							// Reads own keys only, so a name like `toString` doesn't pick up the built-in one
