@@ -10,6 +10,7 @@ import {
 	ZodNullable,
 	ZodOptional,
 	lazy,
+	literal,
 	any,
 	ZodCatch,
 	ZodBranded,
@@ -238,6 +239,43 @@ function selectCoercion(
 }
 
 /**
+ * A discriminated union picks an option by the discriminator before the option
+ * coerces its fields, so the discriminator has to be coerced first, e.g. `'1'` to `1`.
+ */
+function createDiscriminatedUnionCoercion(
+	discriminator: string,
+	values: Set<unknown>,
+	coerce: (type: ZodTypeAny) => CoercionFunction | null,
+): CoercionFunction {
+	const coercions = Array.from(
+		values,
+		(value) => [value, coerce(literal(value as string))] as const,
+	);
+
+	return (value) => {
+		if (typeof value === 'undefined') {
+			return {};
+		}
+
+		if (typeof value !== 'object' || value === null) {
+			return value;
+		}
+
+		const text = (value as Record<string, unknown>)[discriminator];
+
+		if (typeof text !== 'string' || values.has(text)) {
+			return value;
+		}
+
+		const match = coercions.find(
+			([expected, coercion]) => coercion && coercion(text) === expected,
+		);
+
+		return match ? { ...value, [discriminator]: match[0] } : value;
+	};
+}
+
+/**
  * Reconstruct the provided schema with additional preprocessing steps
  * This strips empty values to undefined and coerces string to the correct type
  */
@@ -248,6 +286,8 @@ function coerceType<Schema extends ZodTypeAny>(
 		resolved: Map<ZodTypeAny, ZodTypeAny>;
 		/** Returns a coercion function for the given schema type, or null to skip. */
 		coerce: (type: ZodTypeAny) => CoercionFunction | null;
+		/** Used instead of `coerce` to match a discriminator, if `coerce` hides failures behind fallback values. */
+		convertText?: (type: ZodTypeAny) => CoercionFunction | null;
 		/** Strip function for optional/default/array. `undefined` = no stripping. */
 		stripEmptyValue?: CoercionFunction;
 		/** Whether to replace the original schema with a type check for non-constrained leaves. */
@@ -386,13 +426,13 @@ function coerceType<Schema extends ZodTypeAny>(
 		});
 	} else if (def.typeName === 'ZodDiscriminatedUnion') {
 		schema = any()
-			.transform((value) => {
-				if (typeof value === 'undefined') {
-					return {};
-				}
-
-				return value;
-			})
+			.transform(
+				createDiscriminatedUnionCoercion(
+					def.discriminator,
+					new Set(def.optionsMap.keys()),
+					options.convertText ?? options.coerce,
+				),
+			)
 			.pipe(
 				new ZodDiscriminatedUnion({
 					...def,
@@ -636,6 +676,9 @@ export function configureCoercion(config?: {
 					resolved: new Map<ZodTypeAny, ZodTypeAny>(),
 					coerce(type) {
 						return coerce(type, structuralMap);
+					},
+					convertText(type) {
+						return coerce(type, structuralMap) && coerce(type, validationMap);
 					},
 					skipValidation: true,
 					skipDefaults: true,

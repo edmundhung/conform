@@ -6,7 +6,7 @@ import type {
 	input,
 	output,
 } from 'zod/v4/core';
-import { lazy, optional, pipe, transform } from 'zod/v4';
+import { lazy, literal, optional, pipe, transform } from 'zod/v4';
 import type { ZodType } from 'zod/v4';
 
 type CoercionFunction = (value: unknown) => unknown;
@@ -20,6 +20,8 @@ type CoerceTypeOptions = {
 	resolving: Set<$ZodType>;
 	/** Returns a coercion function for the given schema type, or null to skip. */
 	coerce: (type: $ZodType) => CoercionFunction | null;
+	/** Used instead of `coerce` to match a discriminator, if `coerce` hides failures behind fallback values. */
+	convertText?: (type: $ZodType) => CoercionFunction | null;
 	/** Strip function for optional/nonoptional/array. `undefined` = no stripping. */
 	stripEmptyValue?: CoercionFunction;
 	/** Whether to replace the original schema with a type check for non-constrained leaves. */
@@ -285,6 +287,43 @@ function coerceObjectShapeEntry(
 }
 
 /**
+ * A discriminated union picks an option by the discriminator before the option
+ * coerces its fields, so the discriminator has to be coerced first, e.g. `'1'` to `1`.
+ */
+function createDiscriminatedUnionCoercion(
+	discriminator: string,
+	values: Set<unknown>,
+	coerce: (type: $ZodType) => CoercionFunction | null,
+): CoercionFunction {
+	const coercions = Array.from(
+		values,
+		(value) => [value, coerce(literal(value as string))] as const,
+	);
+
+	return (value) => {
+		if (typeof value === 'undefined') {
+			return {};
+		}
+
+		if (typeof value !== 'object' || value === null) {
+			return value;
+		}
+
+		const text = (value as Record<string, unknown>)[discriminator];
+
+		if (typeof text !== 'string' || values.has(text)) {
+			return value;
+		}
+
+		const match = coercions.find(
+			([expected, coercion]) => coercion && coercion(text) === expected,
+		);
+
+		return match ? { ...value, [discriminator]: match[0] } : value;
+	};
+}
+
+/**
  * Reconstruct the provided schema with additional preprocessing steps
  * that strip empty values and coerce strings to the correct type.
  */
@@ -408,14 +447,21 @@ function coerceType(type: $ZodType, options: CoerceTypeOptions): $ZodType {
 		def.type === 'union' &&
 		[...zod.traits][0]?.includes('DiscriminatedUnion')
 	) {
-		schema = pipe(
-			transform((value) => {
-				if (typeof value === 'undefined') {
-					return {};
-				}
+		const { discriminator } = def as $ZodDiscriminatedUnionDef;
+		const discriminatorValues = new Set<unknown>(
+			def.options.flatMap((item) => [
+				...(item._zod.propValues?.[discriminator] ?? []),
+			]),
+		);
 
-				return value;
-			}),
+		schema = pipe(
+			transform(
+				createDiscriminatedUnionCoercion(
+					discriminator,
+					discriminatorValues,
+					options.convertText ?? options.coerce,
+				),
+			),
 			new constr({
 				...def,
 				options: def.options.map((item) => {
@@ -677,6 +723,9 @@ export function configureCoercion(config?: {
 					resolving: new Set(),
 					coerce(type) {
 						return coerce(type, structuralMap);
+					},
+					convertText(type) {
+						return coerce(type, structuralMap) && coerce(type, validationMap);
 					},
 					skipValidation: true,
 					skipDefaults: true,
