@@ -314,62 +314,75 @@ export function createGlobalFormsObserver(options?: {
 		const form = event.target;
 
 		if (form instanceof HTMLFormElement) {
-			const updates: Array<() => void> = [];
+			const updates: Array<[ResetCallback, () => void]> = [];
 			const pending = pendingResets.get(form) ?? { count: 0, applied: false };
 
 			pending.count++;
 			pendingResets.set(form, pending);
 
-			for (const callback of resetListeners) {
-				const update = callback({ target: form });
-
-				if (update) {
-					updates.push(update);
-				}
-			}
-
-			// Reset event is fired before the form is reset, so we need to wait for the next tick
+			// Reset event is fired before the form is reset, so we need to wait for the next tick.
+			// The timer is set first so a throwing callback can't leave the reset pending.
 			setTimeout(() => {
 				pending.count--;
 
-				if (!event.defaultPrevented) {
-					pending.applied = true;
-
-					if (updates.length > 0) {
+				try {
+					if (!event.defaultPrevented && updates.length > 0) {
 						const batch =
 							options?.batchResetUpdates ?? ((run: () => void) => run());
 
 						batch(() => {
-							for (const update of updates) {
-								update();
+							for (const [callback, update] of updates) {
+								// Skip the update if its callback has been removed since
+								if (resetListeners.has(callback)) {
+									update();
+								}
 							}
 						});
 					}
-				}
-
-				// Notify once, after the updates of every pending reset of this form,
-				// so listeners never read a form that a later reset has not caught up with
-				if (pending.count > 0) {
-					return;
-				}
-
-				pendingResets.delete(form);
-
-				if (!pending.applied) {
-					return;
-				}
-
-				formListeners.forEach((callback) => {
-					callback({ type: 'reset', target: form });
-				});
-				for (const target of form.elements) {
-					if (isFieldElement(target)) {
-						inputListeners.forEach((callback) => {
-							callback({ type: 'reset', target });
-						});
+				} finally {
+					if (!event.defaultPrevented) {
+						pending.applied = true;
 					}
+
+					notifyReset(form, pending);
 				}
 			});
+
+			for (const callback of resetListeners) {
+				const update = callback({ target: form });
+
+				if (update) {
+					updates.push([callback, update]);
+				}
+			}
+		}
+	}
+
+	function notifyReset(
+		form: HTMLFormElement,
+		pending: { count: number; applied: boolean },
+	) {
+		// Notify once, after the updates of every pending reset of this form,
+		// so listeners never read a form that a later reset has not caught up with
+		if (pending.count > 0) {
+			return;
+		}
+
+		pendingResets.delete(form);
+
+		if (!pending.applied) {
+			return;
+		}
+
+		formListeners.forEach((callback) => {
+			callback({ type: 'reset', target: form });
+		});
+		for (const target of form.elements) {
+			if (isFieldElement(target)) {
+				inputListeners.forEach((callback) => {
+					callback({ type: 'reset', target });
+				});
+			}
 		}
 	}
 
