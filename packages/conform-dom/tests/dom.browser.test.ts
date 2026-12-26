@@ -471,6 +471,50 @@ describe('createGlobalFormsObserver', () => {
 		});
 	});
 
+	it('notifies once after every pending reset of a form', async (ctx) => {
+		const calls: string[] = [];
+		const observer = createGlobalFormsObserver();
+		const form = document.createElement('form');
+		document.body.append(form);
+
+		let resets = 0;
+		const cancelReset = (event: Event) => event.preventDefault();
+		const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+		ctx.onTestFinished(
+			observer.onFormUpdate((event) => {
+				calls.push(`notify:${event.type}`);
+			}),
+		);
+		ctx.onTestFinished(
+			observer.onFormReset(() => {
+				const id = ++resets;
+
+				return () => {
+					calls.push(`update:${id}`);
+				};
+			}),
+		);
+		ctx.onTestFinished(() => {
+			form.removeEventListener('reset', cancelReset);
+			observer.dispose();
+			form.remove();
+		});
+
+		// Listeners read the form only after the updates of both resets
+		form.reset();
+		form.reset();
+		await settle();
+		expect(calls).toEqual(['update:1', 'update:2', 'notify:reset']);
+
+		// A canceled last reset still reports the earlier one
+		calls.length = 0;
+		form.reset();
+		form.addEventListener('reset', cancelReset, { once: true });
+		form.reset();
+		await settle();
+		expect(calls).toEqual(['update:3', 'notify:reset']);
+	});
+
 	it('skips reset updates when the reset is canceled', async (ctx) => {
 		const observer = createGlobalFormsObserver();
 		const form = document.createElement('form');

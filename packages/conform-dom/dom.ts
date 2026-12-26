@@ -258,6 +258,12 @@ export function createGlobalFormsObserver(options?: {
 	const formListeners = new Set<FormCallback>();
 	const internalListeners = new Set<InternalCallback>();
 	const resetListeners = new Set<ResetCallback>();
+	// Resets dispatched but not yet handled, per form, and whether any of them
+	// was not canceled
+	const pendingResets = new Map<
+		HTMLFormElement,
+		{ count: number; applied: boolean }
+	>();
 
 	let cleanup: (() => void) | null = null;
 
@@ -309,6 +315,10 @@ export function createGlobalFormsObserver(options?: {
 
 		if (form instanceof HTMLFormElement) {
 			const updates: Array<() => void> = [];
+			const pending = pendingResets.get(form) ?? { count: 0, applied: false };
+
+			pending.count++;
+			pendingResets.set(form, pending);
 
 			for (const callback of resetListeners) {
 				const update = callback({ target: form });
@@ -320,19 +330,33 @@ export function createGlobalFormsObserver(options?: {
 
 			// Reset event is fired before the form is reset, so we need to wait for the next tick
 			setTimeout(() => {
-				if (event.defaultPrevented) {
+				pending.count--;
+
+				if (!event.defaultPrevented) {
+					pending.applied = true;
+
+					if (updates.length > 0) {
+						const batch =
+							options?.batchResetUpdates ?? ((run: () => void) => run());
+
+						batch(() => {
+							for (const update of updates) {
+								update();
+							}
+						});
+					}
+				}
+
+				// Notify once, after the updates of every pending reset of this form,
+				// so listeners never read a form that a later reset has not caught up with
+				if (pending.count > 0) {
 					return;
 				}
 
-				if (updates.length > 0) {
-					const batch =
-						options?.batchResetUpdates ?? ((run: () => void) => run());
+				pendingResets.delete(form);
 
-					batch(() => {
-						for (const update of updates) {
-							update();
-						}
-					});
+				if (!pending.applied) {
+					return;
 				}
 
 				formListeners.forEach((callback) => {
