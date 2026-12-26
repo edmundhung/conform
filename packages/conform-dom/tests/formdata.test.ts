@@ -710,6 +710,23 @@ describe('parseSubmission', () => {
 			fields: ['items.map', 'items'],
 			intent: null,
 		});
+		// A name rejected once is listed in fields if a later entry with it is set
+		expect(
+			parseSubmission(
+				new URLSearchParams('a.0[0]=x&a.0.map=y&a=z&a.0.map=w'),
+				options,
+			),
+		).toEqual({
+			payload: { a: [{ 0: ['x'], map: 'w' }, 'z'] },
+			fields: ['a.0[0]', 'a', 'a.0.map'],
+			intent: null,
+		});
+		// Only own values are checked, so a built-in value isn't read
+		expect(
+			parseSubmission(
+				new URLSearchParams('toString.caller=x&valueOf.arguments=y'),
+			).payload,
+		).toEqual({ toString: { caller: 'x' }, valueOf: { arguments: 'y' } });
 		// The list is kept as it is, so it's still checked for missing items
 		expect(
 			parseSubmission(new URLSearchParams('items[1]=a&items.map=x'), options)

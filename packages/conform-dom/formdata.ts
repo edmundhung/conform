@@ -744,10 +744,11 @@ export function parseSubmission(
 			continue;
 		}
 
-		// A list only has indexes, so a name can't set any other key on one, e.g. `map` in
-		// `items.map` after `items[0]`. It would hide the list's own `map` from code reading
-		// the value, such as a form rendering default values from a link. An index after
-		// a dot, e.g. `items.1`, still sets an item, and empty brackets push one.
+		// A name can't set a key other than an index on a list, e.g. `map` in `items.map` after
+		// `items[0]`. It would hide the list's own `map` from code reading the value, such as a
+		// form rendering default values from a link. A number after a dot, e.g. `items.1`, still
+		// sets an item, empty brackets push one, and a number past the largest index hides
+		// nothing, so it isn't checked.
 		let parent: any = submission.payload;
 		let setsListKey = false;
 
@@ -761,7 +762,15 @@ export function parseSubmission(
 				break;
 			}
 
-			parent = parent?.[segment];
+			// Only own values, like setPathValue, so `toString.caller` doesn't read the built-in one
+			if (
+				parent == null ||
+				!Object.prototype.hasOwnProperty.call(parent, segment)
+			) {
+				break;
+			}
+
+			parent = parent[segment];
 		}
 
 		if (setsListKey) {
@@ -772,6 +781,9 @@ export function parseSubmission(
 				);
 			}
 
+			// Not cached, so the name is listed in fields if a later entry with it is set, as
+			// a parent that turns into a list can change what the name points to
+			segmentsByName.delete(name);
 			continue;
 		}
 
