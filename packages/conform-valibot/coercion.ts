@@ -579,6 +579,14 @@ function enableTypeCoercion<T extends GenericSchema | GenericSchemaAsync>(
 			};
 			break;
 		}
+		case 'record': {
+			schema = {
+				...type,
+				// @ts-expect-error: record schema has `value` property
+				value: enableTypeCoercion(type.value, options).schema,
+			};
+			break;
+		}
 		case 'loose_object':
 		case 'strict_object':
 		case 'object_with_rest':

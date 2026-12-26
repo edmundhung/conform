@@ -350,7 +350,7 @@ function coerceType(type: $ZodType, options: CoerceTypeOptions): $ZodType {
 	} else if (def.type === 'object') {
 		const objectDef = options.skipValidation
 			? { ...def, catchall: undefined }
-			: def;
+			: { ...def, catchall: def.catchall && coerceType(def.catchall, options) };
 
 		schema = pipeWithOptionality(
 			(value) => {
@@ -438,7 +438,11 @@ function coerceType(type: $ZodType, options: CoerceTypeOptions): $ZodType {
 					}
 					const innerDef = options.skipValidation
 						? { ...objectDef, catchall: undefined }
-						: objectDef;
+						: {
+								...objectDef,
+								catchall:
+									objectDef.catchall && coerceType(objectDef.catchall, options),
+							};
 					const object = new item._zod.constr({
 						...innerDef,
 						shape: Object.fromEntries(
@@ -463,6 +467,11 @@ function coerceType(type: $ZodType, options: CoerceTypeOptions): $ZodType {
 			...def,
 			items: def.items.map((item: $ZodType) => coerceType(item, options)),
 			rest: def.rest && coerceType(def.rest, options),
+		});
+	} else if (def.type === 'record') {
+		schema = new constr({
+			...def,
+			valueType: coerceType(def.valueType, options),
 		});
 	} else if (def.type === 'nullable') {
 		schema = new constr({

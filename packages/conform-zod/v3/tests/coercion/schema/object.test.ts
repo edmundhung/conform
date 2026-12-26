@@ -76,5 +76,18 @@ describe('coercion', () => {
 				},
 			});
 		});
+
+		test('should coerce the values of a catchall', () => {
+			const schema = z.object({ name: z.string() }).catchall(z.number());
+
+			expect(
+				getResult(
+					coerceFormValue(schema).safeParse({ name: 'test', a: '1', b: '2' }),
+				),
+			).toEqual({
+				success: true,
+				data: { name: 'test', a: 1, b: 2 },
+			});
+		});
 	});
 });
