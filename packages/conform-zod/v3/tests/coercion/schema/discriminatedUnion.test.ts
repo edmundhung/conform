@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest';
-import { coerceFormValue } from '../../../coercion';
+import { coerceFormValue, coerceStructure } from '../../../coercion';
 import { z } from 'zod/v3';
 import { getResult } from '../../../../tests/helpers/zod';
 
@@ -62,6 +62,73 @@ describe('coercion', () => {
 					'nest.type': ["Invalid discriminator value. Expected 'a' | 'b'"],
 				},
 			});
+		});
+
+		test('should coerce the discriminator', () => {
+			const schema = z.object({
+				rating: z.discriminatedUnion('score', [
+					z.object({ score: z.literal(1), reason: z.string() }),
+					z.object({ score: z.literal(2), public: z.boolean() }),
+				]),
+				consent: z.discriminatedUnion('agreed', [
+					z.object({ agreed: z.literal(true), name: z.string() }),
+					z.object({ agreed: z.literal(false).optional() }),
+				]),
+			});
+
+			expect(
+				getResult(
+					coerceFormValue(schema).safeParse({
+						rating: { score: '1', reason: 'test' },
+						consent: { agreed: 'on', name: 'test' },
+					}),
+				),
+			).toEqual({
+				success: true,
+				data: {
+					rating: { score: 1, reason: 'test' },
+					consent: { agreed: true, name: 'test' },
+				},
+			});
+			expect(
+				getResult(
+					coerceFormValue(schema).safeParse({
+						rating: { score: '2', public: 'on' },
+						consent: {},
+					}),
+				),
+			).toEqual({
+				success: true,
+				data: {
+					rating: { score: 2, public: true },
+					consent: {},
+				},
+			});
+			expect(
+				getResult(
+					coerceFormValue(schema).safeParse({
+						rating: { score: '3' },
+						consent: { agreed: 'off' },
+					}),
+				),
+			).toEqual({
+				success: false,
+				error: {
+					'rating.score': expect.any(Array),
+					'consent.agreed': expect.any(Array),
+				},
+			});
+		});
+
+		test('should coerce the discriminator without validation', () => {
+			const schema = z.discriminatedUnion('score', [
+				z.object({ score: z.literal(1), total: z.number().min(10) }),
+				z.object({ score: z.literal(2) }),
+			]);
+
+			expect(coerceStructure(schema).parse({ score: '1', total: '3' })).toEqual(
+				{ score: 1, total: 3 },
+			);
 		});
 	});
 });
