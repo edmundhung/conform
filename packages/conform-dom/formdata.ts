@@ -734,6 +734,25 @@ export function parseSubmission(
 			} else {
 				try {
 					segments = parsePath(name);
+
+					// If the name ends with empty brackets "[]", treat it as an array field and push values into an array
+					isArrayField =
+						segments.length > 0 && segments[segments.length - 1] === '';
+
+					if (isArrayField) {
+						segments = segments.slice(0, -1);
+					}
+
+					// Empty brackets anywhere else, like `tasks[].title`, can't hold a value
+					const last = segments.length - 1;
+
+					if (
+						segments.some((segment, index) => segment === '' && index < last)
+					) {
+						throw new Error(
+							`Empty brackets '[]' only allowed at end of path ("${name}")`,
+						);
+					}
 				} catch (error) {
 					if (!options?.ignoreInvalidFields) {
 						throw new ParseError(
@@ -744,14 +763,6 @@ export function parseSubmission(
 
 					segmentsByName.set(name, null);
 					continue;
-				}
-
-				// If the name ends with empty brackets "[]", treat it as an array field and push values into an array
-				isArrayField =
-					segments.length > 0 && segments[segments.length - 1] === '';
-
-				if (isArrayField) {
-					segments = segments.slice(0, -1);
 				}
 
 				submission.fields.push(name);
