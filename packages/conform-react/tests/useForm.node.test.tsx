@@ -64,6 +64,20 @@ describe.each(testCases)('future export: useForm - $name', ({ useForm }) => {
 		}
 	});
 
+	test('renders a list from a URLSearchParams default value without a key set on the list', () => {
+		const { fields } = serverRenderHook(() =>
+			useForm<{ tags: string[] }, string[]>({
+				lastResult: null,
+				defaultValue: new URLSearchParams('tags[0]=x&tags.map=y'),
+				onValidate: () => undefined,
+			}),
+		);
+		const list = fields.tags.getFieldList();
+
+		expect(list).toHaveLength(1);
+		expect(list[0]?.defaultValue).toBe('x');
+	});
+
 	test('default value', () => {
 		const { form, fields } = serverRenderHook(() =>
 			useForm({

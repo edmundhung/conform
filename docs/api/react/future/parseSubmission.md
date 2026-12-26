@@ -35,7 +35,7 @@ A function to exclude specific form fields from being parsed. Return `true` to s
 
 ### `options.ignoreInvalidFields?: boolean`
 
-Leave out fields that can't be parsed instead of throwing a [`ParseError`](#respond-with-a-400-for-invalid-form-data): fields with a malformed name, and lists that are missing an item or go over their `allowMissingItems` limit. Defaults to `false`.
+Leave out fields that can't be parsed instead of throwing a [`ParseError`](#respond-with-a-400-for-invalid-form-data): fields with a malformed name, and lists that are missing an item or go over their `allowMissingItems` limit. Fields whose name sets a key other than an index on a list, e.g. `tasks.title` alongside `tasks[0]`, are left out too. Defaults to `false`.
 
 ### `options.allowMissingItems?: Record<string, number>`
 

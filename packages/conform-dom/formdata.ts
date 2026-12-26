@@ -626,7 +626,8 @@ export type ParseSubmissionOptions = {
 	/**
 	 * Leave out fields that can't be parsed instead of throwing a `ParseError`: fields with
 	 * a malformed name, and lists that are missing an item or go over their `allowMissingItems` limit.
-	 * Defaults to `false`.
+	 * Fields whose name sets a key other than an index on a list, e.g. `tasks.title` alongside
+	 * `tasks[0]`, are left out too. Defaults to `false`.
 	 */
 	ignoreInvalidFields?: boolean | undefined;
 	/**
@@ -706,6 +707,7 @@ export function parseSubmission(
 
 		let segments = segmentsByName.get(name);
 		let isArrayField = segments != null;
+		const isNewName = segments === undefined;
 
 		// If segments are not cached for this name, parse and cache them
 		if (segments === undefined) {
@@ -734,8 +736,6 @@ export function parseSubmission(
 				if (isArrayField) {
 					segments = segments.slice(0, -1);
 				}
-
-				submission.fields.push(name);
 			}
 
 			segmentsByName.set(name, segments);
@@ -743,6 +743,52 @@ export function parseSubmission(
 
 		if (segments === null) {
 			continue;
+		}
+
+		// With ignoreInvalidFields, as used for untrusted input like a link's search params, a name
+		// that sets a key other than an index on a list is left out too, e.g. `map` in `items.map`
+		// after `items[0]`. It would hide the list's own `map` from code reading the value, such
+		// as a form rendering it as default values. A number after a dot, e.g. `items.1`, still
+		// sets an item, empty brackets push one, and a number past the largest index hides
+		// nothing, so it isn't checked.
+		if (options?.ignoreInvalidFields) {
+			let parent: any = submission.payload;
+			let setsListKey = false;
+
+			for (const segment of segments) {
+				if (
+					Array.isArray(parent) &&
+					typeof segment === 'string' &&
+					!/^(0|[1-9]\d*)?$/.test(segment)
+				) {
+					setsListKey = true;
+					break;
+				}
+
+				// Only own values, like setPathValue, so `toString.caller` doesn't read the built-in one
+				if (
+					parent == null ||
+					!Object.prototype.hasOwnProperty.call(parent, segment)
+				) {
+					break;
+				}
+
+				parent = parent[segment];
+			}
+
+			if (setsListKey) {
+				// A name not listed yet isn't cached, so it's listed in fields if a later entry with
+				// it is set, as a parent that turns into a list can change what the name points to
+				if (isNewName) {
+					segmentsByName.delete(name);
+				}
+
+				continue;
+			}
+		}
+
+		if (isNewName) {
+			submission.fields.push(name);
 		}
 
 		setPathValue(
