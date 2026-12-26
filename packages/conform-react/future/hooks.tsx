@@ -72,7 +72,11 @@ import { flushSync } from 'react-dom';
 export const INITIAL_KEY = 'INITIAL_KEY';
 
 export const GlobalFormsObserverContext = createContext(
-	createGlobalFormsObserver(),
+	createGlobalFormsObserver({
+		// Render every control reset by the same native reset in one go, before
+		// form data subscribers read the form
+		batchResetUpdates: flushSync,
+	}),
 );
 
 export const FormContextContext = createContext<FormContext[]>([]);
@@ -716,6 +720,8 @@ export function useControl(options: ControlOptions = {}): Control<any> {
 	const [structuralOverride, setStructuralOverride] = useState<{
 		value: unknown;
 	} | null>(null);
+	// Mirrors the override for the reset callback, which runs outside render
+	const structuralOverrideRef = useRef(structuralOverride);
 	const hasInternalUpdateSinceChangeRef = useRef(false);
 	const isStructuralControl = isGlobalInstance(
 		inputRef.current,
@@ -733,6 +739,11 @@ export function useControl(options: ControlOptions = {}): Control<any> {
 	 * the source of truth until the next control.change(), which replaces the
 	 * override and clears the marker. Keeping the inactive override avoids another
 	 * render just to clear stale state.
+	 *
+	 * A native form reset restores each descendant to its own default, which is
+	 * the override itself. Once the reset is done and was not canceled, the
+	 * override is dropped so the descendants re-render from the latest option,
+	 * unless control.change() has replaced it since the reset event.
 	 */
 	const defaultValue =
 		isStructuralControl &&
@@ -766,6 +777,38 @@ export function useControl(options: ControlOptions = {}): Control<any> {
 				) {
 					hasInternalUpdateSinceChangeRef.current = true;
 				}
+			}),
+		[observer],
+	);
+
+	useEffect(
+		() =>
+			observer.onFormReset((event) => {
+				const input = inputRef.current;
+				const override = structuralOverrideRef.current;
+				const form = event.target;
+
+				if (
+					override === null ||
+					!(input instanceof HTMLFieldSetElement) ||
+					form !== input.form
+				) {
+					return;
+				}
+
+				// The observer runs this once the reset is done and was not canceled.
+				// Skip it if control.change() replaced the override, or the fieldset
+				// was replaced or moved to another form in the meantime.
+				return () => {
+					if (
+						structuralOverrideRef.current === override &&
+						inputRef.current === input &&
+						input.form === form
+					) {
+						structuralOverrideRef.current = null;
+						setStructuralOverride(null);
+					}
+				};
 			}),
 		[observer],
 	);
@@ -993,10 +1036,13 @@ export function useControl(options: ControlOptions = {}): Control<any> {
 					// override before rendering its new value.
 					hasInternalUpdateSinceChangeRef.current = false;
 
+					// The wrapper distinguishes no override from null / undefined, and
+					// its fresh identity reactivates an identical previous value.
+					const override = { value: serializedValue };
+
+					structuralOverrideRef.current = override;
 					flushSync(() => {
-						// The wrapper distinguishes no override from null / undefined, and
-						// its fresh identity reactivates an identical previous value.
-						setStructuralOverride({ value: serializedValue });
+						setStructuralOverride(override);
 					});
 				}
 
