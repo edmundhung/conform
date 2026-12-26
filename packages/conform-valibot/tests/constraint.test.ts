@@ -18,6 +18,10 @@ import {
 	mimeType,
 	minLength,
 	minValue,
+	nonNullable,
+	nonNullish,
+	nonOptional,
+	nullable,
 	nullish,
 	number,
 	object,
@@ -29,6 +33,7 @@ import {
 	string,
 	tuple,
 	tupleWithRest,
+	undefinedable,
 	union,
 	variant,
 } from 'valibot';
@@ -374,6 +379,30 @@ describe('constraint', () => {
 		expect(
 			constraint['conditions[0].conditions[1].conditions[2].type'],
 		).toEqual({ required: true });
+	});
+
+	test('wrapped schemas', () => {
+		const text = pipe(string(), minLength(2));
+		const schema = object({
+			nullable: nullable(text),
+			nested: nullable(object({ key: text })),
+			undefinedable: undefinedable(text),
+			nonOptional: nonOptional(optional(text)),
+			nonNullish: nonNullish(nullish(text)),
+			nonNullable: nonNullable(nullable(text)),
+			nonNullableOptional: nonNullable(nullish(text)),
+		});
+
+		expect(getValibotConstraint(schema)).toEqual({
+			nullable: { required: true, minLength: 2 },
+			nested: { required: true },
+			'nested.key': { required: true, minLength: 2 },
+			undefinedable: { required: false, minLength: 2 },
+			nonOptional: { required: true, minLength: 2 },
+			nonNullish: { required: true, minLength: 2 },
+			nonNullable: { required: true, minLength: 2 },
+			nonNullableOptional: { required: false, minLength: 2 },
+		});
 	});
 
 	test('regex patterns', () => {
