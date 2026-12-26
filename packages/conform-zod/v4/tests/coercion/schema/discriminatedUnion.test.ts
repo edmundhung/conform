@@ -1,5 +1,9 @@
 import { describe, test, expect } from 'vitest';
-import { coerceFormValue, coerceStructure } from '../../../coercion';
+import {
+	coerceFormValue,
+	coerceStructure,
+	configureCoercion,
+} from '../../../coercion';
 import { z } from 'zod-v4';
 import {
 	discriminatedUnion,
@@ -397,6 +401,15 @@ describe('coercion', () => {
 				type: 1,
 				total: 3,
 			});
+
+			// Empty values are only stripped for validation
+			const { coerceStructure: coerceTrimmed } = configureCoercion({
+				stripEmptyString: (value) => value.trim() || undefined,
+			});
+
+			expect(coerceTrimmed(schema).safeParse({ type: ' a ' }).success).toBe(
+				false,
+			);
 		});
 	});
 });

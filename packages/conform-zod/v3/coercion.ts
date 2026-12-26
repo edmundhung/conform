@@ -678,7 +678,7 @@ export function configureCoercion(config?: {
 						return coerce(type, structuralMap);
 					},
 					convertText(type) {
-						return coerce(type, validationMap);
+						return coerce(type, structuralMap) && coerce(type, validationMap);
 					},
 					skipValidation: true,
 					skipDefaults: true,
