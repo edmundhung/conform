@@ -607,6 +607,28 @@ describe('createGlobalFormsObserver', () => {
 		expect(formListener.mock.calls).toEqual([
 			[{ type: 'mutation', target: form }],
 		]);
+
+		// A listener that throws on the mutation does not hide the reset
+		const error = new Error('mutation listener failed');
+		const ignoreError = (event: ErrorEvent) => {
+			if (event.error === error) {
+				event.preventDefault();
+			}
+		};
+		window.addEventListener('error', ignoreError);
+		ctx.onTestFinished(() => window.removeEventListener('error', ignoreError));
+		ctx.onTestFinished(
+			observer.onFormUpdate((event) => {
+				if (event.type === 'mutation') {
+					throw error;
+				}
+			}),
+		);
+		formListener.mockClear();
+		form.reset();
+		form.append(document.createElement('input'));
+		await settle();
+		expect(formListener).toBeCalledWith({ type: 'reset', target: form });
 	});
 
 	it('skips the update of a reset callback removed before the reset is done', async (ctx) => {
