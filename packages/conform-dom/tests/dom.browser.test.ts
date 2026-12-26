@@ -608,27 +608,38 @@ describe('createGlobalFormsObserver', () => {
 			[{ type: 'mutation', target: form }],
 		]);
 
-		// A listener that throws on the mutation does not hide the reset
-		const error = new Error('mutation listener failed');
-		const ignoreError = (event: ErrorEvent) => {
-			if (event.error === error) {
+		// Listeners that throw don't keep the others from being notified, and
+		// the first error still surfaces
+		const mutationError = new Error('mutation listener failed');
+		const resetError = new Error('reset listener failed');
+		const errors: unknown[] = [];
+		const recordError = (event: ErrorEvent) => {
+			if (event.error === mutationError || event.error === resetError) {
+				errors.push(event.error);
 				event.preventDefault();
 			}
 		};
-		window.addEventListener('error', ignoreError);
-		ctx.onTestFinished(() => window.removeEventListener('error', ignoreError));
+		const laterListener = vi.fn();
+		window.addEventListener('error', recordError);
+		ctx.onTestFinished(() => window.removeEventListener('error', recordError));
 		ctx.onTestFinished(
 			observer.onFormUpdate((event) => {
-				if (event.type === 'mutation') {
-					throw error;
-				}
+				throw event.type === 'mutation' ? mutationError : resetError;
 			}),
 		);
+		ctx.onTestFinished(observer.onFormUpdate(laterListener));
 		formListener.mockClear();
+		fieldListener.mockClear();
 		form.reset();
 		form.append(document.createElement('input'));
 		await settle();
+		expect(laterListener.mock.calls).toEqual([
+			[{ type: 'mutation', target: form }],
+			[{ type: 'reset', target: form }],
+		]);
 		expect(formListener).toBeCalledWith({ type: 'reset', target: form });
+		expect(fieldListener).toBeCalledWith({ type: 'reset', target: first });
+		expect(errors).toEqual([mutationError]);
 	});
 
 	it('skips the update of a reset callback removed before the reset is done', async (ctx) => {

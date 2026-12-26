@@ -394,28 +394,30 @@ export function createGlobalFormsObserver(options?: {
 
 		pendingResets.delete(form);
 
-		try {
-			// Report the mutations held back meanwhile
-			if (pending.mutated) {
-				formListeners.forEach((callback) => {
-					callback({ type: 'mutation', target: form });
-				});
+		const notifications: Array<() => void> = [];
+
+		// Report the mutations held back meanwhile, then the reset
+		if (pending.mutated) {
+			for (const callback of formListeners) {
+				notifications.push(() => callback({ type: 'mutation', target: form }));
 			}
-		} finally {
-			// A throwing mutation listener must not hide the reset
-			if (pending.applied) {
-				formListeners.forEach((callback) => {
-					callback({ type: 'reset', target: form });
-				});
-				for (const target of form.elements) {
-					if (isFieldElement(target)) {
-						inputListeners.forEach((callback) => {
-							callback({ type: 'reset', target });
-						});
+		}
+
+		if (pending.applied) {
+			for (const callback of formListeners) {
+				notifications.push(() => callback({ type: 'reset', target: form }));
+			}
+			for (const target of form.elements) {
+				if (isFieldElement(target)) {
+					for (const callback of inputListeners) {
+						notifications.push(() => callback({ type: 'reset', target }));
 					}
 				}
 			}
 		}
+
+		// A throwing listener must not keep the others from being notified
+		callEach(notifications, (notify) => notify());
 	}
 
 	function handleSubmit(event: SubmitEvent) {
