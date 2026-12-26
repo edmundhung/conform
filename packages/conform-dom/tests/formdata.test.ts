@@ -1412,6 +1412,46 @@ describe('report', () => {
 		});
 	});
 
+	it('reads indexes reported as strings using the submitted value', () => {
+		const submission = {
+			payload: {
+				items: [{ name: '' }],
+			},
+			fields: ['items[0].name'],
+			intent: null,
+		};
+		const result = report(submission, {
+			error: {
+				issues: [{ path: ['items', '0', 'name'], message: 'Required' }],
+			},
+		});
+
+		expect(result.error).toEqual({
+			formErrors: null,
+			fieldErrors: {
+				'items[0].name': ['Required'],
+			},
+		});
+
+		// e.g. a list item added on the server
+		expect(
+			report(
+				{ ...submission, payload: {} },
+				{
+					error: {
+						issues: [{ path: ['items', '0', 'name'], message: 'Required' }],
+					},
+					targetValue: { items: [{ name: '' }] },
+				},
+			).error,
+		).toEqual({
+			formErrors: null,
+			fieldErrors: {
+				'items[0].name': ['Required'],
+			},
+		});
+	});
+
 	it('supports explicit error payloads', () => {
 		const submission = {
 			payload: {

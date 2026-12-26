@@ -170,6 +170,9 @@ import { getConstraints } from '@conform-to/zod/v4/future';
 
 // For Valibot
 import { getConstraints } from '@conform-to/valibot/future';
+
+// For Yup
+import { getConstraints } from '@conform-to/yup/future';
 ```
 
 ```ts
@@ -183,7 +186,7 @@ export const { useForm } = configureForms({
 
 ### Customizing schema validation
 
-By default, Conform supports [Standard Schema](https://github.com/standard-schema/standard-schema) which works with Zod and Valibot out of the box.
+By default, Conform supports [Standard Schema](https://github.com/standard-schema/standard-schema) which works with Zod, Valibot and Yup (1.7 or later) out of the box. Yup always validates asynchronously this way; see [Validating yup schemas with configureForms](../../yup/future/formatResult.md#validating-yup-schemas-with-configureforms) to validate synchronously.
 
 If you need custom validation behavior (e.g., custom error formatting) or to support other schema libraries, provide your own `isSchema` and `validateSchema` functions. You can also augment the `CustomSchemaTypes` interface for full type inference:
 

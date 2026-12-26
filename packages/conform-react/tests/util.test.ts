@@ -271,6 +271,21 @@ test('resolveStandardSchemaResult', () => {
 			},
 		},
 	});
+
+	// Test indexes reported as strings, e.g. by Yup
+	expect(
+		resolveStandardSchemaResult(
+			{ issues: [{ path: ['items', '0', 'name'], message: 'Required' }] },
+			{ items: [{ name: '' }] },
+		),
+	).toEqual({
+		error: {
+			formErrors: null,
+			fieldErrors: {
+				'items[0].name': ['Required'],
+			},
+		},
+	});
 });
 
 test('merge', () => {
