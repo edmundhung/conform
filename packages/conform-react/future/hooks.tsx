@@ -72,7 +72,11 @@ import { flushSync } from 'react-dom';
 export const INITIAL_KEY = 'INITIAL_KEY';
 
 export const GlobalFormsObserverContext = createContext(
-	createGlobalFormsObserver(),
+	createGlobalFormsObserver({
+		// Render every control reset by the same native reset in one go, before
+		// form data subscribers read the form
+		batchResetUpdates: flushSync,
+	}),
 );
 
 export const FormContextContext = createContext<FormContext[]>([]);
@@ -671,30 +675,6 @@ export function useConform<
 	return [state, handleSubmit];
 }
 
-let pendingResetUpdates: Array<() => void> = [];
-
-/**
- * Runs an update once the native reset event is done. Updates scheduled during
- * the same task share one timer and one render, so listeners never see a form
- * where only some fieldset controls have been reset.
- */
-function scheduleResetUpdate(update: () => void): void {
-	if (pendingResetUpdates.length === 0) {
-		setTimeout(() => {
-			const updates = pendingResetUpdates;
-
-			pendingResetUpdates = [];
-			flushSync(() => {
-				for (const update of updates) {
-					update();
-				}
-			});
-		});
-	}
-
-	pendingResetUpdates.push(update);
-}
-
 /**
  * A React hook that lets you sync the state of an input and dispatch native form events from it.
  * This is useful when emulating native input behavior — typically by rendering a hidden base control
@@ -740,7 +720,7 @@ export function useControl(options: ControlOptions = {}): Control<any> {
 	const [structuralOverride, setStructuralOverride] = useState<{
 		value: unknown;
 	} | null>(null);
-	// Mirrors the override for the native reset listener, which runs outside render
+	// Mirrors the override for the reset callback, which runs outside render
 	const structuralOverrideRef = useRef(structuralOverride);
 	const hasInternalUpdateSinceChangeRef = useRef(false);
 	const isStructuralControl = isGlobalInstance(
@@ -801,46 +781,37 @@ export function useControl(options: ControlOptions = {}): Control<any> {
 		[observer],
 	);
 
-	useEffect(() => {
-		const handleReset = (event: Event) => {
-			const input = inputRef.current;
-			const override = structuralOverrideRef.current;
-			const form = event.target;
+	useEffect(
+		() =>
+			observer.onFormReset((event) => {
+				const input = inputRef.current;
+				const override = structuralOverrideRef.current;
+				const form = event.target;
 
-			if (
-				override === null ||
-				!(input instanceof HTMLFieldSetElement) ||
-				form !== input.form
-			) {
-				return;
-			}
-
-			// Any later handler may still cancel the reset, so wait until the
-			// event is done. This timer is set before the forms observer schedules
-			// its reset notification, so listeners read the rebuilt descendants.
-			// Skip it if control.change() replaced the override, or the fieldset
-			// was replaced or moved to another form in the meantime.
-			scheduleResetUpdate(() => {
 				if (
-					!event.defaultPrevented &&
-					structuralOverrideRef.current === override &&
-					inputRef.current === input &&
-					input.form === form
+					override === null ||
+					!(input instanceof HTMLFieldSetElement) ||
+					form !== input.form
 				) {
-					structuralOverrideRef.current = null;
-					setStructuralOverride(null);
+					return;
 				}
-			});
-		};
 
-		// Capturing on the window runs this before any other reset listener,
-		// including ones that stop the event.
-		window.addEventListener('reset', handleReset, true);
-
-		return () => {
-			window.removeEventListener('reset', handleReset, true);
-		};
-	}, []);
+				// The observer runs this once the reset is done and was not canceled.
+				// Skip it if control.change() replaced the override, or the fieldset
+				// was replaced or moved to another form in the meantime.
+				return () => {
+					if (
+						structuralOverrideRef.current === override &&
+						inputRef.current === input &&
+						input.form === form
+					) {
+						structuralOverrideRef.current = null;
+						setStructuralOverride(null);
+					}
+				};
+			}),
+		[observer],
+	);
 
 	const payloadSnapshot = useSyncExternalStore(
 		useCallback(

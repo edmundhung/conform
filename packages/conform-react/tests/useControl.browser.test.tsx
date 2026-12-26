@@ -1241,7 +1241,7 @@ describe('future export: useControl', () => {
 		const stopReset = (event: Event) => event.stopPropagation();
 		ctx.onTestFinished(() => {
 			window.removeEventListener('reset', cancelReset);
-			document.removeEventListener('reset', stopReset);
+			window.removeEventListener('reset', stopReset, true);
 		});
 
 		const screen = await render(<TestForm />);
@@ -1276,10 +1276,10 @@ describe('future export: useControl', () => {
 			'profile.name': 'Initial',
 		});
 
-		// A reset stopped before it reaches the window still applies
+		// A reset that another window listener stops still applies
 		await userEvent.click(screen.getByText('Change profile'));
 		await expect.element(state).toHaveTextContent(draft);
-		document.addEventListener('reset', stopReset);
+		window.addEventListener('reset', stopReset, true);
 		await userEvent.click(screen.getByText('Reset'));
 		await expect.element(state).toHaveTextContent('{"name":"Initial"}');
 		await expect.element(formElement).toHaveFormValues({

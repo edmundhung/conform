@@ -389,7 +389,7 @@ describe('createGlobalFormsObserver', () => {
 		expect(fieldListener).not.toBeCalled();
 	});
 
-	it('listens to reset events that are stopped before the document', async (ctx) => {
+	it('listens to reset events that other listeners stop', async (ctx) => {
 		const observer = createGlobalFormsObserver();
 		const form = document.createElement('form');
 		const input = document.createElement('input');
@@ -400,9 +400,12 @@ describe('createGlobalFormsObserver', () => {
 
 		const formListener = vi.fn();
 		const resetHandler = (event: Event) => event.stopPropagation();
-		form.addEventListener('reset', resetHandler);
 		ctx.onTestFinished(observer.onFormUpdate(formListener));
-		ctx.onTestFinished(() => form.removeEventListener('reset', resetHandler));
+		// Stopping the event on the window capture phase keeps it from every other node
+		window.addEventListener('reset', resetHandler, true);
+		ctx.onTestFinished(() =>
+			window.removeEventListener('reset', resetHandler, true),
+		);
 		ctx.onTestFinished(() => {
 			observer.dispose();
 			form.remove();
@@ -415,6 +418,79 @@ describe('createGlobalFormsObserver', () => {
 				target: form,
 			});
 		});
+	});
+
+	it('runs reset updates once the reset is done, before other listeners', async (ctx) => {
+		const calls: string[] = [];
+		const observer = createGlobalFormsObserver({
+			batchResetUpdates(updates) {
+				calls.push('batch:start');
+				updates();
+				calls.push('batch:end');
+			},
+		});
+		const form = document.createElement('form');
+		const input = document.createElement('input');
+		input.defaultValue = 'default';
+		form.append(input);
+		document.body.append(form);
+
+		ctx.onTestFinished(
+			observer.onFormUpdate((event) => {
+				calls.push(`form:${event.type}:${input.value}`);
+			}),
+		);
+		ctx.onTestFinished(
+			observer.onFormReset((event) => {
+				calls.push(`prepare:${event.target === form}:${input.value}`);
+
+				return () => {
+					calls.push(`update:${input.value}`);
+				};
+			}),
+		);
+		// A callback without an update is skipped
+		ctx.onTestFinished(observer.onFormReset(() => {}));
+		ctx.onTestFinished(() => {
+			observer.dispose();
+			form.remove();
+		});
+
+		input.value = 'changed';
+		form.reset();
+
+		expect(calls).toEqual(['prepare:true:changed']);
+		await vi.waitFor(() => {
+			expect(calls).toEqual([
+				'prepare:true:changed',
+				'batch:start',
+				'update:default',
+				'batch:end',
+				'form:reset:default',
+			]);
+		});
+	});
+
+	it('skips reset updates when the reset is canceled', async (ctx) => {
+		const observer = createGlobalFormsObserver();
+		const form = document.createElement('form');
+		document.body.append(form);
+
+		const update = vi.fn();
+		const prepare = vi.fn(() => update);
+		const cancelReset = (event: Event) => event.preventDefault();
+		form.addEventListener('reset', cancelReset);
+		ctx.onTestFinished(observer.onFormReset(prepare));
+		ctx.onTestFinished(() => {
+			observer.dispose();
+			form.remove();
+		});
+
+		form.reset();
+		// Let the observer's next-tick reset callback run first
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(prepare).toBeCalledTimes(1);
+		expect(update).not.toBeCalled();
 	});
 
 	it('listens to submit event', async (ctx) => {

@@ -243,10 +243,21 @@ type InternalUpdateEvent = {
 
 type InternalCallback = (event: InternalUpdateEvent) => void;
 
-export function createGlobalFormsObserver() {
+type ResetCallback = (event: {
+	target: HTMLFormElement;
+}) => (() => void) | void;
+
+export function createGlobalFormsObserver(options?: {
+	/**
+	 * Runs the updates returned by reset callbacks together, e.g. with React's
+	 * flushSync, so form and field listeners read the form after all of them.
+	 */
+	batchResetUpdates?: (updates: () => void) => void;
+}) {
 	const inputListeners = new Set<InputCallback>();
 	const formListeners = new Set<FormCallback>();
 	const internalListeners = new Set<InternalCallback>();
+	const resetListeners = new Set<ResetCallback>();
 
 	let cleanup: (() => void) | null = null;
 
@@ -261,13 +272,14 @@ export function createGlobalFormsObserver() {
 		});
 
 		document.addEventListener('input', handleInput);
-		document.addEventListener('reset', handleReset, true);
+		// Capturing on the window sees the reset even if another listener stops it
+		window.addEventListener('reset', handleReset, true);
 		document.addEventListener(CONFORM_INTERNAL_EVENT, handleInternal, true);
 		document.addEventListener('submit', handleSubmit, true);
 
 		return () => {
 			document.removeEventListener('input', handleInput);
-			document.removeEventListener('reset', handleReset, true);
+			window.removeEventListener('reset', handleReset, true);
 			document.removeEventListener(
 				CONFORM_INTERNAL_EVENT,
 				handleInternal,
@@ -296,10 +308,31 @@ export function createGlobalFormsObserver() {
 		const form = event.target;
 
 		if (form instanceof HTMLFormElement) {
+			const updates: Array<() => void> = [];
+
+			for (const callback of resetListeners) {
+				const update = callback({ target: form });
+
+				if (update) {
+					updates.push(update);
+				}
+			}
+
 			// Reset event is fired before the form is reset, so we need to wait for the next tick
 			setTimeout(() => {
 				if (event.defaultPrevented) {
 					return;
+				}
+
+				if (updates.length > 0) {
+					const batch =
+						options?.batchResetUpdates ?? ((run: () => void) => run());
+
+					batch(() => {
+						for (const update of updates) {
+							update();
+						}
+					});
 				}
 
 				formListeners.forEach((callback) => {
@@ -463,12 +496,25 @@ export function createGlobalFormsObserver() {
 				internalListeners.delete(callback);
 			};
 		},
+		/**
+		 * Calls the callback while a reset event is dispatched, before the browser
+		 * resets the form. The update it returns runs once the reset is done and
+		 * was not canceled, before form and field listeners are notified.
+		 */
+		onFormReset(callback: ResetCallback) {
+			cleanup = cleanup ?? initialize();
+			resetListeners.add(callback);
+			return () => {
+				resetListeners.delete(callback);
+			};
+		},
 		dispose() {
 			cleanup?.();
 			cleanup = null;
 			inputListeners.clear();
 			formListeners.clear();
 			internalListeners.clear();
+			resetListeners.clear();
 		},
 	};
 }
