@@ -172,9 +172,10 @@ export function getValibotConstraint<
 			schema.type === 'undefinedable' ||
 			schema.type === 'exact_optional'
 		) {
-			constraint.required = false;
 			// @ts-expect-error
 			updateConstraint(schema.wrapped, data, name);
+			// Set last, as the outer wrapper decides if the field is required
+			data[name] = { ...data[name], required: false };
 		} else if (schema.type === 'nullable' || schema.type === 'non_nullable') {
 			// @ts-expect-error
 			updateConstraint(schema.wrapped, data, name);
@@ -184,7 +185,7 @@ export function getValibotConstraint<
 		) {
 			// @ts-expect-error
 			updateConstraint(schema.wrapped, data, name);
-			// Set last, as the schema inside is usually optional
+			// Set last, as the outer wrapper decides if the field is required
 			data[name] = { ...data[name], required: true };
 		} else if (schema.type === 'number' || schema.type === 'bigint') {
 			// @ts-expect-error

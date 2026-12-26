@@ -391,6 +391,7 @@ describe('constraint', () => {
 			nonNullish: nonNullish(nullish(text)),
 			nonNullable: nonNullable(nullable(text)),
 			nonNullableOptional: nonNullable(nullish(text)),
+			optionalNonOptional: optional(nonOptional(optional(text))),
 		});
 
 		expect(getValibotConstraint(schema)).toEqual({
@@ -402,6 +403,7 @@ describe('constraint', () => {
 			nonNullish: { required: true, minLength: 2 },
 			nonNullable: { required: true, minLength: 2 },
 			nonNullableOptional: { required: false, minLength: 2 },
+			optionalNonOptional: { required: false, minLength: 2 },
 		});
 	});
 
