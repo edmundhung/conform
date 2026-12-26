@@ -247,6 +247,31 @@ type ResetCallback = (event: {
 	target: HTMLFormElement;
 }) => (() => void) | void;
 
+type PendingReset = {
+	count: number;
+	applied: boolean;
+	mutated: boolean;
+};
+
+/**
+ * Calls every function even if some throw, then rethrows the first error.
+ */
+function callEach<T>(items: Iterable<T>, fn: (item: T) => void): void {
+	let failure: { error: unknown } | null = null;
+
+	for (const item of items) {
+		try {
+			fn(item);
+		} catch (error) {
+			failure ??= { error };
+		}
+	}
+
+	if (failure) {
+		throw failure.error;
+	}
+}
+
 export function createGlobalFormsObserver(options?: {
 	/**
 	 * Runs the updates returned by reset callbacks together, e.g. with React's
@@ -258,12 +283,9 @@ export function createGlobalFormsObserver(options?: {
 	const formListeners = new Set<FormCallback>();
 	const internalListeners = new Set<InternalCallback>();
 	const resetListeners = new Set<ResetCallback>();
-	// Resets dispatched but not yet handled, per form, and whether any of them
-	// was not canceled
-	const pendingResets = new Map<
-		HTMLFormElement,
-		{ count: number; applied: boolean }
-	>();
+	// Resets dispatched but not yet handled, per form, whether any of them was
+	// not canceled, and whether a mutation notification is waiting for them
+	const pendingResets = new Map<HTMLFormElement, PendingReset>();
 
 	let cleanup: (() => void) | null = null;
 
@@ -315,7 +337,11 @@ export function createGlobalFormsObserver(options?: {
 
 		if (form instanceof HTMLFormElement) {
 			const updates: Array<[ResetCallback, () => void]> = [];
-			const pending = pendingResets.get(form) ?? { count: 0, applied: false };
+			const pending = pendingResets.get(form) ?? {
+				count: 0,
+				applied: false,
+				mutated: false,
+			};
 
 			pending.count++;
 			pendingResets.set(form, pending);
@@ -331,12 +357,12 @@ export function createGlobalFormsObserver(options?: {
 							options?.batchResetUpdates ?? ((run: () => void) => run());
 
 						batch(() => {
-							for (const [callback, update] of updates) {
+							callEach(updates, ([callback, update]) => {
 								// Skip the update if its callback has been removed since
 								if (resetListeners.has(callback)) {
 									update();
 								}
-							}
+							});
 						});
 					}
 				} finally {
@@ -348,20 +374,18 @@ export function createGlobalFormsObserver(options?: {
 				}
 			});
 
-			for (const callback of resetListeners) {
+			// Let every callback prepare its update, even if an earlier one throws
+			callEach(resetListeners, (callback) => {
 				const update = callback({ target: form });
 
 				if (update) {
 					updates.push([callback, update]);
 				}
-			}
+			});
 		}
 	}
 
-	function notifyReset(
-		form: HTMLFormElement,
-		pending: { count: number; applied: boolean },
-	) {
+	function notifyReset(form: HTMLFormElement, pending: PendingReset) {
 		// Notify once, after the updates of every pending reset of this form,
 		// so listeners never read a form that a later reset has not caught up with
 		if (pending.count > 0) {
@@ -371,6 +395,13 @@ export function createGlobalFormsObserver(options?: {
 		pendingResets.delete(form);
 
 		if (!pending.applied) {
+			// Every reset was canceled, so report the mutations held back meanwhile
+			if (pending.mutated) {
+				formListeners.forEach((callback) => {
+					callback({ type: 'mutation', target: form });
+				});
+			}
+
 			return;
 		}
 
@@ -500,6 +531,16 @@ export function createGlobalFormsObserver(options?: {
 		}
 
 		for (const target of seenForms) {
+			const pending = pendingResets.get(target);
+
+			// Reset updates may still be catching up with the form, e.g. one
+			// fieldset is rebuilt while another waits for a later reset. Report
+			// the mutation together with the pending resets instead.
+			if (pending) {
+				pending.mutated = true;
+				continue;
+			}
+
 			formListeners.forEach((callback) => {
 				callback({ type: 'mutation', target });
 			});

@@ -533,16 +533,17 @@ describe('createGlobalFormsObserver', () => {
 		window.addEventListener('error', ignoreError);
 		ctx.onTestFinished(() => window.removeEventListener('error', ignoreError));
 		ctx.onTestFinished(observer.onFormUpdate(formListener));
-		ctx.onTestFinished(observer.onFormReset(() => update));
 		ctx.onTestFinished(() => {
 			observer.dispose();
 			form.remove();
 		});
 
-		// A callback throws while the reset event is dispatched
+		// A callback throws while the reset event is dispatched. The callbacks
+		// after it still prepare their updates.
 		const removeThrowingCallback = observer.onFormReset(() => {
 			throw error;
 		});
+		const removeCallback = observer.onFormReset(() => update);
 		form.reset();
 		await settle();
 		expect(update).toBeCalledTimes(1);
@@ -550,18 +551,61 @@ describe('createGlobalFormsObserver', () => {
 
 		// Later resets of the same form are still reported
 		removeThrowingCallback();
+		removeCallback();
 		form.reset();
 		await settle();
 		expect(formListener).toBeCalledTimes(2);
 
-		// An update throws once the reset is done
+		// An update throws once the reset is done. The updates after it still run.
 		const removeThrowingUpdate = observer.onFormReset(() => () => {
 			throw error;
 		});
+		ctx.onTestFinished(observer.onFormReset(() => update));
 		form.reset();
 		await settle();
+		expect(update).toBeCalledTimes(2);
 		expect(formListener).toBeCalledTimes(3);
 		removeThrowingUpdate();
+	});
+
+	it('holds back form mutation notifications while a reset is pending', async (ctx) => {
+		const observer = createGlobalFormsObserver();
+		const form = document.createElement('form');
+		document.body.append(form);
+
+		const formListener = vi.fn();
+		const fieldListener = vi.fn();
+		const cancelReset = (event: Event) => event.preventDefault();
+		const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+		ctx.onTestFinished(observer.onFormUpdate(formListener));
+		ctx.onTestFinished(observer.onFieldUpdate(fieldListener));
+		ctx.onTestFinished(() => {
+			form.removeEventListener('reset', cancelReset);
+			observer.dispose();
+			form.remove();
+		});
+
+		// The reset notification covers a mutation made before it
+		form.reset();
+		const first = document.createElement('input');
+		form.append(first);
+		await Promise.resolve();
+		expect(fieldListener).toBeCalledWith({ type: 'mutation', target: first });
+		expect(formListener).not.toBeCalled();
+		await settle();
+		expect(formListener.mock.calls).toEqual([
+			[{ type: 'reset', target: form }],
+		]);
+
+		// The mutation is still reported if the reset is canceled
+		formListener.mockClear();
+		form.addEventListener('reset', cancelReset, { once: true });
+		form.reset();
+		form.append(document.createElement('input'));
+		await settle();
+		expect(formListener.mock.calls).toEqual([
+			[{ type: 'mutation', target: form }],
+		]);
 	});
 
 	it('skips the update of a reset callback removed before the reset is done', async (ctx) => {
