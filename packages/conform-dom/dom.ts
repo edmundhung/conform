@@ -243,10 +243,49 @@ type InternalUpdateEvent = {
 
 type InternalCallback = (event: InternalUpdateEvent) => void;
 
-export function createGlobalFormsObserver() {
+type ResetCallback = (event: {
+	target: HTMLFormElement;
+}) => (() => void) | void;
+
+type PendingReset = {
+	count: number;
+	applied: boolean;
+	mutated: boolean;
+};
+
+/**
+ * Calls every function even if some throw, then rethrows the first error.
+ */
+function callEach<T>(items: Iterable<T>, fn: (item: T) => void): void {
+	let failure: { error: unknown } | null = null;
+
+	for (const item of items) {
+		try {
+			fn(item);
+		} catch (error) {
+			failure ??= { error };
+		}
+	}
+
+	if (failure) {
+		throw failure.error;
+	}
+}
+
+export function createGlobalFormsObserver(options?: {
+	/**
+	 * Runs the updates returned by reset callbacks together, e.g. with React's
+	 * flushSync, so form and field listeners read the form after all of them.
+	 */
+	batchResetUpdates?: (updates: () => void) => void;
+}) {
 	const inputListeners = new Set<InputCallback>();
 	const formListeners = new Set<FormCallback>();
 	const internalListeners = new Set<InternalCallback>();
+	const resetListeners = new Set<ResetCallback>();
+	// Resets dispatched but not yet handled, per form, whether any of them was
+	// not canceled, and whether a mutation notification is waiting for them
+	const pendingResets = new Map<HTMLFormElement, PendingReset>();
 
 	let cleanup: (() => void) | null = null;
 
@@ -261,13 +300,14 @@ export function createGlobalFormsObserver() {
 		});
 
 		document.addEventListener('input', handleInput);
-		document.addEventListener('reset', handleReset);
+		// Capturing on the window sees the reset even if another listener stops it
+		window.addEventListener('reset', handleReset, true);
 		document.addEventListener(CONFORM_INTERNAL_EVENT, handleInternal, true);
 		document.addEventListener('submit', handleSubmit, true);
 
 		return () => {
 			document.removeEventListener('input', handleInput);
-			document.removeEventListener('reset', handleReset);
+			window.removeEventListener('reset', handleReset, true);
 			document.removeEventListener(
 				CONFORM_INTERNAL_EVENT,
 				handleInternal,
@@ -296,19 +336,84 @@ export function createGlobalFormsObserver() {
 		const form = event.target;
 
 		if (form instanceof HTMLFormElement) {
-			// Reset event is fired before the form is reset, so we need to wait for the next tick
+			const updates: Array<[ResetCallback, () => void]> = [];
+			const pending = pendingResets.get(form) ?? {
+				count: 0,
+				applied: false,
+				mutated: false,
+			};
+
+			pending.count++;
+			pendingResets.set(form, pending);
+
+			// Reset event is fired before the form is reset, so we need to wait for the next tick.
+			// The timer is set first so a throwing callback can't leave the reset pending.
 			setTimeout(() => {
-				formListeners.forEach((callback) => {
-					callback({ type: 'reset', target: form });
-				});
-				for (const target of form.elements) {
-					if (isFieldElement(target)) {
-						inputListeners.forEach((callback) => {
-							callback({ type: 'reset', target });
+				pending.count--;
+
+				try {
+					if (!event.defaultPrevented && updates.length > 0) {
+						const batch =
+							options?.batchResetUpdates ?? ((run: () => void) => run());
+
+						batch(() => {
+							callEach(updates, ([callback, update]) => {
+								// Skip the update if its callback has been removed since
+								if (resetListeners.has(callback)) {
+									update();
+								}
+							});
 						});
 					}
+				} finally {
+					if (!event.defaultPrevented) {
+						pending.applied = true;
+					}
+
+					notifyReset(form, pending);
 				}
 			});
+
+			// Let every callback prepare its update, even if an earlier one throws
+			callEach(resetListeners, (callback) => {
+				const update = callback({ target: form });
+
+				if (update) {
+					updates.push([callback, update]);
+				}
+			});
+		}
+	}
+
+	function notifyReset(form: HTMLFormElement, pending: PendingReset) {
+		// Notify once, after the updates of every pending reset of this form,
+		// so listeners never read a form that a later reset has not caught up with
+		if (pending.count > 0) {
+			return;
+		}
+
+		pendingResets.delete(form);
+
+		// Report the mutations held back meanwhile
+		if (pending.mutated) {
+			formListeners.forEach((callback) => {
+				callback({ type: 'mutation', target: form });
+			});
+		}
+
+		if (!pending.applied) {
+			return;
+		}
+
+		formListeners.forEach((callback) => {
+			callback({ type: 'reset', target: form });
+		});
+		for (const target of form.elements) {
+			if (isFieldElement(target)) {
+				inputListeners.forEach((callback) => {
+					callback({ type: 'reset', target });
+				});
+			}
 		}
 	}
 
@@ -426,6 +531,16 @@ export function createGlobalFormsObserver() {
 		}
 
 		for (const target of seenForms) {
+			const pending = pendingResets.get(target);
+
+			// Reset updates may still be catching up with the form, e.g. one
+			// fieldset is rebuilt while another waits for a later reset. Report
+			// the mutation once the pending resets are done instead.
+			if (pending) {
+				pending.mutated = true;
+				continue;
+			}
+
 			formListeners.forEach((callback) => {
 				callback({ type: 'mutation', target });
 			});
@@ -459,12 +574,25 @@ export function createGlobalFormsObserver() {
 				internalListeners.delete(callback);
 			};
 		},
+		/**
+		 * Calls the callback while a reset event is dispatched, before the browser
+		 * resets the form. The update it returns runs once the reset is done and
+		 * was not canceled, before form and field listeners are notified.
+		 */
+		onFormReset(callback: ResetCallback) {
+			cleanup = cleanup ?? initialize();
+			resetListeners.add(callback);
+			return () => {
+				resetListeners.delete(callback);
+			};
+		},
 		dispose() {
 			cleanup?.();
 			cleanup = null;
 			inputListeners.clear();
 			formListeners.clear();
 			internalListeners.clear();
+			resetListeners.clear();
 		},
 	};
 }
