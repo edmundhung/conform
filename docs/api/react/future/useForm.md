@@ -19,7 +19,7 @@ When a schema is provided:
 
 - Conform runs schema validation before `onValidate`
 - `onValidate` can still add or replace validation errors
-- `ctx.schemaValue` contains the parsed schema value when validation succeeds
+- `ctx.schemaValue` contains the parsed schema value when validation succeeds, and is `undefined` when it fails
 - `schemaOptions` is forwarded to the configured schema validator
 
 The exported `useForm` function accepts Standard Schema compatible libraries. Use [configureForms](./configureForms.md) to support other schema types.
@@ -289,7 +289,8 @@ const schema = z.object({
 
 const { form } = useForm(schema, {
   onValidate({ schemaValue, error }) {
-    if (error.fieldErrors.email) {
+    // `schemaValue` is undefined when the schema validation fails
+    if (!schemaValue) {
       return error;
     }
 

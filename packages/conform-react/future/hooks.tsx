@@ -527,7 +527,7 @@ export function useConform<
 									formElement,
 									submitter: submitEvent.submitter,
 									formData,
-									schemaValue: undefined as SchemaValue,
+									schemaValue: undefined,
 								})
 							: { error: null };
 
