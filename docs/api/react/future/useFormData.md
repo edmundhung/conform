@@ -35,7 +35,7 @@ A function that derives a value from the current form data. It receives:
 - The current form data, which may be:
   - a `URLSearchParams` object if the `acceptFiles` option is not set or `false`
   - a `FormData` object if `acceptFiles: true`
-- The previously returned value (or undefined on first render)
+- The previously returned value (or `undefined` the first time it runs for the current form or `acceptFiles` setting)
 
 The selector is only called when the form element is available. If the form is not available (e.g., on SSR or initial client render), the hook returns `undefined` without calling the selector.
 
