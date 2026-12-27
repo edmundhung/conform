@@ -332,6 +332,39 @@ describe('createGlobalFormsObserver', () => {
 		});
 	});
 
+	it('batches input notifications for one form without delaying field updates', (ctx) => {
+		const observer = createGlobalFormsObserver();
+		const form = document.createElement('form');
+		const other = document.createElement('form');
+		const input = document.createElement('input');
+		const sibling = document.createElement('input');
+		form.append(input);
+		other.append(sibling);
+		document.body.append(form, other);
+		ctx.onTestFinished(() => {
+			observer.dispose();
+			form.remove();
+			other.remove();
+		});
+
+		const forms: HTMLFormElement[] = [];
+		const fieldListener = vi.fn();
+		observer.onFormUpdate(({ target }) => forms.push(target));
+		observer.onFieldUpdate(fieldListener);
+
+		observer.batchInputs(form, () => {
+			change(input, 'first');
+			observer.batchInputs(form, () => change(input, 'second'));
+			change(sibling, 'other');
+			expect(fieldListener).toHaveBeenCalledTimes(3);
+			expect(forms).toEqual([other]);
+		});
+		expect(forms).toEqual([other, form]);
+
+		observer.batchInputs(form, () => change(input, 'second'));
+		expect(forms).toEqual([other, form]);
+	});
+
 	it('listens to reset event', async (ctx) => {
 		const observer = createGlobalFormsObserver();
 		const form = document.createElement('form');

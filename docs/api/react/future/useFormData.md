@@ -37,6 +37,10 @@ A function that derives a value from the current form data. It receives:
   - a `FormData` object if `acceptFiles: true`
 - The previously returned value (or undefined on first render)
 
+Keep the selector pure: derive a result without modifying either argument or causing side effects. Selectors can share the same `URLSearchParams` or `FormData` for an update. If you need to change the parameters, make a copy first with `new URLSearchParams(formData)` when `acceptFiles` is `false`.
+
+When Conform applies several field values in one update, the selector sees the completed values rather than each intermediate change. Individual fields still fire their own `input` and `change` events.
+
 The selector is only called when the form element is available. If the form is not available (e.g., on SSR or initial client render), the hook returns `undefined` without calling the selector.
 
 The hook will re-run the selector whenever the form changes, and trigger a re-render only if the returned value is not deeply equal to the previous one.

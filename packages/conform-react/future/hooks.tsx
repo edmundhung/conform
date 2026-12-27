@@ -71,7 +71,9 @@ import { flushSync } from 'react-dom';
 // See: https://nextjs.org/docs/messages/next-prerender-current-time-client
 export const INITIAL_KEY = 'INITIAL_KEY';
 
-export const GlobalFormsObserverContext = createContext(
+export const GlobalFormsObserverContext: React.Context<
+	ReturnType<typeof createGlobalFormsObserver>
+> = createContext(
 	createGlobalFormsObserver({
 		// Render every control reset by the same native reset in one go, before
 		// form data subscribers read the form
@@ -207,6 +209,7 @@ export function useConform<
 	(event: React.FormEvent<HTMLFormElement>) => void,
 ] {
 	const { lastResult } = options;
+	const observer = useContext(GlobalFormsObserverContext);
 	const [state, setState] = useState<
 		FormState<ErrorShape, FormCustomState<CustomStateHandlers>>
 	>(() => {
@@ -442,7 +445,8 @@ export function useConform<
 	}, [formRef, state.resetKey, state.defaultValue, optionsRef]);
 
 	useSafeLayoutEffect(() => {
-		if (state.targetValue) {
+		const targetValue = state.targetValue;
+		if (targetValue) {
 			const formElement = getFormElement(formRef);
 
 			if (!formElement) {
@@ -451,15 +455,13 @@ export function useConform<
 				return;
 			}
 
-			updateFormValue(
-				formElement,
-				state.targetValue,
-				optionsRef.current.serialize,
-			);
+			observer.batchInputs(formElement, () => {
+				updateFormValue(formElement, targetValue, optionsRef.current.serialize);
+			});
 		}
 
 		pendingValueRef.current = undefined;
-	}, [formRef, state.targetValue, optionsRef]);
+	}, [formRef, state.targetValue, optionsRef, observer]);
 
 	const handleSubmit = useCallback(
 		(event: React.FormEvent<HTMLFormElement>) => {
@@ -1098,6 +1100,28 @@ export function useControl(options: ControlOptions = {}): Control<any> {
 	};
 }
 
+function readFormData(
+	update: {
+		target: HTMLFormElement;
+		submitter?: HTMLElement | null;
+		formData?: FormData;
+		params?: URLSearchParams;
+	},
+	acceptFiles = false,
+): FormData | URLSearchParams {
+	const data = (update.formData ??= getFormData(
+		update.target,
+		update.submitter,
+	));
+	if (acceptFiles) {
+		return data;
+	}
+
+	return (update.params ??= new URLSearchParams(
+		Array.from(data, ([key, value]) => [key, value.toString()]),
+	));
+}
+
 /**
  * A React hook that lets you subscribe to the current `FormData` of a form and derive a custom value from it.
  * The selector runs whenever the form's structure or data changes, and the hook re-renders only when the result is deeply different.
@@ -1168,33 +1192,18 @@ export function useFormData<Value>(
 				const formElement = getFormElement(formRef);
 
 				if (formElement) {
-					const formData = getFormData(formElement);
-					formDataRef.current = options?.acceptFiles
-						? formData
-						: new URLSearchParams(
-								Array.from(formData).map(([key, value]) => [
-									key,
-									value.toString(),
-								]),
-							);
+					formDataRef.current = readFormData(
+						{ target: formElement },
+						options?.acceptFiles,
+					);
 				}
 
-				const unsubscribe = observer.onFormUpdate((event) => {
+				return observer.onFormUpdate((event) => {
 					if (event.target === getFormElement(formRef)) {
-						const formData = getFormData(event.target, event.submitter);
-						formDataRef.current = options?.acceptFiles
-							? formData
-							: new URLSearchParams(
-									Array.from(formData).map(([key, value]) => [
-										key,
-										value.toString(),
-									]),
-								);
+						formDataRef.current = readFormData(event, options?.acceptFiles);
 						callback();
 					}
 				});
-
-				return unsubscribe;
 			},
 			[observer, formRef, options?.acceptFiles],
 		),

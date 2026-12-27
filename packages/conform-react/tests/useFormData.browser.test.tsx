@@ -2,7 +2,11 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { userEvent } from 'vitest/browser';
-import { useControl, useFormData } from '@conform-to/react/future';
+import {
+	useControl,
+	useForm as useFutureForm,
+	useFormData,
+} from '@conform-to/react/future';
 import { useForm } from '@conform-to/react';
 import { useRef, useState } from 'react';
 import { parse } from '@conform-to/dom';
@@ -93,6 +97,98 @@ describe('future export: useFormData', () => {
 			</>
 		);
 	}
+
+	it('reads the form once per update across subscribers with and without files', async () => {
+		const first = vi.fn((data: URLSearchParams) => data.get('title'));
+		const second = vi.fn((data: URLSearchParams) => data.get('action'));
+
+		function Result() {
+			const title = useFormData('example', first);
+			const action = useFormData('example', second);
+			const hasFile = useFormData(
+				'example',
+				(data) => data.get('file') instanceof File,
+				{ acceptFiles: true },
+			);
+
+			return (
+				<output>
+					{title}:{action}:{hasFile ? 'file' : ''}
+				</output>
+			);
+		}
+
+		const screen = await render(
+			<form
+				id="example"
+				data-testid="form"
+				onSubmit={(event) => event.preventDefault()}
+			>
+				<textarea name="title" aria-label="Title" />
+				<input type="file" name="file" />
+				<button name="action" value="save">
+					Save
+				</button>
+				<Result />
+			</form>,
+		);
+		const output = screen.getByRole('status');
+		const input = screen.getByLabelText('Title');
+		const read = vi.fn();
+		screen.getByTestId('form').element().addEventListener('formdata', read);
+
+		await userEvent.type(input, 'ab');
+		await expect.element(output).toHaveTextContent('ab::file');
+		expect(read).toHaveBeenCalledTimes(2);
+		expect(first.mock.lastCall?.[0]).toBe(second.mock.lastCall?.[0]);
+
+		await userEvent.click(screen.getByText('Save'));
+		await expect.element(output).toHaveTextContent('ab:save:file');
+		expect(read).toHaveBeenCalledTimes(3);
+	});
+
+	it('reads the completed update instead of each intermediate field value', async () => {
+		function Example() {
+			const { form, intent } = useFutureForm({
+				onValidate: () => ({ error: null }),
+			});
+			const result = useFormData(
+				form.id,
+				(data) => `${data.get('first')}:${data.get('last')}`,
+			);
+
+			return (
+				<form {...form.props} data-testid="form">
+					<textarea name="first" />
+					<textarea name="last" />
+					<output>{result}</output>
+					<button
+						type="button"
+						onClick={() =>
+							intent.update({ value: { first: 'Ada', last: 'Lovelace' } })
+						}
+					>
+						Update
+					</button>
+				</form>
+			);
+		}
+
+		const screen = await render(<Example />);
+		const form = screen.getByTestId('form').element() as HTMLFormElement;
+		const reads: string[] = [];
+		form.addEventListener('formdata', ({ formData }) => {
+			reads.push(`${formData.get('first')}:${formData.get('last')}`);
+		});
+
+		await userEvent.click(screen.getByText('Update'));
+		await expect
+			.element(screen.getByRole('status'))
+			.toHaveTextContent('Ada:Lovelace');
+		expect(reads.filter((value) => value.startsWith('Ada:'))).toEqual([
+			'Ada:Lovelace',
+		]);
+	});
 
 	it('syncs the form value on mount', async () => {
 		const selector = vi.fn(

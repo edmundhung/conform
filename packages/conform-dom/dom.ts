@@ -231,11 +231,13 @@ type InputCallback = (event: {
 	target: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 }) => void;
 
-type FormCallback = (event: {
+type FormUpdateEvent = {
 	type: 'submit' | 'input' | 'reset' | 'mutation';
 	target: HTMLFormElement;
-	submitter?: HTMLInputElement | HTMLButtonElement | null;
-}) => void;
+	submitter?: Submitter | null;
+};
+
+type FormCallback = (event: FormUpdateEvent) => void;
 
 type InternalUpdateEvent = {
 	target: HTMLFormElement;
@@ -283,6 +285,7 @@ export function createGlobalFormsObserver(options?: {
 	const formListeners = new Set<FormCallback>();
 	const internalListeners = new Set<InternalCallback>();
 	const resetListeners = new Set<ResetCallback>();
+	const pendingInputs = new Map<HTMLFormElement, boolean>();
 	// Resets dispatched but not yet handled, per form, whether any of them was
 	// not canceled, and whether a mutation notification is waiting for them
 	const pendingResets = new Map<HTMLFormElement, PendingReset>();
@@ -318,16 +321,20 @@ export function createGlobalFormsObserver(options?: {
 		};
 	}
 
+	function notifyForm(event: FormUpdateEvent) {
+		formListeners.forEach((callback) => callback(event));
+	}
+
 	function handleInput(event: Event) {
 		const target = event.target;
 
 		if (isFieldElement(target)) {
 			inputListeners.forEach((callback) => callback({ type: 'input', target }));
 			const form = target.form;
-			if (form) {
-				formListeners.forEach((callback) =>
-					callback({ type: 'input', target: form }),
-				);
+			if (form && pendingInputs.has(form)) {
+				pendingInputs.set(form, true);
+			} else if (form) {
+				notifyForm({ type: 'input', target: form });
 			}
 		}
 	}
@@ -398,14 +405,16 @@ export function createGlobalFormsObserver(options?: {
 
 		// Report the mutations held back meanwhile, then the reset
 		if (pending.mutated) {
+			const event: FormUpdateEvent = { type: 'mutation', target: form };
 			for (const callback of formListeners) {
-				notifications.push(() => callback({ type: 'mutation', target: form }));
+				notifications.push(() => callback(event));
 			}
 		}
 
 		if (pending.applied) {
+			const event: FormUpdateEvent = { type: 'reset', target: form };
 			for (const callback of formListeners) {
-				notifications.push(() => callback({ type: 'reset', target: form }));
+				notifications.push(() => callback(event));
 			}
 			for (const target of form.elements) {
 				if (isFieldElement(target)) {
@@ -424,9 +433,7 @@ export function createGlobalFormsObserver(options?: {
 		const target = event.target;
 		const submitter = event.submitter as HTMLInputElement | HTMLButtonElement;
 		if (target instanceof HTMLFormElement) {
-			formListeners.forEach((callback) =>
-				callback({ type: 'submit', target, submitter }),
-			);
+			notifyForm({ type: 'submit', target, submitter });
 		}
 	}
 
@@ -544,9 +551,7 @@ export function createGlobalFormsObserver(options?: {
 				continue;
 			}
 
-			formListeners.forEach((callback) => {
-				callback({ type: 'mutation', target });
-			});
+			notifyForm({ type: 'mutation', target });
 		}
 		for (const target of seenInputs) {
 			inputListeners.forEach((callback) => {
@@ -556,6 +561,22 @@ export function createGlobalFormsObserver(options?: {
 	}
 
 	return {
+		batchInputs(form: HTMLFormElement, update: () => void) {
+			if (!formListeners.size || pendingInputs.has(form)) {
+				return update();
+			}
+
+			pendingInputs.set(form, false);
+			try {
+				update();
+			} finally {
+				const changed = pendingInputs.get(form);
+				pendingInputs.delete(form);
+				if (changed) {
+					notifyForm({ type: 'input', target: form });
+				}
+			}
+		},
 		onFieldUpdate(callback: InputCallback) {
 			cleanup = cleanup ?? initialize();
 			inputListeners.add(callback);
