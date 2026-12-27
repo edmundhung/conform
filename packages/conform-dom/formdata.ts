@@ -973,7 +973,8 @@ export function report<ErrorShape>(
 		error = normalizeFormError(options.error);
 	}
 
-	const targetValue =
+	let payload = submission.payload;
+	let targetValue =
 		typeof options.targetValue === 'undefined' ||
 		(submission.payload === options.targetValue && !options.reset)
 			? undefined
@@ -985,20 +986,21 @@ export function report<ErrorShape>(
 		for (const name of options.hideFields) {
 			const path = parsePath(name);
 
-			setPathValue(submission.payload, path, undefined, { mutate: true });
+			// Hide the field in a copy, so the caller's submission and target value are unchanged
+			payload = setPathValue(payload, path, undefined);
 			if (targetValue) {
-				setPathValue(targetValue, path, undefined, { mutate: true });
+				targetValue = setPathValue(targetValue, path, undefined);
 			}
 		}
 	}
 
+	if (!options.keepFiles) {
+		payload = stripFiles(payload);
+	}
+
 	return {
-		submission: options.keepFiles
-			? submission
-			: {
-					...submission,
-					payload: stripFiles(submission.payload),
-				},
+		submission:
+			payload === submission.payload ? submission : { ...submission, payload },
 		reset: options.reset,
 		targetValue,
 		error,

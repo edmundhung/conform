@@ -1455,6 +1455,39 @@ describe('report', () => {
 			reset: undefined,
 			error: undefined,
 		});
+
+		// The submission and target value passed in are left unchanged
+		const submission3 = {
+			payload: {
+				name: 'John',
+				account: { email: 'john@example.com', password: 'secret123' },
+			},
+			fields: ['name', 'account.email', 'account.password'],
+			intent: null,
+		};
+		const targetValue = {
+			name: 'Jane',
+			account: { email: 'jane@example.com', password: 'newsecret' },
+		};
+
+		for (const keepFiles of [false, true]) {
+			const resultWithoutMutation = report(submission3, {
+				keepFiles,
+				hideFields: ['account.password'],
+				targetValue,
+			});
+
+			expect(resultWithoutMutation.submission.payload).toEqual({
+				name: 'John',
+				account: { email: 'john@example.com', password: undefined },
+			});
+			expect(resultWithoutMutation.targetValue).toEqual({
+				name: 'Jane',
+				account: { email: 'jane@example.com', password: undefined },
+			});
+			expect(submission3.payload.account.password).toBe('secret123');
+			expect(targetValue.account.password).toBe('newsecret');
+		}
 	});
 
 	it('supports standard schema issues', () => {
