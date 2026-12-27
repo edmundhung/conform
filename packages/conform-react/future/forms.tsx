@@ -476,14 +476,14 @@ export function configureForms<
 					return validateResult.syncResult ?? validateResult.asyncResult;
 				}
 
-				return (
-					options.onValidate?.(ctx as any) ?? {
-						// To avoid conform falling back to server validation,
-						// if neither schema nor validation handler is provided,
-						// we just treat it as a valid client submission
-						error: null,
-					}
-				);
+				if (!options.onValidate) {
+					// To avoid conform falling back to server validation,
+					// if neither schema nor validation handler is provided,
+					// we just treat it as a valid client submission
+					return { error: null };
+				}
+
+				return options.onValidate(ctx as any);
 			},
 		});
 		const intent = useIntent<FormShape, GlobalIntentHandlers>(formId);
