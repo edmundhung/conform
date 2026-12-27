@@ -37,7 +37,7 @@ A function that derives a value from the current form data. It receives:
   - a `FormData` object if `acceptFiles: true`
 - The previously returned value (or `undefined` the first time it runs for the current form or `acceptFiles` setting)
 
-The selector is only called when the form element is available. If the form is not available (e.g., on SSR or initial client render), the hook returns `undefined` without calling the selector.
+The selector is only called when the form element is available. If the form is not available (e.g., on SSR or initial client render), the hook returns `fallback` (or `undefined` if not provided) without calling the selector.
 
 The hook will re-run the selector whenever the form changes, and trigger a re-render only if the returned value is not deeply equal to the previous one.
 

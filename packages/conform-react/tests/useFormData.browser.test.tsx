@@ -644,6 +644,49 @@ describe('future export: useFormData', () => {
 		await expect.element(output).toHaveTextContent('no form');
 	});
 
+	it('returns the fallback when the form is removed', async () => {
+		function Name() {
+			const name = useFormData(
+				'example',
+				(formData) => formData.get('name') ?? '',
+				{ fallback: 'no form' },
+			);
+
+			return <output>{name}</output>;
+		}
+
+		function Example() {
+			const [showForm, setShowForm] = useState(true);
+
+			return (
+				<>
+					{showForm ? (
+						<form id="example">
+							<input name="name" defaultValue="Alice" />
+						</form>
+					) : null}
+					<button type="button" onClick={() => setShowForm(false)}>
+						Remove form
+					</button>
+				</>
+			);
+		}
+
+		// Removing the form doesn't re-render the component that reads it
+		const screen = await render(
+			<>
+				<Example />
+				<Name />
+			</>,
+		);
+		const output = screen.getByRole('status');
+
+		await expect.element(output).toHaveTextContent('Alice');
+
+		await userEvent.click(screen.getByRole('button', { name: 'Remove form' }));
+		await expect.element(output).toHaveTextContent('no form');
+	});
+
 	it('selects from the new form when the form ID changes', async () => {
 		const results: string[] = [];
 		const selector = vi.fn(

@@ -1160,6 +1160,12 @@ export function useFormData<Value>(
 							event.submitter,
 						);
 						callback();
+					} else if (event.target === snapshotRef.current?.form) {
+						// The form the data came from is no longer the current form,
+						// e.g. it was removed. Drop the data so getSnapshot returns
+						// the fallback or reads the current form instead.
+						snapshotRef.current = null;
+						callback();
 					}
 				});
 
