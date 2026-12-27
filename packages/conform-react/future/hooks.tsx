@@ -1075,6 +1075,33 @@ export function useControl(options: ControlOptions = {}): Control<any> {
 	};
 }
 
+// The observer passes one event object to every listener of an update, so
+// subscribers to the same update can share a single read of the form
+const formDataCache = new WeakMap<
+	object,
+	{ formData: FormData; params?: URLSearchParams }
+>();
+
+function readFormData(
+	update: { target: HTMLFormElement; submitter?: HTMLElement | null },
+	acceptFiles = false,
+): FormData | URLSearchParams {
+	let cache = formDataCache.get(update);
+
+	if (!cache) {
+		cache = { formData: getFormData(update.target, update.submitter) };
+		formDataCache.set(update, cache);
+	}
+
+	if (acceptFiles) {
+		return cache.formData;
+	}
+
+	return (cache.params ??= new URLSearchParams(
+		Array.from(cache.formData, ([key, value]) => [key, value.toString()]),
+	));
+}
+
 /**
  * A React hook that lets you subscribe to the current `FormData` of a form and derive a custom value from it.
  * The selector runs whenever the form's structure or data changes, and the hook re-renders only when the result is deeply different.
@@ -1144,28 +1171,15 @@ export function useFormData<Value>(
 				const formElement = getFormElement(formRef);
 
 				if (formElement) {
-					const formData = getFormData(formElement);
-					formDataRef.current = options?.acceptFiles
-						? formData
-						: new URLSearchParams(
-								Array.from(formData).map(([key, value]) => [
-									key,
-									value.toString(),
-								]),
-							);
+					formDataRef.current = readFormData(
+						{ target: formElement },
+						options?.acceptFiles,
+					);
 				}
 
 				const unsubscribe = observer.onFormUpdate((event) => {
 					if (event.target === getFormElement(formRef)) {
-						const formData = getFormData(event.target, event.submitter);
-						formDataRef.current = options?.acceptFiles
-							? formData
-							: new URLSearchParams(
-									Array.from(formData).map(([key, value]) => [
-										key,
-										value.toString(),
-									]),
-								);
+						formDataRef.current = readFormData(event, options?.acceptFiles);
 						callback();
 					}
 				});

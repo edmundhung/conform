@@ -231,11 +231,17 @@ type InputCallback = (event: {
 	target: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 }) => void;
 
-type FormCallback = (event: {
+type FormUpdateEvent = {
 	type: 'submit' | 'input' | 'reset' | 'mutation';
 	target: HTMLFormElement;
 	submitter?: HTMLInputElement | HTMLButtonElement | null;
-}) => void;
+};
+
+/**
+ * Every listener receives the same event object for an update, so work
+ * derived from it, e.g. reading the form data, can be shared between them.
+ */
+type FormCallback = (event: FormUpdateEvent) => void;
 
 type InternalUpdateEvent = {
 	target: HTMLFormElement;
@@ -318,6 +324,10 @@ export function createGlobalFormsObserver(options?: {
 		};
 	}
 
+	function notifyForm(event: FormUpdateEvent) {
+		formListeners.forEach((callback) => callback(event));
+	}
+
 	function handleInput(event: Event) {
 		const target = event.target;
 
@@ -325,9 +335,7 @@ export function createGlobalFormsObserver(options?: {
 			inputListeners.forEach((callback) => callback({ type: 'input', target }));
 			const form = target.form;
 			if (form) {
-				formListeners.forEach((callback) =>
-					callback({ type: 'input', target: form }),
-				);
+				notifyForm({ type: 'input', target: form });
 			}
 		}
 	}
@@ -398,14 +406,16 @@ export function createGlobalFormsObserver(options?: {
 
 		// Report the mutations held back meanwhile, then the reset
 		if (pending.mutated) {
+			const event: FormUpdateEvent = { type: 'mutation', target: form };
 			for (const callback of formListeners) {
-				notifications.push(() => callback({ type: 'mutation', target: form }));
+				notifications.push(() => callback(event));
 			}
 		}
 
 		if (pending.applied) {
+			const event: FormUpdateEvent = { type: 'reset', target: form };
 			for (const callback of formListeners) {
-				notifications.push(() => callback({ type: 'reset', target: form }));
+				notifications.push(() => callback(event));
 			}
 			for (const target of form.elements) {
 				if (isFieldElement(target)) {
@@ -424,9 +434,7 @@ export function createGlobalFormsObserver(options?: {
 		const target = event.target;
 		const submitter = event.submitter as HTMLInputElement | HTMLButtonElement;
 		if (target instanceof HTMLFormElement) {
-			formListeners.forEach((callback) =>
-				callback({ type: 'submit', target, submitter }),
-			);
+			notifyForm({ type: 'submit', target, submitter });
 		}
 	}
 
@@ -544,9 +552,7 @@ export function createGlobalFormsObserver(options?: {
 				continue;
 			}
 
-			formListeners.forEach((callback) => {
-				callback({ type: 'mutation', target });
-			});
+			notifyForm({ type: 'mutation', target });
 		}
 		for (const target of seenInputs) {
 			inputListeners.forEach((callback) => {

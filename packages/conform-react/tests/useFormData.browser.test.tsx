@@ -94,6 +94,55 @@ describe('future export: useFormData', () => {
 		);
 	}
 
+	it('reads the form once per update across subscribers with and without files', async () => {
+		const first = vi.fn((data: URLSearchParams) => data.get('title'));
+		const second = vi.fn((data: URLSearchParams) => data.get('action'));
+
+		function Result() {
+			const title = useFormData('example', first);
+			const action = useFormData('example', second);
+			const hasFile = useFormData(
+				'example',
+				(data) => data.get('file') instanceof File,
+				{ acceptFiles: true },
+			);
+
+			return (
+				<output>
+					{title}:{action}:{hasFile ? 'file' : ''}
+				</output>
+			);
+		}
+
+		const screen = await render(
+			<form
+				id="example"
+				data-testid="form"
+				onSubmit={(event) => event.preventDefault()}
+			>
+				<textarea name="title" aria-label="Title" />
+				<input type="file" name="file" />
+				<button name="action" value="save">
+					Save
+				</button>
+				<Result />
+			</form>,
+		);
+		const output = screen.getByRole('status');
+		const input = screen.getByLabelText('Title');
+		const read = vi.fn();
+		screen.getByTestId('form').element().addEventListener('formdata', read);
+
+		await userEvent.type(input, 'ab');
+		await expect.element(output).toHaveTextContent('ab::file');
+		expect(read).toHaveBeenCalledTimes(2);
+		expect(first.mock.lastCall?.[0]).toBe(second.mock.lastCall?.[0]);
+
+		await userEvent.click(screen.getByText('Save'));
+		await expect.element(output).toHaveTextContent('ab:save:file');
+		expect(read).toHaveBeenCalledTimes(3);
+	});
+
 	it('syncs the form value on mount', async () => {
 		const selector = vi.fn(
 			(formData: FormData | URLSearchParams) => formData.get('example') ?? '',

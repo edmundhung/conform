@@ -21,7 +21,7 @@ To detect form updates, the hook listens to:
 
 ## Parameters
 
-### `fromRef?: FormRef`
+### `formRef: FormRef`
 
 A reference to the form to observe. You can pass either:
 
@@ -38,6 +38,8 @@ A function that derives a value from the current form data. It receives:
 - The previously returned value (or undefined on first render)
 
 The selector is only called when the form element is available. If the form is not available (e.g., on SSR or initial client render), the hook returns `undefined` without calling the selector.
+
+Keep the selector pure: derive a result without modifying the form data or causing side effects. Selectors observing the same form can receive the same `URLSearchParams` or `FormData` object for an update. If you need to modify the data, make a copy first, e.g. `new URLSearchParams(formData)`.
 
 The hook will re-run the selector whenever the form changes, and trigger a re-render only if the returned value is not deeply equal to the previous one.
 
