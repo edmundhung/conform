@@ -392,12 +392,14 @@ describe('createGlobalFormsObserver', () => {
 		).toThrow(listenerError);
 		expect(values).toEqual(['second']);
 
-		function failUpdate() {
-			change(input, 'partial');
-			throw updateError;
+		function failUpdate(value: string) {
+			observer.batchInputs(form, () => {
+				change(input, value);
+				throw updateError;
+			});
 		}
 
-		expect(() => observer.batchInputs(form, failUpdate)).toThrow(
+		expect(() => failUpdate('partial')).toThrow(
 			expect.objectContaining({
 				name: 'AggregateError',
 				errors: [updateError, listenerError],
@@ -406,7 +408,8 @@ describe('createGlobalFormsObserver', () => {
 		expect(values).toEqual(['second', 'partial']);
 
 		unsubscribe();
-		expect(() => observer.batchInputs(form, failUpdate)).toThrow(updateError);
+		expect(() => failUpdate('final')).toThrow(updateError);
+		expect(values).toEqual(['second', 'partial', 'final']);
 	});
 
 	it('listens to reset event', async (ctx) => {
