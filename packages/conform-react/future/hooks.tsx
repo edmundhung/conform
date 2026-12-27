@@ -1171,15 +1171,7 @@ export function useFormData<Value>(
 					return;
 				}
 
-				try {
-					snapshot.data = readFormData(event, acceptFiles);
-				} catch (error) {
-					queueMicrotask(() => {
-						throw error;
-					});
-					return;
-				}
-
+				snapshot.data = readFormData(event, acceptFiles);
 				callback();
 			});
 		}

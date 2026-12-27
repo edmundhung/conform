@@ -1,4 +1,4 @@
-import { test, describe, it, expect, vi } from 'vitest';
+import { test, describe, it, expect, vi, type TestContext } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import {
 	dispatchInternalUpdateEvent,
@@ -307,6 +307,19 @@ describe('createFileList', () => {
 });
 
 describe('createGlobalFormsObserver', () => {
+	function recordErrors(ctx: TestContext, ...expected: Error[]) {
+		const errors: unknown[] = [];
+		const onError = (event: ErrorEvent) => {
+			if (expected.includes(event.error)) {
+				event.preventDefault();
+				errors.push(event.error);
+			}
+		};
+		window.addEventListener('error', onError);
+		ctx.onTestFinished(() => window.removeEventListener('error', onError));
+		return errors;
+	}
+
 	it('listens to input event', async (ctx) => {
 		const observer = createGlobalFormsObserver();
 		const form = document.createElement('form');
@@ -373,16 +386,8 @@ describe('createGlobalFormsObserver', () => {
 		document.body.append(form);
 
 		const failure = new Error('Field listener failed');
-		const reported = vi.fn();
-		const onError = (event: ErrorEvent) => {
-			if (event.error === failure) {
-				event.preventDefault();
-				reported();
-			}
-		};
-		window.addEventListener('error', onError);
+		const errors = recordErrors(ctx, failure);
 		ctx.onTestFinished(() => {
-			window.removeEventListener('error', onError);
 			observer.dispose();
 			form.remove();
 		});
@@ -403,35 +408,37 @@ describe('createGlobalFormsObserver', () => {
 			'form:batched',
 		]);
 		await Promise.resolve();
-		expect(reported).toHaveBeenCalledTimes(2);
+		expect(errors).toEqual([failure, failure]);
 	});
 
-	it('notifies all subscribers and preserves batch and listener errors', (ctx) => {
+	it('reports listener errors without interrupting a batch or hiding an update error', async (ctx) => {
 		const observer = createGlobalFormsObserver();
 		const form = document.createElement('form');
 		const input = document.createElement('input');
 		form.append(input);
 		document.body.append(form);
+		const listenerError = new Error('Listener failed');
+		const updateError = new Error('Update failed');
+		const errors = recordErrors(ctx, listenerError);
 		ctx.onTestFinished(() => {
 			observer.dispose();
 			form.remove();
 		});
 
-		const listenerError = new Error('Listener failed');
-		const updateError = new Error('Update failed');
 		const values: string[] = [];
 		const unsubscribe = observer.onFormUpdate(() => {
 			throw listenerError;
 		});
 		observer.onFormUpdate(() => values.push(input.value));
 
-		expect(() =>
-			observer.batchInputs(form, () => {
-				change(input, 'first');
-				change(input, 'second');
-			}),
-		).toThrow(listenerError);
+		observer.batchInputs(form, () => {
+			change(input, 'first');
+			change(input, 'second');
+		});
 		expect(values).toEqual(['second']);
+		expect(errors).toEqual([]);
+		await Promise.resolve();
+		expect(errors).toEqual([listenerError]);
 
 		function failUpdate(value: string) {
 			observer.batchInputs(form, () => {
@@ -440,17 +447,54 @@ describe('createGlobalFormsObserver', () => {
 			});
 		}
 
-		expect(() => failUpdate('partial')).toThrow(
-			expect.objectContaining({
-				name: 'AggregateError',
-				errors: [updateError, listenerError],
-			}),
-		);
+		expect(() => failUpdate('partial')).toThrow(updateError);
 		expect(values).toEqual(['second', 'partial']);
+		await Promise.resolve();
+		expect(errors).toEqual([listenerError, listenerError]);
 
 		unsubscribe();
 		expect(() => failUpdate('final')).toThrow(updateError);
 		expect(values).toEqual(['second', 'partial', 'final']);
+		await Promise.resolve();
+		expect(errors).toEqual([listenerError, listenerError]);
+	});
+
+	it('keeps notifying other forms and fields when a mutation listener fails', async (ctx) => {
+		const observer = createGlobalFormsObserver();
+		const first = document.createElement('form');
+		const second = document.createElement('form');
+		document.body.append(first, second);
+
+		ctx.onTestFinished(() => {
+			observer.dispose();
+			first.remove();
+			second.remove();
+		});
+
+		const formError = new Error('Form listener failed');
+		const fieldError = new Error('Field listener failed');
+		const errors = recordErrors(ctx, formError, fieldError);
+		const input = document.createElement('input');
+		const sibling = document.createElement('input');
+		const updates: Element[] = [];
+		observer.onFormUpdate(({ target }) => {
+			if (target === first) {
+				throw formError;
+			}
+		});
+		observer.onFormUpdate(({ target }) => updates.push(target));
+		observer.onFieldUpdate(({ target }) => {
+			if (target === input) {
+				throw fieldError;
+			}
+		});
+		observer.onFieldUpdate(({ target }) => updates.push(target));
+
+		first.append(input);
+		second.append(sibling);
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(updates).toEqual([first, second, input, sibling]);
+		expect(errors).toEqual([formError, fieldError]);
 	});
 
 	it('listens to reset event', async (ctx) => {
@@ -733,16 +777,8 @@ describe('createGlobalFormsObserver', () => {
 		// the first error still surfaces
 		const mutationError = new Error('mutation listener failed');
 		const resetError = new Error('reset listener failed');
-		const errors: unknown[] = [];
-		const recordError = (event: ErrorEvent) => {
-			if (event.error === mutationError || event.error === resetError) {
-				errors.push(event.error);
-				event.preventDefault();
-			}
-		};
+		const errors = recordErrors(ctx, mutationError, resetError);
 		const laterListener = vi.fn();
-		window.addEventListener('error', recordError);
-		ctx.onTestFinished(() => window.removeEventListener('error', recordError));
 		ctx.onTestFinished(
 			observer.onFormUpdate((event) => {
 				throw event.type === 'mutation' ? mutationError : resetError;

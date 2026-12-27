@@ -321,15 +321,19 @@ export function createGlobalFormsObserver(options?: {
 		};
 	}
 
-	function notifyForm(event: FormUpdateEvent) {
-		callEach(formListeners, (callback) => callback(event));
+	function notify<T>(callback: (event: T) => void, event: T) {
+		try {
+			callback(event);
+		} catch (error) {
+			queueMicrotask(() => {
+				throw error;
+			});
+		}
 	}
 
-	function flushInputs(form: HTMLFormElement) {
-		const changed = pendingInputs.get(form);
-		pendingInputs.delete(form);
-		if (changed) {
-			notifyForm({ type: 'input', target: form });
+	function notifyForm(event: FormUpdateEvent) {
+		for (const callback of formListeners) {
+			notify(callback, event);
 		}
 	}
 
@@ -337,14 +341,8 @@ export function createGlobalFormsObserver(options?: {
 		const target = event.target;
 
 		if (isFieldElement(target)) {
-			try {
-				callEach(inputListeners, (callback) =>
-					callback({ type: 'input', target }),
-				);
-			} catch (error) {
-				queueMicrotask(() => {
-					throw error;
-				});
+			for (const callback of inputListeners) {
+				notify(callback, { type: 'input', target });
 			}
 
 			const form = target.form;
@@ -571,9 +569,9 @@ export function createGlobalFormsObserver(options?: {
 			notifyForm({ type: 'mutation', target });
 		}
 		for (const target of seenInputs) {
-			inputListeners.forEach((callback) => {
-				callback({ type: 'mutation', target });
-			});
+			for (const callback of inputListeners) {
+				notify(callback, { type: 'mutation', target });
+			}
 		}
 	}
 
@@ -586,18 +584,13 @@ export function createGlobalFormsObserver(options?: {
 			pendingInputs.set(form, false);
 			try {
 				update();
-			} catch (updateError) {
-				try {
-					flushInputs(form);
-				} catch (listenerError) {
-					throw new AggregateError(
-						[updateError, listenerError],
-						'Form update and notification failed',
-					);
+			} finally {
+				const changed = pendingInputs.get(form);
+				pendingInputs.delete(form);
+				if (changed) {
+					notifyForm({ type: 'input', target: form });
 				}
-				throw updateError;
 			}
-			flushInputs(form);
 		},
 		onFieldUpdate(callback: InputCallback) {
 			cleanup = cleanup ?? initialize();
