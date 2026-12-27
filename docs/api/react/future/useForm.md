@@ -295,17 +295,25 @@ const { form } = useForm(schema, {
 
     return {
       result: error,
-      pending: isEmailAvailable(schemaValue.email).then((available) =>
-        available
-          ? error
-          : {
-              formErrors: error.formErrors,
-              fieldErrors: {
-                ...error.fieldErrors,
-                email: ['Email is already used'],
+      pending: isEmailAvailable(schemaValue.email)
+        .then((available) =>
+          available
+            ? error
+            : {
+                formErrors: error.formErrors,
+                fieldErrors: {
+                  ...error.fieldErrors,
+                  email: ['Email is already used'],
+                },
               },
-            },
-      ),
+        )
+        .catch(() => ({
+          formErrors: error.formErrors,
+          fieldErrors: {
+            ...error.fieldErrors,
+            email: ['Could not check the email. Please try again.'],
+          },
+        })),
     };
   },
 });
@@ -313,7 +321,7 @@ const { form } = useForm(schema, {
 
 `result` is applied immediately. The `pending` promise replaces rather than merges with `result`, so it should resolve to a full validation result that includes any errors already present in `result`.
 
-When the form is submitted, `onSubmit` is called only after `pending` resolves with no errors.
+When the form is submitted, `onSubmit` is called only after `pending` resolves with no errors. If `pending` rejects, the form isn't submitted and no error is shown, so catch the failure and resolve to an error, as the example does.
 
 ### Field access patterns
 
