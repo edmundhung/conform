@@ -590,8 +590,11 @@ export function useConform<
 						// If client validation happens
 						(typeof syncResult !== 'undefined' ||
 							typeof asyncResult !== 'undefined') &&
-						// Either the form is not meant to be submitted (i.e. intent is present) or there is an error / pending validation
-						(intent?.type !== 'submit' || clientResult.error !== null)
+						// Either the form is not meant to be submitted (i.e. intent is present) or there is an error / pending validation.
+						// A staged result can report no errors while its pending result is still unknown.
+						(intent?.type !== 'submit' ||
+							clientResult.error !== null ||
+							typeof asyncResult !== 'undefined')
 					) {
 						event.preventDefault();
 					}

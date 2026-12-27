@@ -313,6 +313,8 @@ const { form } = useForm(schema, {
 
 `result` is applied immediately. The `pending` promise replaces rather than merges with `result`, so it should resolve to a full validation result that includes any errors already present in `result`.
 
+When the form is submitted, `onSubmit` is called only after `pending` resolves with no errors.
+
 ### Field access patterns
 
 Choose the appropriate pattern based on your needs:

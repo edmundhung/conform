@@ -2183,6 +2183,76 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 			}
 			await expectNoErrorMessages(form.title);
 		});
+
+		test('waits for the pending result of a staged validation before submitting', async () => {
+			// Each check waits here until the test settles it with whether the username is taken
+			const pendingChecks: Array<(taken: boolean) => void> = [];
+			let submitCount = 0;
+
+			function StagedForm() {
+				const { form, fields } = useForm({
+					defaultValue: { username: 'alice' },
+					onValidate({ error }) {
+						return {
+							result: error,
+							pending: new Promise<FormError<string[]>>((resolve) => {
+								pendingChecks.push((taken) => {
+									resolve(
+										taken
+											? {
+													formErrors: null,
+													fieldErrors: { username: ['Username is taken'] },
+												}
+											: error,
+									);
+								});
+							}),
+						};
+					},
+					onSubmit(event) {
+						event.preventDefault();
+						submitCount++;
+					},
+				});
+
+				return (
+					<form {...form.props}>
+						<input
+							aria-label="Username"
+							name={fields.username.name}
+							defaultValue={fields.username.defaultValue}
+						/>
+						<div data-testid="username-error">
+							{fields.username.errors?.join(', ') ?? 'n/a'}
+						</div>
+						<button>Save</button>
+					</form>
+				);
+			}
+
+			const screen = await render(<StagedForm />);
+			const save = screen.getByRole('button', { name: 'Save' });
+			const error = screen.getByTestId('username-error');
+
+			// The immediate result has no errors, but the check is still pending
+			await userEvent.click(save);
+			await expect.poll(() => pendingChecks.length).toBe(1);
+			expect(submitCount).toBe(0);
+
+			pendingChecks[0]?.(true);
+			await expect.element(error).toHaveTextContent('Username is taken');
+			expect(submitCount).toBe(0);
+
+			await userEvent.click(save);
+			await expect.poll(() => pendingChecks.length).toBe(2);
+			expect(submitCount).toBe(0);
+
+			// The form is submitted once, after the check passes
+			pendingChecks[1]?.(false);
+			await expect.poll(() => submitCount).toBe(1);
+			await expect.element(error).toHaveTextContent('n/a');
+			expect(pendingChecks).toHaveLength(2);
+		});
 	});
 });
 
