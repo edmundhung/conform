@@ -542,16 +542,22 @@ describe('future export: useFormData', () => {
 		await expect.element(renderCount).toHaveTextContent(4);
 		await expect.element(result).toHaveTextContent(file.name);
 
+		selector.mockClear();
 		await screen.rerender(
 			<Form select={selector} acceptFiles={false}>
 				<input type="file" name="file" aria-label="File" />
 			</Form>,
 		);
 
-		await expect.element(renderCount).toHaveTextContent(6);
+		await expect.element(renderCount).toHaveTextContent(5);
 		// It no longer returns a file object but the string representation
 		// Should this throw an error instead?
 		await expect.element(result).toHaveTextContent('[object File]');
+		// The selector never receives the FormData read with acceptFiles: true
+		expect(selector).toHaveBeenCalled();
+		for (const [formData] of selector.mock.calls) {
+			expect(formData).toBeInstanceOf(URLSearchParams);
+		}
 	});
 
 	it('re-renders only if the derived value changes', async () => {
@@ -609,5 +615,176 @@ describe('future export: useFormData', () => {
 		await userEvent.type(input, 'hello');
 		await expect.element(renderCount).toHaveTextContent(6);
 		await expect.element(result).toHaveTextContent('hello');
+	});
+
+	it('returns the fallback when the form ID points to a missing form', async () => {
+		function Example(props: { formId: string }) {
+			const name = useFormData(
+				props.formId,
+				(formData) => formData.get('name') ?? '',
+				{ fallback: 'no form' },
+			);
+
+			return (
+				<>
+					<form id="first">
+						<input name="name" defaultValue="Alice" />
+					</form>
+					<output>{name}</output>
+				</>
+			);
+		}
+
+		const screen = await render(<Example formId="first" />);
+		const output = screen.getByRole('status');
+
+		await expect.element(output).toHaveTextContent('Alice');
+
+		await screen.rerender(<Example formId="missing" />);
+		await expect.element(output).toHaveTextContent('no form');
+	});
+
+	it('returns the fallback when the form is removed', async () => {
+		function Name() {
+			const name = useFormData(
+				'example',
+				(formData) => formData.get('name') ?? '',
+				{ fallback: 'no form' },
+			);
+
+			return <output>{name}</output>;
+		}
+
+		function Example() {
+			const [showForm, setShowForm] = useState(true);
+
+			return (
+				<>
+					{showForm ? (
+						<form id="example">
+							<input name="name" defaultValue="Alice" />
+						</form>
+					) : null}
+					<button type="button" onClick={() => setShowForm(false)}>
+						Remove form
+					</button>
+				</>
+			);
+		}
+
+		// Removing the form doesn't re-render the component that reads it
+		const screen = await render(
+			<>
+				<Example />
+				<Name />
+			</>,
+		);
+		const output = screen.getByRole('status');
+
+		await expect.element(output).toHaveTextContent('Alice');
+
+		await userEvent.click(screen.getByRole('button', { name: 'Remove form' }));
+		await expect.element(output).toHaveTextContent('no form');
+	});
+
+	it('selects from the new form when the form ID changes', async () => {
+		const results: string[] = [];
+		const selector = vi.fn(
+			(formData: URLSearchParams, lastResult: string | undefined) =>
+				formData.get('name') ?? lastResult ?? 'no name',
+		);
+
+		function Example(props: { formId: string }) {
+			const name = useFormData(props.formId, selector, { fallback: '' });
+
+			results.push(name);
+
+			return (
+				<>
+					<form id="first">
+						<input name="name" defaultValue="Alice" />
+					</form>
+					<form id="second">
+						<input name="email" defaultValue="bob@example.com" />
+					</form>
+					<output>{name}</output>
+				</>
+			);
+		}
+
+		const screen = await render(<Example formId="first" />);
+		const output = screen.getByRole('status');
+
+		await expect.element(output).toHaveTextContent('Alice');
+
+		results.length = 0;
+		selector.mockClear();
+		await screen.rerender(<Example formId="second" />);
+		await expect.element(output).toHaveTextContent('no name');
+
+		// No render uses the first form's data or result
+		expect(results).not.toContain('Alice');
+		expect(selector.mock.calls[0]?.[1]).toBeUndefined();
+	});
+
+	it('selects from the new form when the ref points to another form', async () => {
+		const selector = vi.fn(
+			(formData: URLSearchParams, lastResult: string | undefined) =>
+				formData.get('name') ?? lastResult ?? 'no name',
+		);
+
+		function Example(props: { second: boolean }) {
+			const formRef = useRef<HTMLFormElement>(null);
+			const name = useFormData(formRef, selector, { fallback: '' });
+
+			return (
+				<>
+					{props.second ? (
+						<form key="second" ref={formRef}>
+							<input name="email" defaultValue="bob@example.com" />
+						</form>
+					) : (
+						<form key="first" ref={formRef}>
+							<input name="name" defaultValue="Alice" />
+						</form>
+					)}
+					<output>{name}</output>
+				</>
+			);
+		}
+
+		const screen = await render(<Example second={false} />);
+		const output = screen.getByRole('status');
+
+		await expect.element(output).toHaveTextContent('Alice');
+
+		await screen.rerender(<Example second />);
+		await expect.element(output).toHaveTextContent('no name');
+	});
+
+	it('keeps updating when a new ref object is passed on every render', async () => {
+		function Example() {
+			const [form, setForm] = useState<HTMLFormElement | null>(null);
+			const name = useFormData(
+				{ current: form },
+				(formData) => formData.get('name') ?? '',
+				{ fallback: 'no form' },
+			);
+
+			return (
+				<form ref={setForm}>
+					<input name="name" aria-label="Name" defaultValue="Alice" />
+					<output>{name}</output>
+				</form>
+			);
+		}
+
+		const screen = await render(<Example />);
+		const output = screen.getByRole('status');
+
+		await expect.element(output).toHaveTextContent('Alice');
+
+		await userEvent.fill(screen.getByLabelText('Name'), 'Bob');
+		await expect.element(output).toHaveTextContent('Bob');
 	});
 });

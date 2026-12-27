@@ -1135,8 +1135,8 @@ export function useFormData<Value>(
 	select: Selector<FormData, Value> | Selector<URLSearchParams, Value>,
 	options?: UseFormDataOptions<Value>,
 ): Value | undefined {
-	const valueRef = useRef<Value | undefined>(undefined);
-	const formDataRef = useRef<FormData | URLSearchParams | undefined>(undefined);
+	const acceptFiles = options?.acceptFiles ?? false;
+	const snapshotRef = useRef<FormDataSnapshot<Value> | null>(null);
 
 	const value = useSyncExternalStore(
 		useCallback(
@@ -1144,55 +1144,70 @@ export function useFormData<Value>(
 				const formElement = getFormElement(formRef);
 
 				if (formElement) {
-					const formData = getFormData(formElement);
-					formDataRef.current = options?.acceptFiles
-						? formData
-						: new URLSearchParams(
-								Array.from(formData).map(([key, value]) => [
-									key,
-									value.toString(),
-								]),
-							);
+					snapshotRef.current = readFormDataSnapshot(
+						snapshotRef.current,
+						formElement,
+						acceptFiles,
+					);
 				}
 
 				const unsubscribe = observer.onFormUpdate((event) => {
 					if (event.target === getFormElement(formRef)) {
-						const formData = getFormData(event.target, event.submitter);
-						formDataRef.current = options?.acceptFiles
-							? formData
-							: new URLSearchParams(
-									Array.from(formData).map(([key, value]) => [
-										key,
-										value.toString(),
-									]),
-								);
+						snapshotRef.current = readFormDataSnapshot(
+							snapshotRef.current,
+							event.target,
+							acceptFiles,
+							event.submitter,
+						);
+						callback();
+					} else if (event.target === snapshotRef.current?.form) {
+						// The form the data came from is no longer the current form,
+						// e.g. it was removed. Drop the data so getSnapshot returns
+						// the fallback or reads the current form instead.
+						snapshotRef.current = null;
 						callback();
 					}
 				});
 
 				return unsubscribe;
 			},
-			[formRef, options?.acceptFiles],
+			[formRef, acceptFiles],
 		),
 		() => {
+			const formElement = getFormElement(formRef);
+
 			// Return fallback if form is not available
-			if (formDataRef.current === undefined) {
+			if (!formElement) {
 				return options?.fallback;
 			}
 
+			// Read the form again if the data came from another form or file mode,
+			// e.g. when the form ID changes before the hook subscribes to the new form
+			if (
+				snapshotRef.current?.form !== formElement ||
+				snapshotRef.current.acceptFiles !== acceptFiles
+			) {
+				snapshotRef.current = readFormDataSnapshot(
+					snapshotRef.current,
+					formElement,
+					acceptFiles,
+				);
+			}
+
+			const snapshot = snapshotRef.current;
 			const result = select(
-				formDataRef.current as FormData & URLSearchParams,
-				valueRef.current,
+				snapshot.data as FormData & URLSearchParams,
+				snapshot.value,
 			);
 
 			if (
-				typeof valueRef.current !== 'undefined' &&
-				deepEqual(result, valueRef.current)
+				typeof snapshot.value !== 'undefined' &&
+				deepEqual(result, snapshot.value)
 			) {
-				return valueRef.current;
+				return snapshot.value;
 			}
 
-			valueRef.current = result;
+			snapshot.value = result;
 
 			return result;
 		},
@@ -1200,6 +1215,37 @@ export function useFormData<Value>(
 	);
 
 	return value;
+}
+
+type FormDataSnapshot<Value> = {
+	form: HTMLFormElement;
+	acceptFiles: boolean;
+	data: FormData | URLSearchParams;
+	value: Value | undefined;
+};
+
+function readFormDataSnapshot<Value>(
+	previous: FormDataSnapshot<Value> | null,
+	form: HTMLFormElement,
+	acceptFiles: boolean,
+	submitter?: HTMLInputElement | HTMLButtonElement | null,
+): FormDataSnapshot<Value> {
+	const formData = getFormData(form, submitter);
+
+	return {
+		form,
+		acceptFiles,
+		data: acceptFiles
+			? formData
+			: new URLSearchParams(
+					Array.from(formData).map(([key, value]) => [key, value.toString()]),
+				),
+		// Keep the previous result only if it was selected from the same form and file mode
+		value:
+			previous?.form === form && previous.acceptFiles === acceptFiles
+				? previous.value
+				: undefined,
+	};
 }
 
 /**
