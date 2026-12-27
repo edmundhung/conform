@@ -1156,56 +1156,60 @@ export function useFormData<Value>(
 	select: Selector<FormData, Value> | Selector<URLSearchParams, Value>,
 	options?: UseFormDataOptions<Value>,
 ): Value | undefined {
-	const valueRef = useRef<Value | undefined>(undefined);
-	const formDataRef = useRef<FormData | URLSearchParams | undefined>(undefined);
+	const acceptFiles = options?.acceptFiles ?? false;
+	const { snapshot, subscribe } = useMemo(() => {
+		const snapshot: { data?: FormData | URLSearchParams; value?: Value } = {};
 
-	const value = useSyncExternalStore(
-		useCallback(
-			(callback) => {
-				const formElement = getFormElement(formRef);
+		function subscribe(callback: () => void) {
+			const formElement = getFormElement(formRef);
+			snapshot.data = formElement
+				? readFormData({ target: formElement }, acceptFiles)
+				: undefined;
 
-				if (formElement) {
-					formDataRef.current = readFormData(
-						{ target: formElement },
-						options?.acceptFiles,
-					);
+			return observer.onFormUpdate((event) => {
+				if (event.target !== getFormElement(formRef)) {
+					return;
 				}
 
-				return observer.onFormUpdate((event) => {
-					if (event.target === getFormElement(formRef)) {
-						formDataRef.current = readFormData(event, options?.acceptFiles);
-						callback();
-					}
-				});
-			},
-			[formRef, options?.acceptFiles],
-		),
+				try {
+					snapshot.data = readFormData(event, acceptFiles);
+				} catch (error) {
+					queueMicrotask(() => {
+						throw error;
+					});
+					return;
+				}
+
+				callback();
+			});
+		}
+
+		return { snapshot, subscribe };
+	}, [formRef, acceptFiles]);
+
+	return useSyncExternalStore(
+		subscribe,
 		() => {
 			// Return fallback if form is not available
-			if (formDataRef.current === undefined) {
+			if (snapshot.data === undefined) {
 				return options?.fallback;
 			}
 
 			const result = select(
-				formDataRef.current as FormData & URLSearchParams,
-				valueRef.current,
+				snapshot.data as FormData & URLSearchParams,
+				snapshot.value,
 			);
 
-			if (
-				typeof valueRef.current !== 'undefined' &&
-				deepEqual(result, valueRef.current)
-			) {
-				return valueRef.current;
+			if (snapshot.value !== undefined && deepEqual(result, snapshot.value)) {
+				return snapshot.value;
 			}
 
-			valueRef.current = result;
+			snapshot.value = result;
 
 			return result;
 		},
 		() => options?.fallback,
 	);
-
-	return value;
 }
 
 /**

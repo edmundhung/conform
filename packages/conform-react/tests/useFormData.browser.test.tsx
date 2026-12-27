@@ -190,6 +190,100 @@ describe('future export: useFormData', () => {
 		]);
 	});
 
+	it('keeps a completed update usable when a subscriber cannot read it', async (ctx) => {
+		const failure = new Error('Form data read failed');
+		const reported = vi.fn();
+		const onError = (event: ErrorEvent) => {
+			if (event.error === failure) {
+				event.preventDefault();
+				reported();
+			}
+		};
+		window.addEventListener('error', onError);
+		ctx.onTestFinished(() => window.removeEventListener('error', onError));
+
+		const validate = vi.fn();
+		function Example() {
+			const { form, intent } = useFutureForm<{ name: string }>({
+				onValidate({ payload }) {
+					validate(payload.name);
+					return { error: null };
+				},
+				onSubmit: (event) => event.preventDefault(),
+			});
+			const name = useFormData(form.id, (data) => data.get('name'));
+
+			return (
+				<form {...form.props} data-testid="form">
+					<input name="name" aria-label="Name" />
+					<output>{name}</output>
+					<button
+						type="button"
+						onClick={() => intent.update({ value: { name: 'Alice' } })}
+					>
+						Update
+					</button>
+					<button>Submit</button>
+				</form>
+			);
+		}
+
+		const screen = await render(<Example />);
+		const form = screen.getByTestId('form').element() as HTMLFormElement;
+		function failRead({ formData }: FormDataEvent) {
+			if (formData.get('name') === 'Alice') {
+				form.removeEventListener('formdata', failRead);
+				const file = new File([], 'example.txt');
+				file.toString = () => {
+					throw failure;
+				};
+				formData.append('file', file);
+			}
+		}
+		form.addEventListener('formdata', failRead);
+
+		await userEvent.click(screen.getByText('Update'));
+		expect(reported).toHaveBeenCalledTimes(1);
+		const input = screen.getByLabelText('Name');
+		await expect.element(input).toHaveValue('Alice');
+		await userEvent.fill(input, 'Bob');
+		await expect.element(screen.getByRole('status')).toHaveTextContent('Bob');
+		await userEvent.click(screen.getByText('Submit'));
+		expect(validate).toHaveBeenLastCalledWith('Bob');
+	});
+
+	it('does not reuse data or the previous selection when switching forms', async () => {
+		const select = vi.fn(
+			(data: URLSearchParams, previous?: string) =>
+				data.get('name') ?? previous ?? '',
+		);
+		function Example({ id }: { id: string }) {
+			const name = useFormData(id, select, { fallback: 'missing' });
+			return (
+				<>
+					<form id="first">
+						<input name="name" defaultValue="Alice" />
+					</form>
+					<form id="second">
+						<input name="name" defaultValue="Bob" />
+					</form>
+					<output>{name}</output>
+				</>
+			);
+		}
+
+		const screen = await render(<Example id="first" />);
+		const output = screen.getByRole('status');
+		await expect.element(output).toHaveTextContent('Alice');
+		select.mockClear();
+		await screen.rerender(<Example id="missing" />);
+		await expect.element(output).toHaveTextContent('missing');
+		expect(select).not.toHaveBeenCalled();
+		await screen.rerender(<Example id="second" />);
+		await expect.element(output).toHaveTextContent('Bob');
+		expect(select.mock.calls[0]?.[1]).toBeUndefined();
+	});
+
 	it('syncs the form value on mount', async () => {
 		const selector = vi.fn(
 			(formData: FormData | URLSearchParams) => formData.get('example') ?? '',
@@ -638,6 +732,7 @@ describe('future export: useFormData', () => {
 		await expect.element(renderCount).toHaveTextContent(4);
 		await expect.element(result).toHaveTextContent(file.name);
 
+		selector.mockClear();
 		await screen.rerender(
 			<Form select={selector} acceptFiles={false}>
 				<input type="file" name="file" aria-label="File" />
@@ -645,6 +740,7 @@ describe('future export: useFormData', () => {
 		);
 
 		await expect.element(renderCount).toHaveTextContent(6);
+		expect(selector.mock.calls[0]?.[0]).toBeInstanceOf(URLSearchParams);
 		// It no longer returns a file object but the string representation
 		// Should this throw an error instead?
 		await expect.element(result).toHaveTextContent('[object File]');
