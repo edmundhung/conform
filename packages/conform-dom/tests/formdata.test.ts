@@ -678,6 +678,34 @@ describe('parseSubmission', () => {
 		).toThrowError(expect.objectContaining({ code: 'INVALID_NAME' }));
 	});
 
+	it('throws a ParseError for a name that sets a key other than an index on a list', () => {
+		expect(() =>
+			parseSubmission(new URLSearchParams('items[0]=a&items.map=x')),
+		).toThrowError(
+			expect.objectContaining({
+				code: 'INVALID_NAME',
+				message: 'Only items can be set on a list, but "items.map" sets "map".',
+			}),
+		);
+		// Keys are checked at any depth, including on a list made of repeated names
+		for (const query of [
+			'rows[0].tags[0]=a&rows[0].tags.map=b',
+			'ids=1&ids=2&ids.map=x',
+		]) {
+			expect(() => parseSubmission(new URLSearchParams(query))).toThrowError(
+				expect.objectContaining({ code: 'INVALID_NAME' }),
+			);
+		}
+		// An index after a dot still sets an item, empty brackets push one, and an object takes any key
+		expect(
+			parseSubmission(
+				new URLSearchParams(
+					'items[0]=a&items.1=b&items[][]=c&obj.map=x&obj[0]=y',
+				),
+			).payload,
+		).toEqual({ items: ['a', 'b', ['c']], obj: { map: 'x', 0: 'y' } });
+	});
+
 	it('leaves out a name that sets a key other than an index on a list with ignoreInvalidFields', () => {
 		const options = { ignoreInvalidFields: true };
 		const formData = new URLSearchParams('items[0]=a&items.map=x');
@@ -686,10 +714,6 @@ describe('parseSubmission', () => {
 			payload: { items: ['a'] },
 			fields: ['items[0]'],
 			intent: null,
-		});
-		// Without the option, the key is set on the list as before
-		expect(parseSubmission(formData).payload).toEqual({
-			items: Object.assign(['a'], { map: 'x' }),
 		});
 		// Keys are checked at any depth, including on a list made of repeated names
 		expect(

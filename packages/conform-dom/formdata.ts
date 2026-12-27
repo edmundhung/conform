@@ -745,46 +745,49 @@ export function parseSubmission(
 			continue;
 		}
 
-		// With ignoreInvalidFields, as used for untrusted input like a link's search params, a name
-		// that sets a key other than an index on a list is left out too, e.g. `map` in `items.map`
-		// after `items[0]`. It would hide the list's own `map` from code reading the value, such
-		// as a form rendering it as default values. A number after a dot, e.g. `items.1`, still
-		// sets an item, empty brackets push one, and a number past the largest index hides
-		// nothing, so it isn't checked.
-		if (options?.ignoreInvalidFields) {
-			let parent: any = submission.payload;
-			let setsListKey = false;
+		// A name that sets a key other than an index on a list is invalid, e.g. `map` in `items.map`
+		// after `items[0]`, as it would hide the list's own `map` from code reading the value. A
+		// number after a dot, e.g. `items.1`, still sets an item, empty brackets push one, and a
+		// number past the largest index hides nothing, so it isn't checked.
+		let parent: any = submission.payload;
+		let listKey: string | undefined;
 
-			for (const segment of segments) {
-				if (
-					Array.isArray(parent) &&
-					typeof segment === 'string' &&
-					!/^(0|[1-9]\d*)?$/.test(segment)
-				) {
-					setsListKey = true;
-					break;
-				}
-
-				// Only own values, like setPathValue, so `toString.caller` doesn't read the built-in one
-				if (
-					parent == null ||
-					!Object.prototype.hasOwnProperty.call(parent, segment)
-				) {
-					break;
-				}
-
-				parent = parent[segment];
+		for (const segment of segments) {
+			if (
+				Array.isArray(parent) &&
+				typeof segment === 'string' &&
+				!/^(0|[1-9]\d*)?$/.test(segment)
+			) {
+				listKey = segment;
+				break;
 			}
 
-			if (setsListKey) {
-				// A name not listed yet isn't cached, so it's listed in fields if a later entry with
-				// it is set, as a parent that turns into a list can change what the name points to
-				if (isNewName) {
-					segmentsByName.delete(name);
-				}
-
-				continue;
+			// Only own values, like setPathValue, so `toString.caller` doesn't read the built-in one
+			if (
+				parent == null ||
+				!Object.prototype.hasOwnProperty.call(parent, segment)
+			) {
+				break;
 			}
+
+			parent = parent[segment];
+		}
+
+		if (listKey !== undefined) {
+			if (!options?.ignoreInvalidFields) {
+				throw new ParseError(
+					'INVALID_NAME',
+					`Only items can be set on a list, but "${name}" sets "${listKey}".`,
+				);
+			}
+
+			// A name not listed yet isn't cached, so it's listed in fields if a later entry with
+			// it is set, as a parent that turns into a list can change what the name points to
+			if (isNewName) {
+				segmentsByName.delete(name);
+			}
+
+			continue;
 		}
 
 		if (isNewName) {
