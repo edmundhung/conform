@@ -237,7 +237,7 @@ type FormUpdateEvent = {
 	submitter?: Submitter | null;
 };
 
-type FormCallback = (event: FormUpdateEvent) => void;
+type FormCallback = (event: Readonly<FormUpdateEvent>) => void;
 
 type InternalUpdateEvent = {
 	target: HTMLFormElement;
@@ -337,7 +337,16 @@ export function createGlobalFormsObserver(options?: {
 		const target = event.target;
 
 		if (isFieldElement(target)) {
-			inputListeners.forEach((callback) => callback({ type: 'input', target }));
+			try {
+				callEach(inputListeners, (callback) =>
+					callback({ type: 'input', target }),
+				);
+			} catch (error) {
+				queueMicrotask(() => {
+					throw error;
+				});
+			}
+
 			const form = target.form;
 			if (form && pendingInputs.has(form)) {
 				pendingInputs.set(form, true);

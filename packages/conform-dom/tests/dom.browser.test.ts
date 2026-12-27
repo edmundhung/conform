@@ -365,6 +365,47 @@ describe('createGlobalFormsObserver', () => {
 		expect(forms).toEqual([other, form]);
 	});
 
+	it('notifies later fields and the form when a field listener throws', async (ctx) => {
+		const observer = createGlobalFormsObserver();
+		const form = document.createElement('form');
+		const input = document.createElement('input');
+		form.append(input);
+		document.body.append(form);
+
+		const failure = new Error('Field listener failed');
+		const reported = vi.fn();
+		const onError = (event: ErrorEvent) => {
+			if (event.error === failure) {
+				event.preventDefault();
+				reported();
+			}
+		};
+		window.addEventListener('error', onError);
+		ctx.onTestFinished(() => {
+			window.removeEventListener('error', onError);
+			observer.dispose();
+			form.remove();
+		});
+
+		const updates: string[] = [];
+		observer.onFieldUpdate(() => {
+			throw failure;
+		});
+		observer.onFieldUpdate(() => updates.push(`field:${input.value}`));
+		observer.onFormUpdate(() => updates.push(`form:${input.value}`));
+
+		change(input, 'native');
+		observer.batchInputs(form, () => change(input, 'batched'));
+		expect(updates).toEqual([
+			'field:native',
+			'form:native',
+			'field:batched',
+			'form:batched',
+		]);
+		await Promise.resolve();
+		expect(reported).toHaveBeenCalledTimes(2);
+	});
+
 	it('notifies all subscribers and preserves batch and listener errors', (ctx) => {
 		const observer = createGlobalFormsObserver();
 		const form = document.createElement('form');
