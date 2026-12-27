@@ -133,7 +133,7 @@ function createSchema(
     });
 }
 
-export async function action({ request }) {
+export async function action({ request }: ActionArgs) {
   const formData = await request.formData();
   const submission = await parseWithZod(formData, {
     // `isEmailUnique()` が実装された zod スキーマを作成します。
@@ -146,6 +146,7 @@ export async function action({ request }) {
     // サーバー上で非同期バリデーションを有効にします。
     // クライアントバリデーションは同期的でなければならないため、
     // クライアントでは `async: true` を設定しません。
+    async: true,
   });
 
   // ...
