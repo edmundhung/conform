@@ -24,9 +24,7 @@ import {
 	useRef,
 	useSyncExternalStore,
 	useCallback,
-	useContext,
 	useMemo,
-	createContext,
 	useState,
 	useLayoutEffect,
 	forwardRef,
@@ -34,7 +32,6 @@ import {
 import { resolveDefaultValue, resolveValidateResult } from './util';
 import { getApplyStatus, initializeState, updateState } from './state';
 import type {
-	FormContext,
 	Control,
 	Selector,
 	UseFormDataOptions,
@@ -71,17 +68,11 @@ import { flushSync } from 'react-dom';
 // See: https://nextjs.org/docs/messages/next-prerender-current-time-client
 export const INITIAL_KEY = 'INITIAL_KEY';
 
-export const GlobalFormsObserverContext: React.Context<
-	ReturnType<typeof createGlobalFormsObserver>
-> = createContext(
-	createGlobalFormsObserver({
-		// Render every control reset by the same native reset in one go, before
-		// form data subscribers read the form
-		batchResetUpdates: flushSync,
-	}),
-);
-
-export const FormContextContext = createContext<FormContext[]>([]);
+const observer = createGlobalFormsObserver({
+	// Render every control reset by the same native reset in one go, before
+	// form data subscribers read the form
+	batchResetUpdates: flushSync,
+});
 
 /**
  * Preserves form field values when its contents are unmounted.
@@ -152,21 +143,6 @@ function PreserveBoundaryImpl(props: {
 	);
 }
 
-export function useFormContext(formId?: string): FormContext {
-	const contexts = useContext(FormContextContext);
-	const context = formId
-		? contexts.find((context) => formId === context.formId)
-		: contexts[0];
-
-	if (!context) {
-		throw new Error(
-			'No form context found; Have you rendered a <FormProvider /> with the corresponding form context?',
-		);
-	}
-
-	return context;
-}
-
 /**
  * Core form hook that manages form state, validation, and submission.
  * Handles both sync and async validation, intent dispatching, and DOM updates.
@@ -209,7 +185,6 @@ export function useConform<
 	(event: React.FormEvent<HTMLFormElement>) => void,
 ] {
 	const { lastResult } = options;
-	const observer = useContext(GlobalFormsObserverContext);
 	const [state, setState] = useState<
 		FormState<ErrorShape, FormCustomState<CustomStateHandlers>>
 	>(() => {
@@ -461,7 +436,7 @@ export function useConform<
 		}
 
 		pendingValueRef.current = undefined;
-	}, [formRef, state.targetValue, optionsRef, observer]);
+	}, [formRef, state.targetValue, optionsRef]);
 
 	const handleSubmit = useCallback(
 		(event: React.FormEvent<HTMLFormElement>) => {
@@ -697,7 +672,6 @@ export function useControl(
 	options: CheckedControlOptions,
 ): Control<boolean, string>;
 export function useControl(options: ControlOptions = {}): Control<any> {
-	const observer = useContext(GlobalFormsObserverContext);
 	const inputRef = useRef<
 		| HTMLInputElement
 		| HTMLSelectElement
@@ -780,7 +754,7 @@ export function useControl(options: ControlOptions = {}): Control<any> {
 					hasInternalUpdateSinceChangeRef.current = true;
 				}
 			}),
-		[observer],
+		[],
 	);
 
 	useEffect(
@@ -812,7 +786,7 @@ export function useControl(options: ControlOptions = {}): Control<any> {
 					}
 				};
 			}),
-		[observer],
+		[],
 	);
 
 	const payloadSnapshot = useSyncExternalStore(
@@ -829,7 +803,7 @@ export function useControl(options: ControlOptions = {}): Control<any> {
 						callback();
 					}
 				}),
-			[observer],
+			[],
 		),
 		() => {
 			const input = inputRef.current;
@@ -1182,7 +1156,6 @@ export function useFormData<Value>(
 	select: Selector<FormData, Value> | Selector<URLSearchParams, Value>,
 	options?: UseFormDataOptions<Value>,
 ): Value | undefined {
-	const observer = useContext(GlobalFormsObserverContext);
 	const valueRef = useRef<Value | undefined>(undefined);
 	const formDataRef = useRef<FormData | URLSearchParams | undefined>(undefined);
 
@@ -1205,7 +1178,7 @@ export function useFormData<Value>(
 					}
 				});
 			},
-			[observer, formRef, options?.acceptFiles],
+			[formRef, options?.acceptFiles],
 		),
 		() => {
 			// Return fallback if form is not available
