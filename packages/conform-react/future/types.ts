@@ -183,7 +183,7 @@ export type UseFormDataOptions<Value = undefined> = {
 	 */
 	acceptFiles?: boolean;
 	/**
-	 * The value to return before the current subscription has read form data (e.g., during SSR or the initial client render).
+	 * The value to return before the hook has read the current form (e.g., during SSR or the initial client render).
 	 * Defaults to `undefined`.
 	 */
 	fallback?: Value;

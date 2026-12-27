@@ -1100,8 +1100,7 @@ function readFormData(
  * A React hook that lets you subscribe to the current `FormData` of a form and derive a custom value from it.
  * The selector runs whenever the form's structure or data changes, and the hook re-renders only when the result is deeply different.
  *
- * Returns `fallback` (or `undefined` if omitted) until the current subscription has read form data.
- * Changing only `formRef.current` does not start a new subscription.
+ * Returns `fallback` (or `undefined` if omitted) until the hook has read the data of the current form.
  *
  * See https://conform.guide/api/react/future/useFormData
  *
@@ -1157,32 +1156,58 @@ export function useFormData<Value>(
 	options?: UseFormDataOptions<Value>,
 ): Value | undefined {
 	const acceptFiles = options?.acceptFiles ?? false;
-	const { snapshot, subscribe } = useMemo(() => {
-		const snapshot: { data?: FormData | URLSearchParams; value?: Value } = {};
+	const snapshotRef = useRef<{
+		form: HTMLFormElement;
+		acceptFiles: boolean;
+		data: FormData | URLSearchParams;
+		value?: Value;
+	} | null>(null);
+	const subscribe = useCallback(
+		(callback: () => void) => {
+			function read(update: Parameters<typeof readFormData>[0]) {
+				const previous = snapshotRef.current;
 
-		function subscribe(callback: () => void) {
+				snapshotRef.current = {
+					form: update.target,
+					acceptFiles,
+					data: readFormData(update, acceptFiles),
+					// Keep the previous result only for the same form and file mode
+					value:
+						previous?.form === update.target &&
+						previous.acceptFiles === acceptFiles
+							? previous.value
+							: undefined,
+				};
+			}
+
 			const formElement = getFormElement(formRef);
-			snapshot.data = formElement
-				? readFormData({ target: formElement }, acceptFiles)
-				: undefined;
+
+			if (formElement) {
+				read({ target: formElement });
+			}
 
 			return observer.onFormUpdate((event) => {
-				if (event.target !== getFormElement(formRef)) {
-					return;
+				if (event.target === getFormElement(formRef)) {
+					read(event);
+					callback();
 				}
-
-				snapshot.data = readFormData(event, acceptFiles);
-				callback();
 			});
-		}
-
-		return { snapshot, subscribe };
-	}, [formRef, acceptFiles]);
+		},
+		[formRef, acceptFiles],
+	);
 
 	return useSyncExternalStore(
 		subscribe,
 		() => {
-			if (snapshot.data === undefined) {
+			const snapshot = snapshotRef.current;
+
+			// Data read from another form or file mode, e.g. before the
+			// subscription catches up with a new form ID, doesn't apply
+			if (
+				!snapshot ||
+				snapshot.acceptFiles !== acceptFiles ||
+				snapshot.form !== getFormElement(formRef)
+			) {
 				return options?.fallback;
 			}
 

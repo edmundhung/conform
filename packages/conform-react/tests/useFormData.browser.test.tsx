@@ -284,6 +284,66 @@ describe('future export: useFormData', () => {
 		expect(select.mock.calls[0]?.[1]).toBeUndefined();
 	});
 
+	it('does not reuse data or the previous selection when a ref switches forms', async () => {
+		const select = vi.fn(
+			(data: URLSearchParams, previous?: string) =>
+				data.get('name') ?? previous ?? '',
+		);
+		function Example({ second }: { second: boolean }) {
+			const formRef = useRef<HTMLFormElement>(null);
+			const name = useFormData(formRef, select, { fallback: 'missing' });
+			return (
+				<>
+					{second ? (
+						<form key="second" ref={formRef}>
+							<input name="name" defaultValue="Bob" />
+						</form>
+					) : (
+						<form key="first" ref={formRef}>
+							<input name="name" defaultValue="Alice" />
+						</form>
+					)}
+					<output>{name}</output>
+				</>
+			);
+		}
+
+		const screen = await render(<Example second={false} />);
+		const output = screen.getByRole('status');
+		await expect.element(output).toHaveTextContent('Alice');
+		select.mockClear();
+		await screen.rerender(<Example second />);
+		await expect.element(output).toHaveTextContent('Bob');
+		const firstSelection = select.mock.calls.find(
+			([data]) => data.get('name') === 'Bob',
+		);
+		expect(firstSelection?.[1]).toBeUndefined();
+	});
+
+	it('keeps the data when a new ref object points to the same form', async () => {
+		function Example() {
+			const [form, setForm] = useState<HTMLFormElement | null>(null);
+			const name = useFormData(
+				{ current: form },
+				(data) => data.get('name') ?? '',
+				{ fallback: 'missing' },
+			);
+
+			return (
+				<form ref={setForm}>
+					<input name="name" aria-label="Name" defaultValue="Alice" />
+					<output>{name}</output>
+				</form>
+			);
+		}
+
+		const screen = await render(<Example />);
+		const output = screen.getByRole('status');
+		await expect.element(output).toHaveTextContent('Alice');
+		await userEvent.fill(screen.getByLabelText('Name'), 'Bob');
+		await expect.element(output).toHaveTextContent('Bob');
+	});
+
 	it('syncs the form value on mount', async () => {
 		const selector = vi.fn(
 			(formData: FormData | URLSearchParams) => formData.get('example') ?? '',
