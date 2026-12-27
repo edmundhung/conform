@@ -12,7 +12,7 @@ const search = createSearchParams(value, serialize);
 
 ## Parameters
 
-### `value: Record<string, unknown>`
+### `value: Record<string, any>`
 
 The value to convert. Nested fields are named with the same convention as Conform, e.g. `parent.child`. An array repeats its name for each item, e.g. `ids=1&ids=2`, unless it contains objects or arrays, which need the index to tell the items apart, e.g. `items[0].title`.
 

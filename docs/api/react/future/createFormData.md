@@ -12,7 +12,7 @@ const formData = createFormData(value, serialize);
 
 ## Parameters
 
-### `value: Record<string, unknown>`
+### `value: Record<string, any>`
 
 The value to convert. Nested fields are named with the same convention as Conform, i.e. `parent.child` for objects and `items[0]` for arrays. Empty objects and arrays add no entries.
 

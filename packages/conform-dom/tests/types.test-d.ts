@@ -313,4 +313,13 @@ test('createFormData and createSearchParams', () => {
 	});
 	// @ts-expect-error A query string can't include files
 	createSearchParams(value, () => new File([], 'example.txt'));
+
+	// An interface has no index signature, unlike a type alias
+	interface InterfaceValue {
+		name: string;
+	}
+	const interfaceValue: InterfaceValue = { name: 'John' };
+
+	expectTypeOf(createFormData(interfaceValue)).toEqualTypeOf<FormData>();
+	expectTypeOf(createSearchParams(interfaceValue)).toEqualTypeOf<string>();
 });

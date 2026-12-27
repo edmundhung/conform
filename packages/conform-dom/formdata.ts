@@ -1320,7 +1320,7 @@ function serializeParsedValue(value: unknown): string | undefined {
  * ```
  */
 export function createFormData(
-	value: Record<string, unknown>,
+	value: Record<string, any>,
 	/**
 	 * A function to customize how each value is serialized. If it returns `undefined`,
 	 * the properties of an object or array are serialized instead and anything else is skipped.
@@ -1378,7 +1378,7 @@ export function createFormData(
  * ```
  */
 export function createSearchParams(
-	value: Record<string, unknown>,
+	value: Record<string, any>,
 	/**
 	 * A function to customize how each value is serialized. If it returns `undefined`,
 	 * the properties of an object or array are serialized instead and anything else is skipped.
