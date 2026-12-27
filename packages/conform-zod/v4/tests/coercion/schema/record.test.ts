@@ -81,5 +81,30 @@ describe('coercion', () => {
 				type: 'b',
 			});
 		});
+
+		test('should skip the refinements without validation', () => {
+			const item = z.object({ n: z.number() }).refine((value) => value.n > 9);
+			const schema = z.object({
+				catchall: z.object({}).catchall(item),
+				record: z
+					.record(z.string(), item)
+					.refine((value) => Object.keys(value).length > 1),
+				union: z.discriminatedUnion('type', [
+					z.object({ type: z.literal('a') }).refine(() => false),
+				]),
+			});
+
+			expect(
+				coerceStructure(schema).parse({
+					catchall: { a: { n: '1' } },
+					record: { a: { n: '1' } },
+					union: { type: 'a' },
+				}),
+			).toEqual({
+				catchall: { a: { n: 1 } },
+				record: { a: { n: 1 } },
+				union: { type: 'a' },
+			});
+		});
 	});
 });

@@ -580,11 +580,13 @@ function enableTypeCoercion<T extends GenericSchema | GenericSchemaAsync>(
 			break;
 		}
 		case 'record': {
-			schema = {
+			const recordSchema = {
 				...type,
 				// @ts-expect-error: record schema has `value` property
 				value: enableTypeCoercion(type.value, options).schema,
 			};
+			// Piped, as the copied `~standard` still validates with the original values
+			schema = coerce(recordSchema, (value) => value).schema;
 			break;
 		}
 		case 'loose_object':

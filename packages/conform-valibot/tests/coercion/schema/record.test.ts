@@ -9,7 +9,7 @@ import {
 	string,
 } from 'valibot';
 import { describe, expect, test } from 'vitest';
-import { coerceStructure } from '../../../coercion';
+import { coerceFormValue, coerceStructure } from '../../../coercion';
 import { parseWithValibot } from '../../../parse';
 import { createFormData } from '../../helpers/FormData';
 
@@ -45,6 +45,15 @@ describe('record', () => {
 
 		expect(parse(coerceStructure(schema), { scores: { a: '1' } })).toEqual({
 			scores: { a: 1 },
+		});
+	});
+
+	test('should coerce the values with Standard Schema', async () => {
+		const schema = coerceFormValue(record(string(), number()));
+
+		expect(await schema['~standard'].validate({ a: '1' })).toEqual({
+			typed: true,
+			value: { a: 1 },
 		});
 	});
 });

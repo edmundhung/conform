@@ -372,6 +372,7 @@ function coerceType(type: $ZodType, options: CoerceTypeOptions): $ZodType {
 			},
 			new constr({
 				...def,
+				checks: options.skipValidation ? undefined : def.checks,
 				catchall: coerceCatchall(def.catchall, options),
 				shape: Object.fromEntries(
 					Object.entries(def.shape).map(([key, def]) => [
@@ -449,6 +450,7 @@ function coerceType(type: $ZodType, options: CoerceTypeOptions): $ZodType {
 					}
 					const object = new item._zod.constr({
 						...objectDef,
+						checks: options.skipValidation ? undefined : objectDef.checks,
 						catchall: coerceCatchall(objectDef.catchall, options),
 						shape: Object.fromEntries(
 							Object.entries(objectDef.shape).map(([key, def]) => [
@@ -476,6 +478,7 @@ function coerceType(type: $ZodType, options: CoerceTypeOptions): $ZodType {
 	} else if (def.type === 'record') {
 		schema = new constr({
 			...def,
+			checks: options.skipValidation ? undefined : def.checks,
 			valueType: coerceType(def.valueType, options),
 		});
 	} else if (def.type === 'nullable') {
