@@ -144,7 +144,9 @@ export function getFormMethod(
 
 /**
  * Trigger a form submit event with an optional submitter.
- * If the submitter is not mounted, it will be appended to the form and removed after submission.
+ * A submitter that is not in the document, such as the one created by `requestIntent` or one
+ * removed while the submission waited for async validation, is added back, hidden, for the
+ * submission and removed again afterwards.
  */
 export function requestSubmit(
 	form: HTMLFormElement | null | undefined,
@@ -155,23 +157,66 @@ export function requestSubmit(
 		submitter === null || isSubmitter(submitter),
 		'Submitter must be a button or input element or null.',
 	);
-	invariant(
-		submitter === null || submitter.form === form,
-		'Submitter must be associated with the form.',
-	);
 
-	if (typeof form.requestSubmit === 'function') {
-		form.requestSubmit(submitter);
-	} else if (submitter) {
-		submitter.click();
-	} else {
-		const submitButton = document.createElement('button');
+	let cleanup: (() => void) | undefined;
 
-		submitButton.hidden = true;
+	if (submitter !== null && !submitter.isConnected) {
+		const { hidden } = submitter;
+		const formAttribute = submitter.getAttribute('form');
+		const formId = form.getAttribute('id');
 
-		form.appendChild(submitButton);
-		submitButton.click();
-		form.removeChild(submitButton);
+		submitter.hidden = true;
+
+		if (formId) {
+			const root = form.getRootNode();
+			const container =
+				root === form.ownerDocument ? form.ownerDocument.body : root;
+
+			// Keep the temporary submitter outside forms with an ID so its removal does
+			// not disrupt focus management in modal dialogs during blur validation.
+			// See https://github.com/edmundhung/conform/issues/783
+			container.appendChild(submitter);
+			submitter.setAttribute('form', formId);
+		} else {
+			// Belong to the form it's added to, even if `form` points at an id the form no longer has
+			submitter.removeAttribute('form');
+			form.appendChild(submitter);
+		}
+
+		// Restore the attributes too, as the submitter can be the app's own
+		cleanup = () => {
+			submitter.remove();
+			submitter.hidden = hidden;
+
+			if (formAttribute === null) {
+				submitter.removeAttribute('form');
+			} else {
+				submitter.setAttribute('form', formAttribute);
+			}
+		};
+	}
+
+	try {
+		invariant(
+			submitter === null || submitter.form === form,
+			'Submitter must be associated with the form.',
+		);
+
+		if (typeof form.requestSubmit === 'function') {
+			form.requestSubmit(submitter);
+		} else if (submitter) {
+			submitter.click();
+		} else {
+			const submitButton = document.createElement('button');
+
+			submitButton.hidden = true;
+
+			form.appendChild(submitButton);
+			submitButton.click();
+			form.removeChild(submitButton);
+		}
+	} finally {
+		cleanup?.();
 	}
 }
 
@@ -183,33 +228,13 @@ export function requestIntent(
 	intentName: string,
 	intentValue: string,
 ): void {
-	const document = formElement.ownerDocument;
-	const submitter = document.createElement('button');
-	const formId = formElement.getAttribute('id');
-	let container: Node = formElement;
+	const submitter = formElement.ownerDocument.createElement('button');
 
 	submitter.name = intentName;
 	submitter.value = intentValue;
-	submitter.hidden = true;
 	submitter.formNoValidate = true;
 
-	if (formId) {
-		const root = formElement.getRootNode();
-
-		// Keep the temporary submitter outside forms with an ID so its removal does
-		// not disrupt focus management in modal dialogs during blur validation.
-		// See https://github.com/edmundhung/conform/issues/783
-		container = root === document ? document.body : root;
-		submitter.setAttribute('form', formId);
-	}
-
-	container.appendChild(submitter);
-
-	try {
-		requestSubmit(formElement, submitter);
-	} finally {
-		submitter.remove();
-	}
+	requestSubmit(formElement, submitter);
 }
 
 export function createFileList(value: File | File[]): FileList {
