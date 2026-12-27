@@ -161,11 +161,11 @@ export function requestSubmit(
 	let cleanup: (() => void) | undefined;
 
 	if (submitter !== null && !submitter.isConnected) {
-		const { hidden } = submitter;
-		const formAttribute = submitter.getAttribute('form');
+		// Restored afterwards, as the submitter can be the app's own
+		const attributes = ['hidden', 'form'].map(
+			(name) => [name, submitter.getAttribute(name)] as const,
+		);
 		const formId = form.getAttribute('id');
-
-		submitter.hidden = true;
 
 		if (formId) {
 			const root = form.getRootNode();
@@ -178,20 +178,21 @@ export function requestSubmit(
 			container.appendChild(submitter);
 			submitter.setAttribute('form', formId);
 		} else {
+			form.appendChild(submitter);
 			// Belong to the form it's added to, even if `form` points at an id the form no longer has
 			submitter.removeAttribute('form');
-			form.appendChild(submitter);
 		}
 
-		// Restore the attributes too, as the submitter can be the app's own
+		submitter.hidden = true;
 		cleanup = () => {
 			submitter.remove();
-			submitter.hidden = hidden;
 
-			if (formAttribute === null) {
-				submitter.removeAttribute('form');
-			} else {
-				submitter.setAttribute('form', formAttribute);
+			for (const [name, value] of attributes) {
+				if (value === null) {
+					submitter.removeAttribute(name);
+				} else {
+					submitter.setAttribute(name, value);
+				}
 			}
 		};
 	}

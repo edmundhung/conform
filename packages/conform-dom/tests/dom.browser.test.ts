@@ -1365,6 +1365,7 @@ describe('requestSubmit', () => {
 				original.value = 'publish';
 				// The submission changes `hidden` and `form`, which should be restored afterwards.
 				// `form` can point at an id the form no longer has.
+				original.setAttribute('hidden', 'hidden');
 				original.setAttribute('form', 'test-form');
 				form.appendChild(original);
 				form.addEventListener('submit', submitEventListener);
@@ -1382,7 +1383,7 @@ describe('requestSubmit', () => {
 				expect(submissions[0]?.submitter).toBe(original);
 				expect(submissions[0]?.formData).toEqual([['intent', 'publish']]);
 				expect(original.isConnected).toBe(false);
-				expect(original.hasAttribute('hidden')).toBe(false);
+				expect(original.getAttribute('hidden')).toBe('hidden');
 				expect(original.getAttribute('form')).toBe('test-form');
 			}
 		},
