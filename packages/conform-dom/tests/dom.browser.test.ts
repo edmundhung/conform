@@ -365,6 +365,33 @@ describe('createGlobalFormsObserver', () => {
 		expect(forms).toEqual([other, form]);
 	});
 
+	it('notifies all subscribers before rethrowing a batched listener error', (ctx) => {
+		const observer = createGlobalFormsObserver();
+		const form = document.createElement('form');
+		const input = document.createElement('input');
+		form.append(input);
+		document.body.append(form);
+		ctx.onTestFinished(() => {
+			observer.dispose();
+			form.remove();
+		});
+
+		const error = new Error('Listener failed');
+		const values: string[] = [];
+		observer.onFormUpdate(() => {
+			throw error;
+		});
+		observer.onFormUpdate(() => values.push(input.value));
+
+		expect(() =>
+			observer.batchInputs(form, () => {
+				change(input, 'first');
+				change(input, 'second');
+			}),
+		).toThrow(error);
+		expect(values).toEqual(['second']);
+	});
+
 	it('listens to reset event', async (ctx) => {
 		const observer = createGlobalFormsObserver();
 		const form = document.createElement('form');

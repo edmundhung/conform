@@ -322,7 +322,7 @@ export function createGlobalFormsObserver(options?: {
 	}
 
 	function notifyForm(event: FormUpdateEvent) {
-		formListeners.forEach((callback) => callback(event));
+		callEach(formListeners, (callback) => callback(event));
 	}
 
 	function handleInput(event: Event) {
