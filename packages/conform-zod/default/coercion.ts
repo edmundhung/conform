@@ -10,7 +10,6 @@ import {
 	ZodNullable,
 	ZodOptional,
 	lazy,
-	literal,
 	any,
 	ZodCatch,
 	ZodBranded,
@@ -204,39 +203,66 @@ function selectDefaultCoercion(
 }
 
 /**
+ * Finds the coercion of a literal or enum inside wrappers like `.optional()`
+ */
+function findCoercion(
+	type: ZodTypeAny,
+	coerce: (type: ZodTypeAny) => CoercionFunction | null,
+): CoercionFunction | null {
+	const def = type._def;
+	const innerType = def.innerType ?? def.schema ?? def.type ?? def.getter?.();
+
+	return coerce(type) ?? (innerType ? findCoercion(innerType, coerce) : null);
+}
+
+/**
  * A discriminated union picks an option by the discriminator before the option
  * coerces its fields, so the discriminator has to be coerced first, e.g. `'1'` to `1`.
  */
-function createDiscriminatedUnionCoercion(
+function createDiscriminatorCoercion(
 	discriminator: string,
-	values: Set<unknown>,
+	fields: Map<unknown, ZodTypeAny>,
 	coerce: (type: ZodTypeAny) => CoercionFunction | null,
-): CoercionFunction {
+): { match: CoercionFunction; restore: CoercionFunction } {
 	const coercions = Array.from(
-		values,
-		(value) => [value, coerce(literal(value as string))] as const,
+		fields,
+		([value, field]) => [value, findCoercion(field, coerce)] as const,
 	);
+	const formValues = new WeakMap<object, unknown>();
 
-	return (value) => {
-		if (typeof value === 'undefined') {
-			return {};
-		}
+	return {
+		match(value) {
+			if (typeof value === 'undefined') {
+				// Defaults it to an empty object
+				return {};
+			}
 
-		if (typeof value !== 'object' || value === null) {
-			return value;
-		}
+			if (typeof value !== 'object' || value === null) {
+				return value;
+			}
 
-		const text = (value as Record<string, unknown>)[discriminator];
+			const text = (value as Record<string, unknown>)[discriminator];
 
-		if (typeof text !== 'string' || values.has(text)) {
-			return value;
-		}
+			if (typeof text !== 'string' || fields.has(text)) {
+				return value;
+			}
 
-		const match = coercions.find(
-			([expected, coercion]) => coercion && coercion(text) === expected,
-		);
+			const match = coercions.find(
+				([expected, coercion]) => coercion && coercion(text) === expected,
+			);
 
-		return match ? { ...value, [discriminator]: match[0] } : value;
+			if (!match) {
+				return value;
+			}
+
+			const result = { ...value, [discriminator]: match[0] };
+			formValues.set(result, value);
+			return result;
+		},
+		// The picked option coerces the discriminator itself, so it needs the form value
+		restore(value) {
+			return formValues.get(value as object) ?? value;
+		},
 	};
 }
 
@@ -359,14 +385,19 @@ export function enableTypeCoercion<Schema extends ZodTypeAny>(
 			),
 		});
 	} else if (def.typeName === 'ZodDiscriminatedUnion') {
+		const { match, restore } = createDiscriminatorCoercion(
+			def.discriminator,
+			new Map(
+				Array.from(def.optionsMap, ([value, option]) => [
+					value,
+					option.shape[def.discriminator] as ZodTypeAny,
+				]),
+			),
+			options.coerce,
+		);
+
 		schema = any()
-			.transform(
-				createDiscriminatedUnionCoercion(
-					def.discriminator,
-					new Set(def.optionsMap.keys()),
-					options.coerce,
-				),
-			)
+			.transform(match)
 			.pipe(
 				new ZodDiscriminatedUnion({
 					...def,
@@ -377,10 +408,11 @@ export function enableTypeCoercion<Schema extends ZodTypeAny>(
 						Array.from(def.optionsMap.entries()).map(
 							([discriminator, option]) => [
 								discriminator,
-								enableTypeCoercion(
-									option,
-									options,
-								) as ZodDiscriminatedUnionOption<any>,
+								any()
+									.transform(restore)
+									.pipe(
+										enableTypeCoercion(option, options),
+									) as unknown as ZodDiscriminatedUnionOption<any>,
 							],
 						),
 					),

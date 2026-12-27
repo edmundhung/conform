@@ -119,5 +119,34 @@ describe('coercion', () => {
 				},
 			});
 		});
+
+		test('should coerce the discriminator with the customized coercion', () => {
+			const disabled = z.literal(1);
+			const formatted = z.literal(1000);
+			const schema = z.discriminatedUnion('amount', [
+				z.object({ amount: disabled }),
+				z.object({ amount: formatted.optional() }),
+			]);
+			const coerced = coerceFormValue(schema, {
+				customize: (type) => {
+					if (type === disabled) {
+						return (value) => value;
+					}
+
+					if (type === formatted) {
+						// Throws if it is called with anything but the form value
+						return (value) => Number((value as string).replace(',', ''));
+					}
+
+					return null;
+				},
+			});
+
+			expect(coerced.safeParse({ amount: '1' }).success).toBe(false);
+			expect(getResult(coerced.safeParse({ amount: '1,000' }))).toEqual({
+				success: true,
+				data: { amount: 1000 },
+			});
+		});
 	});
 });

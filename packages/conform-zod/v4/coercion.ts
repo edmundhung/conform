@@ -6,7 +6,7 @@ import type {
 	input,
 	output,
 } from 'zod/v4/core';
-import { lazy, literal, optional, pipe, transform } from 'zod/v4';
+import { lazy, optional, pipe, transform } from 'zod/v4';
 import type { ZodType } from 'zod/v4';
 
 type CoercionFunction = (value: unknown) => unknown;
@@ -287,39 +287,103 @@ function coerceObjectShapeEntry(
 }
 
 /**
+ * Schemas inside a union, or a wrapper like `.optional()`
+ */
+function getInnerTypes(type: $ZodType): readonly $ZodType[] {
+	const def = type._zod.def as {
+		options?: readonly $ZodType[];
+		innerType?: $ZodType;
+		in?: $ZodType;
+		getter?: () => $ZodType;
+	};
+	const innerType = def.innerType ?? def.in ?? def.getter?.();
+
+	return def.options ?? (innerType ? [innerType] : []);
+}
+
+/**
+ * Finds the coercions of the literals and enums of a field
+ */
+function findCoercions(
+	type: $ZodType,
+	coerce: (type: $ZodType) => CoercionFunction | null,
+): CoercionFunction[] {
+	const coercion = coerce(type);
+
+	return coercion
+		? [coercion]
+		: getInnerTypes(type).flatMap((type) => findCoercions(type, coerce));
+}
+
+/**
+ * Maps the values of a discriminator to its schema in the option they belong to
+ */
+function getDiscriminatorFields(
+	type: $ZodType,
+	discriminator: string,
+): Array<[unknown, $ZodType]> {
+	const { def, propValues } = (type as $ZodTypes)._zod;
+
+	if (def.type !== 'object') {
+		return getInnerTypes(type).flatMap((type) =>
+			getDiscriminatorFields(type, discriminator),
+		);
+	}
+
+	return Array.from(propValues?.[discriminator] ?? [], (value) => [
+		value,
+		def.shape[discriminator] as $ZodType,
+	]);
+}
+
+/**
  * A discriminated union picks an option by the discriminator before the option
  * coerces its fields, so the discriminator has to be coerced first, e.g. `'1'` to `1`.
  */
-function createDiscriminatedUnionCoercion(
+function createDiscriminatorCoercion(
 	discriminator: string,
-	values: Set<unknown>,
+	fields: Map<unknown, $ZodType>,
 	coerce: (type: $ZodType) => CoercionFunction | null,
-): CoercionFunction {
+): { match: CoercionFunction; restore: CoercionFunction } {
 	const coercions = Array.from(
-		values,
-		(value) => [value, coerce(literal(value as string))] as const,
+		fields,
+		([value, field]) => [value, findCoercions(field, coerce)] as const,
 	);
+	const formValues = new WeakMap<object, unknown>();
 
-	return (value) => {
-		if (typeof value === 'undefined') {
-			return {};
-		}
+	return {
+		match(value) {
+			if (typeof value === 'undefined') {
+				// Defaults it to an empty object
+				return {};
+			}
 
-		if (typeof value !== 'object' || value === null) {
-			return value;
-		}
+			if (typeof value !== 'object' || value === null) {
+				return value;
+			}
 
-		const text = (value as Record<string, unknown>)[discriminator];
+			const text = (value as Record<string, unknown>)[discriminator];
 
-		if (typeof text !== 'string' || values.has(text)) {
-			return value;
-		}
+			if (typeof text !== 'string' || fields.has(text)) {
+				return value;
+			}
 
-		const match = coercions.find(
-			([expected, coercion]) => coercion && coercion(text) === expected,
-		);
+			const match = coercions.find(([expected, coercions]) =>
+				coercions.some((coercion) => coercion(text) === expected),
+			);
 
-		return match ? { ...value, [discriminator]: match[0] } : value;
+			if (!match) {
+				return value;
+			}
+
+			const result = { ...value, [discriminator]: match[0] };
+			formValues.set(result, value);
+			return result;
+		},
+		// The picked option coerces the discriminator itself, so it needs the form value
+		restore(value) {
+			return formValues.get(value as object) ?? value;
+		},
 	};
 }
 
@@ -448,20 +512,14 @@ function coerceType(type: $ZodType, options: CoerceTypeOptions): $ZodType {
 		[...zod.traits][0]?.includes('DiscriminatedUnion')
 	) {
 		const { discriminator } = def as $ZodDiscriminatedUnionDef;
-		const discriminatorValues = new Set<unknown>(
-			def.options.flatMap((item) => [
-				...(item._zod.propValues?.[discriminator] ?? []),
-			]),
+		const { match, restore } = createDiscriminatorCoercion(
+			discriminator,
+			new Map(getDiscriminatorFields(type, discriminator)),
+			options.convertText ?? options.coerce,
 		);
 
 		schema = pipe(
-			transform(
-				createDiscriminatedUnionCoercion(
-					discriminator,
-					discriminatorValues,
-					options.convertText ?? options.coerce,
-				),
-			),
+			transform(match),
 			new constr({
 				...def,
 				options: def.options.map((item) => {
@@ -469,8 +527,9 @@ function coerceType(type: $ZodType, options: CoerceTypeOptions): $ZodType {
 						| $ZodObjectDef
 						| $ZodDiscriminatedUnionDef;
 					const setOriginalPropValues = (
-						object: $ZodType<unknown, unknown>,
+						coerced: $ZodType<unknown, unknown>,
 					) => {
+						const object = pipeWithOptionality(restore, coerced);
 						// The discriminate key is obtained from the defined Object.
 						// If you regenerate the Object schema, the `propValues` property disappears. Therefore, set the one obtained from the original Object.
 						// https://github.com/colinhacks/zod/blob/22ab436bc214d86d740e78f33ae6834d28ddc152/packages/zod/src/v4/core/schemas.ts#L1949-L1963
@@ -624,6 +683,12 @@ export function configureCoercion(config?: {
 		date: createStructuralCoercion(convertDate, new Date('')),
 		bigint: createStructuralCoercion(defaultConvertBigInt, 0n),
 	};
+	// Same as above, but without fallback values, which would match `false` or `0n`
+	const discriminatorMap: Partial<Record<CoercionKey, CoercionFunction>> = {
+		number: createValidationCoercion((text) => text, convertNumber),
+		boolean: createValidationCoercion((text) => text, convertBoolean),
+		bigint: createValidationCoercion((text) => text, defaultConvertBigInt),
+	};
 
 	const coerce = (
 		type: $ZodType,
@@ -725,7 +790,7 @@ export function configureCoercion(config?: {
 						return coerce(type, structuralMap);
 					},
 					convertText(type) {
-						return coerce(type, structuralMap) && coerce(type, validationMap);
+						return coerce(type, discriminatorMap);
 					},
 					skipValidation: true,
 					skipDefaults: true,
