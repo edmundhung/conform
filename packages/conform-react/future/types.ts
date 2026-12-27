@@ -183,8 +183,8 @@ export type UseFormDataOptions<Value = undefined> = {
 	 */
 	acceptFiles?: boolean;
 	/**
-	 * The fallback value to return when the form element is not available (e.g., on SSR or initial client render).
-	 * If not provided, the hook returns `undefined` when the form is unavailable.
+	 * The value to return before the current subscription has read form data (e.g., during SSR or the initial client render).
+	 * Defaults to `undefined`.
 	 */
 	fallback?: Value;
 };

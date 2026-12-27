@@ -21,7 +21,7 @@ To detect form updates, the hook listens to:
 
 ## Parameters
 
-### `fromRef?: FormRef`
+### `formRef: FormRef`
 
 A reference to the form to observe. You can pass either:
 
@@ -35,13 +35,13 @@ A function that derives a value from the current form data. It receives:
 - The current form data, which may be:
   - a `URLSearchParams` object if the `acceptFiles` option is not set or `false`
   - a `FormData` object if `acceptFiles: true`
-- The previously returned value, or `undefined` on the first selection and after changing `formRef` or `acceptFiles`
+- The previous result, or `undefined` the first time the selector runs for a subscription
 
 Keep the selector pure: derive a result without modifying either argument or causing side effects. Selectors can share the same `URLSearchParams` or `FormData` for an update. If you need to change the parameters, make a copy first with `new URLSearchParams(formData)` when `acceptFiles` is `false`.
 
 When Conform applies several field values in one update, the selector sees the completed values rather than each intermediate change. Individual fields still fire their own `input` and `change` events.
 
-The selector is only called when the form element is available. Until the hook reads the requested form, it returns `fallback` (or `undefined` if omitted) instead of a previous form's value.
+The hook reads the form when it subscribes and on matching form updates. Passing a different form ID or ref object, or toggling `acceptFiles`, starts a new subscription and clears the previous data and result. Changing only `formRef.current` does not clear them, so the selector can still see the previous form's data until the new form sends an update.
 
 The hook will re-run the selector whenever the form changes, and trigger a re-render only if the returned value is not deeply equal to the previous one.
 
@@ -52,15 +52,12 @@ If omitted or `false`, the selector receives a `URLSearchParams` object, where a
 
 ### `options.fallback?: Value`
 
-The fallback value to return when the form element is not available (e.g., on SSR or initial client render).
+The value to return before the current subscription has read any form data (e.g., during SSR or the initial client render).
 If provided, the hook returns `Value` instead of `Value | undefined`.
 
 ## Returns
 
-The value returned by your selector function. If the form element is not available:
-
-- Returns `fallback` if provided
-- Returns `undefined` otherwise
+The selector's result. Until the current subscription has read form data, the hook skips the selector and returns `fallback` (or `undefined` if omitted).
 
 ## Example
 

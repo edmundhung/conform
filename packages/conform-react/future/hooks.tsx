@@ -1100,8 +1100,8 @@ function readFormData(
  * A React hook that lets you subscribe to the current `FormData` of a form and derive a custom value from it.
  * The selector runs whenever the form's structure or data changes, and the hook re-renders only when the result is deeply different.
  *
- * Returns `undefined` when the form element is not available (e.g., on SSR or initial client render),
- * unless a `fallback` is provided.
+ * Returns `fallback` (or `undefined` if omitted) until the current subscription has read form data.
+ * Changing only `formRef.current` does not start a new subscription.
  *
  * See https://conform.guide/api/react/future/useFormData
  *
@@ -1190,7 +1190,6 @@ export function useFormData<Value>(
 	return useSyncExternalStore(
 		subscribe,
 		() => {
-			// Return fallback if form is not available
 			if (snapshot.data === undefined) {
 				return options?.fallback;
 			}
