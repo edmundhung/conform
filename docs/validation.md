@@ -133,7 +133,7 @@ function createSchema(
     });
 }
 
-export async function action({ request }) {
+export async function action({ request }: ActionArgs) {
   const formData = await request.formData();
   const submission = await parseWithZod(formData, {
     // create the zod schema with `isEmailUnique()` implemented
