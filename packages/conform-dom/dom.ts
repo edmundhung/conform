@@ -325,6 +325,14 @@ export function createGlobalFormsObserver(options?: {
 		callEach(formListeners, (callback) => callback(event));
 	}
 
+	function flushInputs(form: HTMLFormElement) {
+		const changed = pendingInputs.get(form);
+		pendingInputs.delete(form);
+		if (changed) {
+			notifyForm({ type: 'input', target: form });
+		}
+	}
+
 	function handleInput(event: Event) {
 		const target = event.target;
 
@@ -569,13 +577,18 @@ export function createGlobalFormsObserver(options?: {
 			pendingInputs.set(form, false);
 			try {
 				update();
-			} finally {
-				const changed = pendingInputs.get(form);
-				pendingInputs.delete(form);
-				if (changed) {
-					notifyForm({ type: 'input', target: form });
+			} catch (updateError) {
+				try {
+					flushInputs(form);
+				} catch (listenerError) {
+					throw new AggregateError(
+						[updateError, listenerError],
+						'Form update and notification failed',
+					);
 				}
+				throw updateError;
 			}
+			flushInputs(form);
 		},
 		onFieldUpdate(callback: InputCallback) {
 			cleanup = cleanup ?? initialize();

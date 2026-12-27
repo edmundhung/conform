@@ -365,7 +365,7 @@ describe('createGlobalFormsObserver', () => {
 		expect(forms).toEqual([other, form]);
 	});
 
-	it('notifies all subscribers before rethrowing a batched listener error', (ctx) => {
+	it('notifies all subscribers and preserves batch and listener errors', (ctx) => {
 		const observer = createGlobalFormsObserver();
 		const form = document.createElement('form');
 		const input = document.createElement('input');
@@ -376,10 +376,11 @@ describe('createGlobalFormsObserver', () => {
 			form.remove();
 		});
 
-		const error = new Error('Listener failed');
+		const listenerError = new Error('Listener failed');
+		const updateError = new Error('Update failed');
 		const values: string[] = [];
-		observer.onFormUpdate(() => {
-			throw error;
+		const unsubscribe = observer.onFormUpdate(() => {
+			throw listenerError;
 		});
 		observer.onFormUpdate(() => values.push(input.value));
 
@@ -388,8 +389,24 @@ describe('createGlobalFormsObserver', () => {
 				change(input, 'first');
 				change(input, 'second');
 			}),
-		).toThrow(error);
+		).toThrow(listenerError);
 		expect(values).toEqual(['second']);
+
+		function failUpdate() {
+			change(input, 'partial');
+			throw updateError;
+		}
+
+		expect(() => observer.batchInputs(form, failUpdate)).toThrow(
+			expect.objectContaining({
+				name: 'AggregateError',
+				errors: [updateError, listenerError],
+			}),
+		);
+		expect(values).toEqual(['second', 'partial']);
+
+		unsubscribe();
+		expect(() => observer.batchInputs(form, failUpdate)).toThrow(updateError);
 	});
 
 	it('listens to reset event', async (ctx) => {
