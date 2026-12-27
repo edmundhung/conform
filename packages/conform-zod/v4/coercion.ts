@@ -316,7 +316,8 @@ function findCoercions(
 }
 
 /**
- * Maps the values of a discriminator to its schema in the option they belong to
+ * Lists the values of a discriminator with its schema in the option they belong to.
+ * Nested unions can repeat a value, with a different schema each time.
  */
 function getDiscriminatorFields(
 	type: $ZodType,
@@ -342,11 +343,10 @@ function getDiscriminatorFields(
  */
 function createDiscriminatorCoercion(
 	discriminator: string,
-	fields: Map<unknown, $ZodType>,
+	fields: Array<[unknown, $ZodType]>,
 	coerce: (type: $ZodType) => CoercionFunction | null,
 ): { match: CoercionFunction; restore: CoercionFunction } {
-	const coercions = Array.from(
-		fields,
+	const coercions = fields.map(
 		([value, field]) => [value, findCoercions(field, coerce)] as const,
 	);
 	const formValues = new WeakMap<object, unknown>();
@@ -364,7 +364,10 @@ function createDiscriminatorCoercion(
 
 			const text = (value as Record<string, unknown>)[discriminator];
 
-			if (typeof text !== 'string' || fields.has(text)) {
+			if (
+				typeof text !== 'string' ||
+				fields.some(([expected]) => expected === text)
+			) {
 				return value;
 			}
 
@@ -514,7 +517,7 @@ function coerceType(type: $ZodType, options: CoerceTypeOptions): $ZodType {
 		const { discriminator } = def as $ZodDiscriminatedUnionDef;
 		const { match, restore } = createDiscriminatorCoercion(
 			discriminator,
-			new Map(getDiscriminatorFields(type, discriminator)),
+			getDiscriminatorFields(type, discriminator),
 			options.convertText ?? options.coerce,
 		);
 

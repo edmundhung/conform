@@ -375,6 +375,30 @@ describe('coercion', () => {
 			});
 		});
 
+		test('should coerce a discriminator value repeated with another coercion', () => {
+			const strict = z.literal(1);
+			const a = z.object({ kind: z.literal(1), code: z.literal('a') });
+			const b = z.object({ kind: strict, code: z.literal('b') });
+			const { coerceFormValue } = configureCoercion({
+				customize: (type) => (type === strict ? (value) => value : null),
+			});
+
+			for (const options of [[a, b] as const, [b, a] as const]) {
+				const schema = coerceFormValue(
+					z.discriminatedUnion('kind', [
+						z.object({ kind: z.literal(0) }),
+						z.discriminatedUnion('code', options),
+					]),
+				);
+
+				expect(getResult(schema.safeParse({ kind: '1', code: 'a' }))).toEqual({
+					success: true,
+					data: { kind: 1, code: 'a' },
+				});
+				expect(schema.safeParse({ kind: '1', code: 'b' }).success).toBe(false);
+			}
+		});
+
 		test('should coerce the discriminator without validation', () => {
 			const schema = z.discriminatedUnion('score', [
 				z.object({ score: z.literal(1), total: z.number().min(10) }),
