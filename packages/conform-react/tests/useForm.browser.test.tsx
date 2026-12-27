@@ -910,6 +910,83 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 		await expectErrorMessage(form.description, 'Description is required');
 	});
 
+	test('leaves the validation to the server when onValidate returns undefined', async () => {
+		const schema = {
+			'~standard': {
+				version: 1,
+				vendor: 'test',
+				validate(value: unknown) {
+					return { value: value as { title: string } };
+				},
+				types: {} as {
+					input: { title: string };
+					output: { title: string };
+				},
+			},
+		} as const;
+		const results: Array<string> = [];
+
+		function ValidateForm(props: {
+			withSchema: boolean;
+			result: null | undefined;
+		}) {
+			const options = {
+				onValidate() {
+					return props.result;
+				},
+			};
+			const { form, fields, intent } = props.withSchema
+				? useForm(schema, options)
+				: useForm(options);
+
+			return (
+				<div
+					onSubmit={(event) => {
+						// Record whether the submission would reach the server,
+						// then stop it so the test page stays
+						results.push(
+							event.isDefaultPrevented()
+								? 'validated locally'
+								: 'sent to server',
+						);
+						event.preventDefault();
+					}}
+				>
+					<form {...form.props}>
+						<input
+							aria-label="Title"
+							name={fields.title.name}
+							defaultValue="Example"
+						/>
+						<button type="button" onClick={() => intent.validate('title')}>
+							Validate Title
+						</button>
+					</form>
+				</div>
+			);
+		}
+
+		for (const withSchema of [false, true]) {
+			for (const result of [null, undefined]) {
+				results.length = 0;
+
+				const screen = await render(
+					<ValidateForm withSchema={withSchema} result={result} />,
+				);
+
+				await userEvent.click(
+					screen.getByRole('button', { name: 'Validate Title' }),
+				);
+
+				expect(results).toEqual([
+					result === null ? 'validated locally' : 'sent to server',
+				]);
+
+				await screen.unmount();
+			}
+		}
+	});
+
 	test('reset intent', async () => {
 		const screen = await render(<Form />);
 		const form = getForm(screen);

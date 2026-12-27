@@ -102,6 +102,8 @@ A result is ignored if the form changed after it was submitted, such as through 
 
 Custom validation handler. Can be skipped when a schema is passed as the first argument, or combined with schema validation to customize validation errors.
 
+Return the validation errors, or `null` when there are none. Return `undefined` to leave the validation to the server, such as a check that needs a database. The form is then submitted to the server, including for `intent.validate()`.
+
 ### `onError?: ErrorHandler<ErrorShape>`
 
 Error handling callback triggered when validation errors occur. By default, it focuses the first invalid field.
