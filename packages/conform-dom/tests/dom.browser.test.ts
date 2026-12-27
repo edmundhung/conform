@@ -1317,14 +1317,77 @@ describe('requestSubmit', () => {
 		expect(handleSubmit).toBeCalledWith(form, submitter);
 	});
 
-	it('throws when submitter is not associated with the form', () => {
+	it('throws when submitter is not associated with the form', (ctx) => {
 		const form = document.createElement('form');
 		const submitter = document.createElement('button');
+
+		document.body.append(form, submitter);
+		ctx.onTestFinished(() => {
+			form.remove();
+			submitter.remove();
+		});
 
 		expect(() => requestSubmit(form, submitter)).toThrow(
 			'Submitter must be associated with the form.',
 		);
 	});
+
+	it.for([
+		['a button', 'button', undefined],
+		['an input', 'input', 'submit'],
+	] as const)(
+		'submits with %s submitter that is no longer in the document',
+		([, tagName, type], ctx) => {
+			for (const formId of [undefined, 'test-form']) {
+				const form = document.createElement('form');
+				const original = document.createElement(tagName);
+				const submissions: Array<{
+					submitter: HTMLElement | null;
+					formData: Array<[string, FormDataEntryValue]>;
+				}> = [];
+				const submitEventListener = (event: SubmitEvent) => {
+					event.preventDefault();
+					submissions.push({
+						submitter: event.submitter,
+						formData: Array.from(new FormData(form, event.submitter)),
+					});
+				};
+
+				if (formId) {
+					form.id = formId;
+				}
+
+				if (type) {
+					original.setAttribute('type', type);
+				}
+
+				original.name = 'intent';
+				original.value = 'publish';
+				// The submission changes `hidden` and `form`, which should be restored afterwards.
+				// `form` can point at an id the form no longer has.
+				original.setAttribute('hidden', 'hidden');
+				original.setAttribute('form', 'test-form');
+				form.appendChild(original);
+				form.addEventListener('submit', submitEventListener);
+				document.body.appendChild(form);
+				ctx.onTestFinished(() => {
+					form.removeEventListener('submit', submitEventListener);
+					form.remove();
+				});
+
+				// e.g. a temporary submitter removed while waiting for async validation
+				original.remove();
+				requestSubmit(form, original);
+
+				expect(submissions).toHaveLength(1);
+				expect(submissions[0]?.submitter).toBe(original);
+				expect(submissions[0]?.formData).toEqual([['intent', 'publish']]);
+				expect(original.isConnected).toBe(false);
+				expect(original.getAttribute('hidden')).toBe('hidden');
+				expect(original.getAttribute('form')).toBe('test-form');
+			}
+		},
+	);
 
 	it('creates a temporary submitter when requestSubmit is unavailable and submitter is null', (ctx) => {
 		const form = document.createElement('form');
@@ -1422,6 +1485,17 @@ describe('requestIntent', () => {
 		requestIntent(form, 'intent', 'fallback');
 
 		expect(handleSubmit).toHaveBeenCalledWith(form, form);
+		expect(form.elements).toHaveLength(0);
+	});
+
+	it('does not submit a form that is not in the document', () => {
+		const form = document.createElement('form');
+		const handleSubmit = vi.fn((event: SubmitEvent) => event.preventDefault());
+
+		form.addEventListener('submit', handleSubmit);
+
+		expect(() => requestIntent(form, 'intent', 'detached')).not.toThrow();
+		expect(handleSubmit).not.toHaveBeenCalled();
 		expect(form.elements).toHaveLength(0);
 	});
 });

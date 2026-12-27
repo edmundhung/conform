@@ -2203,6 +2203,55 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 	});
 
 	describe('async validation', () => {
+		test('submits an intent again after an async validation passes', async () => {
+			// Each validation waits here until the test settles it
+			const pendingValidations: Array<() => void> = [];
+			const validatedIntents: Array<FormDataEntryValue | null> = [];
+			const submittedIntents: Array<FormDataEntryValue | null> = [];
+
+			function AsyncForm() {
+				const { form, fields, intent } = useForm({
+					defaultValue: { title: 'Example' },
+					onValidate({ formData }) {
+						validatedIntents.push(formData.get(form.intentName));
+
+						return new Promise<null>((resolve) => {
+							pendingValidations.push(() => resolve(null));
+						});
+					},
+					onSubmit(event, { formData }) {
+						event.preventDefault();
+						submittedIntents.push(formData.get(form.intentName));
+					},
+				});
+
+				return (
+					<form {...form.props}>
+						<input
+							aria-label="Title"
+							name={fields.title.name}
+							defaultValue={fields.title.defaultValue}
+						/>
+						<button type="button" onClick={() => intent.submit('publish')}>
+							Publish
+						</button>
+					</form>
+				);
+			}
+
+			const screen = await render(<AsyncForm />);
+
+			await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
+			await expect.poll(() => pendingValidations.length).toBe(1);
+			expect(submittedIntents).toEqual([]);
+
+			pendingValidations[0]?.();
+			await expect.poll(() => submittedIntents.length).toBe(1);
+			expect(validatedIntents).toHaveLength(1);
+			expect(submittedIntents).toEqual(validatedIntents);
+			expect(submittedIntents[0]).not.toBeNull();
+		});
+
 		test('default behavior', async () => {
 			// Each async validation waits here until the test settles it, so the
 			// test decides when each result arrives instead of relying on timing
