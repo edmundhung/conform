@@ -1153,7 +1153,7 @@ export type ValidateContext<
 	 * The validated value from schema validation. Only defined when a schema is provided
 	 * and the validation succeeds. Undefined if no schema is provided or validation fails.
 	 */
-	schemaValue: SchemaValue;
+	schemaValue: SchemaValue | undefined;
 };
 
 export type ValidateHandler<

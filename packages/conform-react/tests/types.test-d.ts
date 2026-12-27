@@ -422,6 +422,20 @@ test('useForm', () => {
 		lastResult: null,
 	});
 
+	useForm(testSchema, {
+		onValidate({ error, schemaValue }) {
+			// @ts-expect-error The schema value is undefined when the schema validation fails
+			assertType<string>(schemaValue.email);
+
+			if (schemaValue) {
+				assertType<string>(schemaValue.email);
+				assertType<string>(schemaValue.password);
+			}
+
+			return error;
+		},
+	});
+
 	expectTypeOf(schemaBasedForm.form).toEqualTypeOf<FormMetadata<string[]>>();
 	expectTypeOf(schemaBasedForm.fields).toEqualTypeOf<
 		Fieldset<{ email: string; password: string }, string[]>
