@@ -50,9 +50,12 @@ The `error` is `null` when validation succeeds, and the `value` is `undefined` w
 ### Format Zod validation result on the server
 
 ```ts
-import { coerceFormValue, formatResult } from '@conform-to/zod/v3/future'; // Or import `@conform-to/zod/v4/future`.
+import { coerceFormValue, formatResult } from '@conform-to/zod/v3/future';
 import { parseSubmission, report } from '@conform-to/react/future';
 import { z } from 'zod';
+// If you are using Zod v4, import the helpers and `z` from the matching version:
+// import { coerceFormValue, formatResult } from '@conform-to/zod/v4/future';
+// import { z } from 'zod/v4';
 
 // Form values are strings, so coerce them before validating numbers and booleans
 const schema = coerceFormValue(
