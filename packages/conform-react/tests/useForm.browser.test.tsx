@@ -2015,28 +2015,41 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 			);
 		}
 
-		function interruptNextTransition(screen: RenderResult) {
+		// `beforeBump` runs at the same moment, e.g. to type into the form
+		function interruptNextTransition(
+			screen: RenderResult,
+			beforeBump?: () => void,
+		) {
 			const bump = screen.getByRole('button', { name: /Bump/ }).element();
 
 			if (!(bump instanceof HTMLElement)) {
 				throw new Error('Bump button not found');
 			}
 
-			interrupt = () => bump.click();
+			interrupt = () => {
+				beforeBump?.();
+				bump.click();
+			};
 		}
 
 		test.each([
 			{
 				title: 'keeps the new `lastResult`',
-				edited: false,
+				edit: 'never',
 				errors: 'server error',
 			},
 			{
 				title: 'still ignores an outdated `lastResult`',
-				edited: true,
+				edit: 'before',
 				errors: 'none',
 			},
-		])('$title', async ({ edited, errors }) => {
+			{
+				title:
+					'ignores the new `lastResult` if the form changes before React redoes the render',
+				edit: 'during',
+				errors: 'none',
+			},
+		])('$title', async ({ edit, errors }) => {
 			let setResult: (result: SubmissionResult<string[]>) => void = () => {};
 
 			function ResultForm(props: {
@@ -2089,13 +2102,18 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 			const result = report(parseSubmission(new FormData(formElement)), {
 				error: { fieldErrors: { name: ['server error'] } },
 			});
-			if (edited) {
-				await userEvent.fill(
-					screen.getByRole('textbox', { name: 'Name' }),
-					'Bob',
-				);
+			const input = screen.container.querySelector('input')!;
+
+			if (edit === 'before') {
+				await userEvent.fill(input, 'Bob');
 			}
-			interruptNextTransition(screen);
+			interruptNextTransition(screen, () => {
+				if (edit === 'during') {
+					// The user types while React is busy with the transition
+					input.value = 'Bob';
+					input.dispatchEvent(new Event('input', { bubbles: true }));
+				}
+			});
 			setResult(result);
 
 			await expect.element(screen.getByText('Result received')).toBeVisible();
