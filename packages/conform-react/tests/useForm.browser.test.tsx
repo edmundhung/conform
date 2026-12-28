@@ -1983,6 +1983,177 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 		});
 	});
 
+	describe('a transition that an urgent update interrupts', () => {
+		let interrupt: (() => void) | null = null;
+
+		// Slows the transition down so React yields partway through it. The
+		// first one then clicks "Bump", an urgent update outside the form, so
+		// React throws away the transition's render and redoes it later.
+		function Slow() {
+			const start = performance.now();
+
+			if (interrupt) {
+				// Runs once React yields this render
+				queueMicrotask(interrupt);
+				interrupt = null;
+			}
+
+			while (performance.now() - start < 20) {
+				// Burn time so React yields before committing the transition
+			}
+
+			return null;
+		}
+
+		function Bump() {
+			const [count, setCount] = useState(0);
+
+			return (
+				<button type="button" onClick={() => setCount(count + 1)}>
+					Bump {count}
+				</button>
+			);
+		}
+
+		function interruptNextTransition(screen: RenderResult) {
+			const bump = screen.getByRole('button', { name: /Bump/ }).element();
+
+			if (!(bump instanceof HTMLElement)) {
+				throw new Error('Bump button not found');
+			}
+
+			interrupt = () => bump.click();
+		}
+
+		test.each([
+			{
+				title: 'keeps the new `lastResult`',
+				edited: false,
+				errors: 'server error',
+			},
+			{
+				title: 'still ignores an outdated `lastResult`',
+				edited: true,
+				errors: 'none',
+			},
+		])('$title', async ({ edited, errors }) => {
+			let setResult: (result: SubmissionResult<string[]>) => void = () => {};
+
+			function ResultForm(props: {
+				lastResult: SubmissionResult<string[]> | null;
+			}) {
+				const { form, fields } = useForm<{ name: string }>({
+					lastResult: props.lastResult,
+					onValidate: () => undefined,
+					onSubmit(event) {
+						event.preventDefault();
+					},
+				});
+
+				return (
+					<form {...form.props}>
+						<input
+							aria-label="Name"
+							name={fields.name.name}
+							defaultValue="Alice"
+						/>
+						<output>{fields.name.errors?.join(', ') ?? 'none'}</output>
+						<button>Submit</button>
+					</form>
+				);
+			}
+
+			function Page() {
+				const [result, setState] = useState<SubmissionResult<string[]> | null>(
+					null,
+				);
+
+				setResult = (next) => startTransition(() => setState(next));
+
+				return (
+					<>
+						<Bump />
+						<ResultForm lastResult={result} />
+						{result ? <p>Result received</p> : null}
+						{result
+							? Array.from({ length: 15 }, (_, index) => <Slow key={index} />)
+							: null}
+					</>
+				);
+			}
+
+			const screen = await render(<Page />);
+			const formElement = screen.container.querySelector('form')!;
+
+			await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+			const result = report(parseSubmission(new FormData(formElement)), {
+				error: { fieldErrors: { name: ['server error'] } },
+			});
+			if (edited) {
+				await userEvent.fill(
+					screen.getByRole('textbox', { name: 'Name' }),
+					'Bob',
+				);
+			}
+			interruptNextTransition(screen);
+			setResult(result);
+
+			await expect.element(screen.getByText('Result received')).toBeVisible();
+			await expect
+				.element(screen.getByRole('status'))
+				.toHaveTextContent(errors);
+		});
+
+		test('keeps the new `key`', async () => {
+			let setRecord: (record: { id: string; name: string }) => void = () => {};
+
+			function RecordForm(props: { record: { id: string; name: string } }) {
+				const { form, fields } = useForm<{ name: string }>({
+					key: props.record.id,
+					defaultValue: { name: props.record.name },
+					onValidate: () => null,
+				});
+
+				return (
+					<form {...form.props}>
+						<input
+							aria-label="Name"
+							name={fields.name.name}
+							defaultValue={fields.name.defaultValue}
+						/>
+						<output>{fields.name.defaultValue}</output>
+					</form>
+				);
+			}
+
+			function Page() {
+				const [record, setState] = useState({ id: 'alice', name: 'Alice' });
+
+				setRecord = (next) => startTransition(() => setState(next));
+
+				return (
+					<>
+						<Bump />
+						<RecordForm record={record} />
+						{record.id !== 'alice'
+							? Array.from({ length: 15 }, (_, index) => <Slow key={index} />)
+							: null}
+					</>
+				);
+			}
+
+			const screen = await render(<Page />);
+
+			interruptNextTransition(screen);
+			setRecord({ id: 'bob', name: 'Bob' });
+
+			await expect.element(screen.getByRole('status')).toHaveTextContent('Bob');
+			await expect
+				.element(screen.getByRole('textbox', { name: 'Name' }))
+				.toHaveValue('Bob');
+		});
+	});
+
 	describe('batched intents', () => {
 		test('multiple updates', async () => {
 			const screen = await render(<Form />);

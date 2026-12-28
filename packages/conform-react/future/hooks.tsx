@@ -236,10 +236,20 @@ export function useConform<
 
 		return state;
 	});
-	const keyRef = useRef(options.key);
+	// The `key` and `lastResult` this form has handled. In React state rather
+	// than refs, so a render React throws away (e.g. a transition interrupted by
+	// an urgent update) takes them with it, and the next render handles them again.
+	const [handled, setHandled] = useState({
+		key: options.key,
+		result: lastResult,
+	});
 	const resetKeyRef = useRef(state.resetKey);
 	const optionsRef = useLatest(options);
-	const lastResultRef = useRef(lastResult);
+	// Whether each `lastResult` is applied. Deciding clears the pending request,
+	// so a render React redoes reuses the first answer.
+	const resultAnswersRef = useRef(
+		new WeakMap<SubmissionResult<ErrorShape>, boolean>(),
+	);
 	// Bumped whenever the form values change (user input, intents and key
 	// changes), so a result for an earlier submission can be recognized as stale.
 	const valueVersionRef = useRef(0);
@@ -338,8 +348,8 @@ export function useConform<
 		[formRef, optionsRef],
 	);
 
-	if (options.key !== keyRef.current) {
-		keyRef.current = options.key;
+	if (options.key !== handled.key) {
+		setHandled({ key: options.key, result: handled.result });
 		valueVersionRef.current++;
 		const formElement = getFormElement(formRef);
 
@@ -358,18 +368,24 @@ export function useConform<
 				lastCustomState: current.customState,
 			}),
 		);
-	} else if (lastResult && lastResult !== lastResultRef.current) {
-		const submittedVersion = pendingVersionRef.current;
+	} else if (lastResult && lastResult !== handled.result) {
+		let shouldApply = resultAnswersRef.current.get(lastResult);
 
-		lastResultRef.current = lastResult;
-		// Treat the result as the answer to the latest request, if any
-		pendingVersionRef.current = null;
+		setHandled({ key: handled.key, result: lastResult });
 
-		// Ignore the result if the form changed after the request was sent
-		if (
-			submittedVersion === null ||
-			submittedVersion === valueVersionRef.current
-		) {
+		if (shouldApply === undefined) {
+			const submittedVersion = pendingVersionRef.current;
+
+			// Treat the result as the answer to the latest request, if any
+			pendingVersionRef.current = null;
+			// Ignore the result if the form changed after the request was sent
+			shouldApply =
+				submittedVersion === null ||
+				submittedVersion === valueVersionRef.current;
+			resultAnswersRef.current.set(lastResult, shouldApply);
+		}
+
+		if (shouldApply) {
 			handleSubmission('server', lastResult, options);
 		}
 	}
