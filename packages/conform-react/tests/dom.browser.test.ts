@@ -386,14 +386,14 @@ test('restores selections by the first preserved option with each value', () => 
 	);
 	boundary.append(select);
 	form.append(boundary);
-	preserveInputs([select], form);
+	preserveInputs([select], form, 'colors');
 
 	select.replaceChildren(
 		new Option('Blue', 'blue'),
 		new Option('Green', 'green', false, true),
 		new Option('Red', 'red', false, true),
 	);
-	cleanupPreservedInputs(boundary, form);
+	cleanupPreservedInputs(boundary, form, 'colors');
 
 	expect(new FormData(form).getAll('colors')).toEqual(['blue']);
 });
