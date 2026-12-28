@@ -130,10 +130,6 @@ Hook to access field metadata from context. See [useField](./useField.md).
 
 Hook to get an intent dispatcher. See [useIntent](./useIntent.md).
 
-### `resolveSubmission`
-
-Helper to parse and resolve a submission payload with the factory's configured global intent handlers. See [resolveSubmission](./resolveSubmission.md).
-
 ### `config`
 
 The resolved configuration object. Spread this into another `configureForms` call to reuse and extend the configuration:
