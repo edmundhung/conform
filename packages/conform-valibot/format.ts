@@ -9,29 +9,6 @@ import { appendPath, type FormError } from '@conform-to/dom/future';
 
 export function formatResult<Schema extends GenericSchema | GenericSchemaAsync>(
 	result: SafeParseResult<Schema>,
-): FormError<string[]> | null;
-export function formatResult<
-	Schema extends GenericSchema | GenericSchemaAsync,
-	ErrorShape = string[],
->(
-	result: SafeParseResult<Schema>,
-	options: {
-		/** @deprecated This option will be removed in the next minor release, when the parsed value will always be included. */
-		includeValue: true;
-		/** Custom function to format validation issues for each field */
-		formatIssues: (issues: InferIssue<Schema>[], name: string) => ErrorShape;
-	},
-): {
-	error: FormError<ErrorShape> | null;
-	value: InferOutput<Schema> | undefined;
-};
-export function formatResult<Schema extends GenericSchema | GenericSchemaAsync>(
-	result: SafeParseResult<Schema>,
-	options: {
-		/** @deprecated This option will be removed in the next minor release, when the parsed value will always be included. */
-		includeValue: true;
-		formatIssues?: undefined;
-	},
 ): {
 	error: FormError<string[]> | null;
 	value: InferOutput<Schema> | undefined;
@@ -42,27 +19,25 @@ export function formatResult<
 >(
 	result: SafeParseResult<Schema>,
 	options: {
-		/** @deprecated This option will be removed in the next minor release, when the parsed value will always be included. */
-		includeValue?: false;
+		/** Custom function to format validation issues for each field */
 		formatIssues: (issues: InferIssue<Schema>[], name: string) => ErrorShape;
 	},
-): FormError<ErrorShape> | null;
+): {
+	error: FormError<ErrorShape> | null;
+	value: InferOutput<Schema> | undefined;
+};
 export function formatResult<
 	Schema extends GenericSchema | GenericSchemaAsync,
 	ErrorShape = string[],
 >(
 	result: SafeParseResult<Schema>,
 	options?: {
-		includeValue?: boolean;
 		formatIssues?: (issues: InferIssue<Schema>[], name: string) => ErrorShape;
 	},
-):
-	| FormError<string[] | ErrorShape>
-	| {
-			error: FormError<string[] | ErrorShape> | null;
-			value: InferOutput<Schema> | undefined;
-	  }
-	| null {
+): {
+	error: FormError<string[] | ErrorShape> | null;
+	value: InferOutput<Schema> | undefined;
+} {
 	let error: FormError<string[] | ErrorShape> | null = null;
 
 	if (!result.success) {
@@ -119,12 +94,8 @@ export function formatResult<
 		};
 	}
 
-	if (options?.includeValue) {
-		return {
-			error,
-			value: result.success ? result.output : undefined,
-		};
-	}
-
-	return error;
+	return {
+		error,
+		value: result.success ? result.output : undefined,
+	};
 }

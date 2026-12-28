@@ -34,7 +34,7 @@ export async function action({ request }: Route.ActionArgs) {
 	const submission = parseSubmission(formData);
 	const result = schema.safeParse(submission.payload);
 
-	let error = formatResult(result);
+	let { error } = formatResult(result);
 
 	if (!error?.fieldErrors.username) {
 		const isUsernameUnique = await new Promise<boolean>((resolve) => {

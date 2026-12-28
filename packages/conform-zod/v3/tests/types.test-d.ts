@@ -129,7 +129,6 @@ test('coerceStructure', () => {
 test('formatResult', () => {
 	const result = transformedSchema.safeParse({ age: '1' });
 	const formatted = formatResult(result);
-	const formattedWithValue = formatResult(result, { includeValue: true });
 	const formattedWithCustomIssues = formatResult(result, {
 		formatIssues(issues, name) {
 			return {
@@ -139,15 +138,17 @@ test('formatResult', () => {
 		},
 	});
 
-	expectTypeOf(formatted).toEqualTypeOf<FormError<string[]> | null>();
-	expectTypeOf(formattedWithValue).toEqualTypeOf<{
+	expectTypeOf(formatted).toEqualTypeOf<{
 		error: FormError<string[]> | null;
 		value: z.output<typeof transformedSchema> | undefined;
 	}>();
-	expectTypeOf(formattedWithCustomIssues).toEqualTypeOf<FormError<{
-		count: number;
-		name: string;
-	}> | null>();
+	expectTypeOf(formattedWithCustomIssues).toEqualTypeOf<{
+		error: FormError<{
+			count: number;
+			name: string;
+		}> | null;
+		value: z.output<typeof transformedSchema> | undefined;
+	}>();
 });
 
 test('getConstraints', () => {
