@@ -449,61 +449,48 @@ describe.each(testCases)('future export: $name', ({ useForm }) => {
 		};
 	}
 
-	test.each(['value', 'targetValue', 'both'] as const)(
-		'applies the %s option passed to submit update',
-		async (option) => {
-			function SubmitUpdateForm() {
-				const { form, fields } = useForm<
-					{ title: string },
-					string[],
-					{ title: string }
-				>({
-					defaultValue: { title: 'Initial title' },
-					onValidate({ payload }) {
-						return {
-							error: null,
-							value: { title: String(payload.title ?? '') },
-						};
-					},
-					onSubmit(event, { value, update }) {
-						event.preventDefault();
+	test('applies the targetValue option passed to submit update', async () => {
+		function SubmitUpdateForm() {
+			const { form, fields } = useForm<
+				{ title: string },
+				string[],
+				{ title: string }
+			>({
+				defaultValue: { title: 'Initial title' },
+				onValidate({ payload }) {
+					return {
+						error: null,
+						value: { title: String(payload.title ?? '') },
+					};
+				},
+				onSubmit(event, { value, update }) {
+					event.preventDefault();
 
-						if (option === 'value') {
-							update({ reset: true, value });
-						} else if (option === 'targetValue') {
-							update({ reset: true, targetValue: value });
-						} else {
-							update({
-								reset: true,
-								value: { title: 'Legacy title' },
-								targetValue: value,
-							});
-						}
-					},
-				});
+					update({ reset: true, targetValue: value });
+				},
+			});
 
-				return (
-					<form {...form.props}>
-						<label htmlFor={fields.title.id}>Submit update title</label>
-						<input
-							id={fields.title.id}
-							name={fields.title.name}
-							defaultValue={fields.title.defaultValue}
-						/>
-						<button>Save</button>
-					</form>
-				);
-			}
+			return (
+				<form {...form.props}>
+					<label htmlFor={fields.title.id}>Submit update title</label>
+					<input
+						id={fields.title.id}
+						name={fields.title.name}
+						defaultValue={fields.title.defaultValue}
+					/>
+					<button>Save</button>
+				</form>
+			);
+		}
 
-			const screen = await render(<SubmitUpdateForm />);
-			const title = screen.getByLabelText('Submit update title');
+		const screen = await render(<SubmitUpdateForm />);
+		const title = screen.getByLabelText('Submit update title');
 
-			await userEvent.clear(title);
-			await userEvent.type(title, 'Updated title');
-			await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-			await expect.element(title).toHaveValue('Updated title');
-		},
-	);
+		await userEvent.clear(title);
+		await userEvent.type(title, 'Updated title');
+		await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+		await expect.element(title).toHaveValue('Updated title');
+	});
 
 	test('ignores update() after the form is edited', async () => {
 		let deliverResult!: () => void;

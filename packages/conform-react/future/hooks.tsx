@@ -628,13 +628,9 @@ export function useConform<
 								// Ignore the result if the form changed after the submission
 								submittedVersion === valueVersionRef.current
 							) {
-								const targetValue =
-									'targetValue' in options
-										? options.targetValue
-										: options.value;
 								const submissionResult = report(result.submission, {
 									error: options.error,
-									targetValue,
+									targetValue: options.targetValue,
 									reset: options.reset,
 									keepFiles: true,
 								});
