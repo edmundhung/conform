@@ -50,18 +50,21 @@ The `error` is `null` when validation succeeds, and the `value` is `undefined` w
 ### Format Valibot validation result on the server
 
 ```ts
-import { formatResult } from '@conform-to/valibot/future';
+import { coerceFormValue, formatResult } from '@conform-to/valibot/future';
 import { parseSubmission, report } from '@conform-to/react/future';
 import * as v from 'valibot';
 
-const schema = v.object({
-  email: v.pipe(v.string(), v.email()),
-  age: v.pipe(v.number(), v.minValue(18)),
-  terms: v.pipe(
-    v.boolean(),
-    v.check((val) => val === true),
-  ),
-});
+// Form values are strings, so coerce them before validating numbers and booleans
+const schema = coerceFormValue(
+  v.object({
+    email: v.pipe(v.string(), v.email()),
+    age: v.pipe(v.number(), v.minValue(18)),
+    terms: v.pipe(
+      v.boolean(),
+      v.check((val) => val === true),
+    ),
+  }),
+);
 
 export async function action({ request }) {
   const formData = await request.formData();

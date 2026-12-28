@@ -50,15 +50,18 @@ The `error` is `null` when validation succeeds, and the `value` is `undefined` w
 ### Format Zod validation result on the server
 
 ```ts
-import { formatResult } from '@conform-to/zod/v3/future'; // Or import `@conform-to/zod/v4/future`.
+import { coerceFormValue, formatResult } from '@conform-to/zod/v3/future'; // Or import `@conform-to/zod/v4/future`.
 import { parseSubmission, report } from '@conform-to/react/future';
 import { z } from 'zod';
 
-const schema = z.object({
-  email: z.string().email(),
-  age: z.number().min(18),
-  terms: z.boolean().refine((val) => val === true),
-});
+// Form values are strings, so coerce them before validating numbers and booleans
+const schema = coerceFormValue(
+  z.object({
+    email: z.string().email(),
+    age: z.number().min(18),
+    terms: z.boolean().refine((val) => val === true),
+  }),
+);
 
 export async function action({ request }) {
   const formData = await request.formData();
