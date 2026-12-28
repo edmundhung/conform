@@ -10,14 +10,9 @@ import {
 	createGlobalFormsObserver,
 	getFormData,
 	isFieldElement,
-	parseSubmission,
-	requestSubmit,
-	report,
-	normalizeFormError,
 	defaultSerialize,
 	isPlainObject,
 	isGlobalInstance,
-	dispatchInternalUpdateEvent,
 } from '@conform-to/dom/future';
 import {
 	useEffect,
@@ -29,8 +24,6 @@ import {
 	useLayoutEffect,
 	forwardRef,
 } from 'react';
-import { resolveDefaultValue, resolveValidateResult } from './util';
-import { getApplyStatus, initializeState, updateState } from './state';
 import type {
 	Control,
 	Selector,
@@ -50,23 +43,19 @@ import type {
 	FormCustomState,
 	CustomStateHandler,
 } from './types';
-import { parseIntent, resolveIntent, applyIntent } from './intent';
 import {
 	deriveDefaultPayload,
 	getFormElement,
 	resolveControlPayload,
 	getSubmitEvent,
 	initializeField,
-	updateFormValue,
-	resetFormValue,
 	cleanupPreservedInputs,
 	preserveInputs,
 } from './dom';
 import { flushSync } from 'react-dom';
+import { type FormInstance, createForm } from './core';
 
-// Static reset key for consistent hydration during Next.js prerendering
-// See: https://nextjs.org/docs/messages/next-prerender-current-time-client
-export const INITIAL_KEY = 'INITIAL_KEY';
+export { INITIAL_KEY } from './core';
 
 const observer = createGlobalFormsObserver({
 	// Render every control reset by the same native reset in one go, before
@@ -172,6 +161,8 @@ export function useConform<
 		intentHandlers: Record<string, IntentHandler<any, any>>;
 		customStateHandlers?: CustomStateHandlers | undefined;
 		lastResult?: SubmissionResult<NoInfer<ErrorShape>> | null | undefined;
+		shouldValidate?: 'onSubmit' | 'onBlur' | 'onInput' | undefined;
+		shouldRevalidate?: 'onSubmit' | 'onBlur' | 'onInput' | undefined;
 		onValidate?:
 			| ValidateHandler<ErrorShape, Value, SchemaValue, SchemaErrorShape>
 			| undefined;
@@ -183,261 +174,57 @@ export function useConform<
 ): [
 	FormState<ErrorShape, FormCustomState<CustomStateHandlers>>,
 	(event: React.FormEvent<HTMLFormElement>) => void,
+	FormInstance<ErrorShape, Value, CustomStateHandlers>,
 ] {
-	const { lastResult } = options;
-	const [state, setState] = useState<
-		FormState<ErrorShape, FormCustomState<CustomStateHandlers>>
-	>(() => {
-		let state = initializeState<ErrorShape, CustomStateHandlers>({
-			defaultValue: resolveDefaultValue(
-				options.defaultValue,
-				options.intentName,
-				options.allowMissingItems,
-			),
-			customStateHandlers: options.customStateHandlers,
-			resetKey: INITIAL_KEY,
+	// Both refs hold the committed values. They must be declared before the
+	// effects below, which read them through the form's getters.
+	const optionsRef = useLatest(options);
+	const formRefRef = useLatest(formRef);
+	const [form] = useState(() =>
+		createForm<ErrorShape, Value, CustomStateHandlers>(
+			() => getFormElement(formRefRef.current),
+			() => optionsRef.current,
+		),
+	);
+	const [state, setState] = useState(() => form.initializeState());
+	// The props this component has handled, as React state so a render React
+	// throws away leaves no trace ("Storing information from previous renders")
+	const [handled, setHandled] = useState({
+		key: options.key,
+		result: options.lastResult,
+	});
+
+	if (options.key !== handled.key) {
+		setHandled({ ...handled, key: options.key });
+		setState((current) =>
+			form.initializeState({ lastState: current, formOptions: options }),
+		);
+	} else if (options.lastResult && options.lastResult !== handled.result) {
+		setHandled({ ...handled, result: options.lastResult });
+
+		const action = form.handleResult(options.lastResult, {
+			formOptions: options,
 		});
 
-		if (lastResult) {
-			const intent = parseIntent(lastResult.submission.intent, {
-				handlers: options.intentHandlers,
-			});
-
-			if (intent) {
-				const result = applyIntent(lastResult, intent, {
-					handlers: options.intentHandlers,
-				});
-
-				state = updateState(state, {
-					type: 'initialize',
-					intent,
-					result,
-					ctx: {
-						intentHandlers: options.intentHandlers,
-						customStateHandlers: options.customStateHandlers,
-						status: getApplyStatus(lastResult.targetValue, result.targetValue),
-						reset() {
-							return initializeState<ErrorShape, CustomStateHandlers>({
-								defaultValue: resolveDefaultValue(
-									result.targetValue ?? options.defaultValue,
-									options.intentName,
-									options.allowMissingItems,
-								),
-								resetKey: INITIAL_KEY,
-								customStateHandlers: options.customStateHandlers,
-								lastCustomState: state.customState,
-								result: result,
-							});
-						},
-					},
-				});
-			}
-		}
-
-		return state;
-	});
-	const keyRef = useRef(options.key);
-	const resetKeyRef = useRef(state.resetKey);
-	const optionsRef = useLatest(options);
-	const lastResultRef = useRef(lastResult);
-	// Bumped whenever the form values change (user input, intents and key
-	// changes), so a result for an earlier submission can be recognized as stale.
-	const valueVersionRef = useRef(0);
-	// The form version when the latest request was sent to the server
-	const pendingVersionRef = useRef<number | null>(null);
-	const pendingValueRef = useRef<Record<string, FormValue> | undefined>(
-		undefined,
-	);
-	const lastAsyncResultRef = useRef<{
-		result: SubmissionResult<ErrorShape>;
-		resolvedValue: Value | undefined;
-	} | null>(null);
-	const abortControllerRef = useRef<AbortController | null>(null);
-	const handleSubmission = useCallback(
-		(
-			type: 'server' | 'client' | 'client:async',
-			result: SubmissionResult<ErrorShape>,
-			options = optionsRef.current,
-		) => {
-			const normalizedResult = !result.error
-				? result
-				: {
-						...result,
-						error: normalizeFormError(result.error),
-					};
-			const intent = parseIntent(result.submission.intent, {
-				handlers: options.intentHandlers,
-			});
-
-			if (!intent) {
-				throw new Error(
-					`Invalid form intent found in the submission result; Received intent: ${result.submission.intent}`,
-				);
-			}
-
-			const formElement = getFormElement(formRef);
-			const finalResult =
-				type === 'client'
-					? applyIntent(normalizedResult, intent, {
-							handlers: options.intentHandlers,
-						})
-					: normalizedResult;
-			const shouldNotifyFormUpdate =
-				// Server results can replace values too. The async client phase only
-				// resolves validation for the target applied by the initial client phase.
-				type !== 'client:async' &&
-				(finalResult.reset || typeof finalResult.targetValue !== 'undefined');
-
-			if (type === 'client' && shouldNotifyFormUpdate) {
-				valueVersionRef.current++;
-			}
-
-			if (formElement && shouldNotifyFormUpdate) {
-				dispatchInternalUpdateEvent(formElement);
-			}
-
-			setState((current) =>
-				updateState(current, {
-					type,
-					intent,
-					result: finalResult,
-					ctx: {
-						intentHandlers: options.intentHandlers,
-						customStateHandlers: options.customStateHandlers,
-						status: getApplyStatus(
-							normalizedResult.targetValue,
-							finalResult.targetValue,
-						),
-						reset() {
-							return initializeState<ErrorShape, CustomStateHandlers>({
-								defaultValue: resolveDefaultValue(
-									finalResult.targetValue ?? options.defaultValue,
-									options.intentName,
-									options.allowMissingItems,
-								),
-								customStateHandlers: options.customStateHandlers,
-								lastCustomState: current.customState,
-								result: finalResult,
-							});
-						},
-					},
-				}),
-			);
-
-			// TODO: move on error handler to a new effect
-			if (formElement && finalResult.error) {
-				optionsRef.current.onError?.({
-					formElement,
-					error: finalResult.error,
-					intent: intent,
-				});
-			}
-
-			return finalResult;
-		},
-		[formRef, optionsRef],
-	);
-
-	if (options.key !== keyRef.current) {
-		keyRef.current = options.key;
-		valueVersionRef.current++;
-		const formElement = getFormElement(formRef);
-
-		if (formElement) {
-			dispatchInternalUpdateEvent(formElement);
-		}
-
-		setState((current) =>
-			initializeState<ErrorShape, CustomStateHandlers>({
-				defaultValue: resolveDefaultValue(
-					options.defaultValue,
-					options.intentName,
-					options.allowMissingItems,
-				),
-				customStateHandlers: options.customStateHandlers,
-				lastCustomState: current.customState,
-			}),
-		);
-	} else if (lastResult && lastResult !== lastResultRef.current) {
-		const submittedVersion = pendingVersionRef.current;
-
-		lastResultRef.current = lastResult;
-		// Treat the result as the answer to the latest request, if any
-		pendingVersionRef.current = null;
-
-		// Ignore the result if the form changed after the request was sent
-		if (
-			submittedVersion === null ||
-			submittedVersion === valueVersionRef.current
-		) {
-			handleSubmission('server', lastResult, options);
+		if (action) {
+			setState((current) => form.updateState(current, action));
 		}
 	}
 
-	useEffect(() => {
-		return () => {
-			// Cancel pending validation request
-			abortControllerRef.current?.abort('The component is unmounted');
-		};
-	}, []);
+	// The cleanup cancels pending async validation on unmount.
+	// StrictMode's extra run just subscribes again.
+	useSafeLayoutEffect(
+		() =>
+			form.subscribe((action) =>
+				setState((current) => form.updateState(current, action)),
+			),
+		[form],
+	);
 
-	useEffect(() => {
-		const handleInput = (event: Event) => {
-			const target = event.target;
-
-			if (
-				// Listening in the capture phase means no handler has run yet, so a
-				// prevented event can only be one Conform dispatched for its own update
-				!event.defaultPrevented &&
-				(isFieldElement(target) || target instanceof HTMLFieldSetElement) &&
-				target.name !== '' &&
-				target.form === getFormElement(formRef)
-			) {
-				valueVersionRef.current++;
-			}
-		};
-
-		document.addEventListener('input', handleInput, true);
-
-		return () => {
-			document.removeEventListener('input', handleInput, true);
-		};
-	}, [formRef]);
-
+	// After React has updated the page: input values, resets, onError and fieldset notices
 	useSafeLayoutEffect(() => {
-		const formElement = getFormElement(formRef);
-
-		// Reset the form values if the reset key changes
-		if (formElement && state.resetKey !== resetKeyRef.current) {
-			resetKeyRef.current = state.resetKey;
-			resetFormValue(
-				formElement,
-				state.defaultValue,
-				optionsRef.current.serialize,
-			);
-			pendingValueRef.current = undefined;
-		}
-	}, [formRef, state.resetKey, state.defaultValue, optionsRef]);
-
-	useSafeLayoutEffect(() => {
-		if (state.targetValue) {
-			const formElement = getFormElement(formRef);
-
-			if (!formElement) {
-				// eslint-disable-next-line no-console
-				console.error('Failed to update form value; No form element found');
-				return;
-			}
-
-			updateFormValue(
-				formElement,
-				state.targetValue,
-				optionsRef.current.serialize,
-			);
-		}
-
-		pendingValueRef.current = undefined;
-	}, [formRef, state.targetValue, optionsRef]);
+		form.updateInputs(state);
+	}, [form, state]);
 
 	const handleSubmit = useCallback(
 		(event: React.FormEvent<HTMLFormElement>) => {
@@ -447,209 +234,27 @@ export function useConform<
 				return;
 			}
 
+			const nativeEvent = getSubmitEvent(event);
+			let submit: ReturnType<typeof form.handleSubmit>;
+
 			try {
-				const abortController = new AbortController();
-
-				// Keep track of the abort controller so we can cancel the previous request if a new one is made
-				abortControllerRef.current?.abort('A new submission is made');
-				abortControllerRef.current = abortController;
-
-				let result: SubmissionResult<ErrorShape> | undefined;
-				let resolvedValue: Value | undefined;
-
-				const formElement = event.currentTarget;
-				const submitEvent = getSubmitEvent(event);
-				const formData = getFormData(formElement, submitEvent.submitter);
-				const submission = parseSubmission(formData, {
-					intentName: optionsRef.current.intentName,
-					allowMissingItems: optionsRef.current.allowMissingItems,
-				});
-				const intent = parseIntent(submission.intent, {
-					handlers: optionsRef.current.intentHandlers,
-				});
-
-				// Patch missing fields in the submission object
-				const fieldNames = new Set(submission.fields);
-
-				for (const element of formElement.elements) {
-					if (isFieldElement(element) && element.name) {
-						fieldNames.add(element.name);
-					}
+				submit = form.handleSubmit(nativeEvent);
+			} finally {
+				// React tracks `preventDefault()` on its own event object, and code
+				// after this handler (e.g. React Router's <Form>) checks it there
+				if (nativeEvent.defaultPrevented && !event.isDefaultPrevented()) {
+					event.preventDefault();
 				}
+			}
 
-				if (fieldNames.size !== submission.fields.length) {
-					submission.fields = Array.from(fieldNames);
-				}
-
-				// Override submission value if the pending value is not applied yet (i.e. batch updates)
-				if (pendingValueRef.current !== undefined) {
-					submission.payload = pendingValueRef.current;
-				}
-
-				const lastAsyncResult = lastAsyncResultRef.current;
-
-				// Clear the last async result so it won't affect the next submission
-				lastAsyncResultRef.current = null;
-
-				if (
-					lastAsyncResult &&
-					// Only default submission will be re-submitted after async validation
-					intent?.type === 'submit' &&
-					// Ensure the submission payload is the same as the one being validated
-					deepEqual(
-						submission.payload,
-						lastAsyncResult.result.submission.payload,
-					)
-				) {
-					result = lastAsyncResult.result;
-					resolvedValue = lastAsyncResult.resolvedValue;
-				} else {
-					const value = resolveIntent(submission, {
-						handlers: optionsRef.current.intentHandlers,
-						intent,
-						allowMissingItems: optionsRef.current.allowMissingItems,
-					});
-					const submissionResult = report<ErrorShape>(submission, {
-						keepFiles: true,
-						targetValue: value,
-					});
-
-					const validateResult =
-						// Skip validation on form reset
-						value !== undefined
-							? optionsRef.current.onValidate?.({
-									payload: value,
-									error: {
-										formErrors: null,
-										fieldErrors: {},
-									},
-									intent,
-									formElement,
-									submitter: submitEvent.submitter,
-									formData,
-									schemaValue: undefined,
-								})
-							: { error: null };
-
-					const { syncResult, asyncResult } =
-						resolveValidateResult(validateResult);
-
-					if (typeof syncResult !== 'undefined') {
-						submissionResult.error = syncResult.error;
-						resolvedValue = syncResult.value;
-					}
-
-					if (typeof asyncResult !== 'undefined') {
-						// Update the form when the validation result is resolved
-						asyncResult.then(({ error, value }) => {
-							// Update the form with the validation result
-							// There is no need to flush the update in this case
-							if (!abortController.signal.aborted) {
-								submissionResult.error = error;
-
-								handleSubmission('client:async', submissionResult);
-
-								// If the form is meant to be submitted and there is no error
-								if (
-									submissionResult.error === null &&
-									intent?.type === 'submit'
-								) {
-									// Keep track of the validated payload and resume submission on the next task.
-									// Calling requestSubmit() directly from the async callback, or from a
-									// microtask, can still be ignored before the native submission lifecycle
-									// has fully settled.
-									setTimeout(() => {
-										if (abortController.signal.aborted) {
-											return;
-										}
-
-										lastAsyncResultRef.current = {
-											resolvedValue: value,
-											result: submissionResult,
-										};
-										requestSubmit(formElement, submitEvent.submitter);
-									}, 0);
-								}
-							}
-						});
-					}
-
-					const clientResult = handleSubmission('client', submissionResult);
-
-					if (clientResult.reset || clientResult.targetValue !== undefined) {
-						pendingValueRef.current =
-							clientResult.targetValue ??
-							resolveDefaultValue(
-								optionsRef.current.defaultValue,
-								optionsRef.current.intentName,
-								optionsRef.current.allowMissingItems,
-							);
-					}
-
-					if (
-						// If client validation happens
-						(typeof syncResult !== 'undefined' ||
-							typeof asyncResult !== 'undefined') &&
-						// Either the form is not meant to be submitted (i.e. intent is present) or there is an error / pending validation.
-						// A staged result can report no errors while its pending result is still unknown.
-						(intent?.type !== 'submit' ||
-							clientResult.error !== null ||
-							typeof asyncResult !== 'undefined')
-					) {
-						event.preventDefault();
-					}
-
-					result = clientResult;
-				}
-
-				const submittedVersion = valueVersionRef.current;
-
-				// We might not prevent form submission if server validation is required
-				if (!event.isDefaultPrevented()) {
-					pendingVersionRef.current = submittedVersion;
-				}
-
-				// But the `onSubmit` handler should be triggered only if there is no intent
-				if (!event.isDefaultPrevented() && intent?.type === 'submit') {
-					optionsRef.current.onSubmit?.(event, {
-						formData,
-						get value() {
-							if (typeof resolvedValue === 'undefined') {
-								throw new Error(
-									'`value` is not available; Please make sure you have included the value in the `onValidate` result.',
-								);
-							}
-
-							return resolvedValue;
-						},
-						update(options) {
-							if (
-								!abortController.signal.aborted &&
-								// Ignore the result if the form changed after the submission
-								submittedVersion === valueVersionRef.current
-							) {
-								const submissionResult = report(result.submission, {
-									error: options.error,
-									targetValue: options.targetValue,
-									reset: options.reset,
-									keepFiles: true,
-								});
-								handleSubmission('server', submissionResult);
-							}
-						},
-					});
-				}
-			} catch (error) {
-				// Don't let the browser fall back to a native submission, which would
-				// navigate away and lose what the user entered
-				event.preventDefault();
-				throw error;
+			if (submit) {
+				optionsRef.current.onSubmit?.(event, submit);
 			}
 		},
-		[handleSubmission, optionsRef],
+		[form, optionsRef],
 	);
 
-	return [state, handleSubmit];
+	return [state, handleSubmit, form];
 }
 
 /**
@@ -710,11 +315,11 @@ export function useControl(options: ControlOptions = {}): Control<any> {
 	 * stores an override in React state. Until then, the fieldset follows the
 	 * latest option directly, just like a standard control.
 	 *
-	 * Conform dispatches an internal event before replacing form values through a
-	 * reset, target value or new form key. Once that happens, the option becomes
-	 * the source of truth until the next control.change(), which replaces the
-	 * override and clears the marker. Keeping the inactive override avoids another
-	 * render just to clear stale state.
+	 * Conform dispatches an internal event when it replaces form values through a
+	 * reset, target value or new form key: before the form renders for intents,
+	 * and after it for server results and key changes. The control then drops the
+	 * override, so the option is the source of truth until the next
+	 * control.change().
 	 *
 	 * A native form reset restores each descendant to its own default, which is
 	 * the override itself. Once the reset is done and was not canceled, the
@@ -752,6 +357,14 @@ export function useControl(options: ControlOptions = {}): Control<any> {
 					event.target === input.form
 				) {
 					hasInternalUpdateSinceChangeRef.current = true;
+
+					// The notice can arrive after the form rendered (server results and
+					// key changes), so render the new default value now. Intents send it
+					// from the submit handler, where this joins the form's own update.
+					if (structuralOverrideRef.current !== null) {
+						structuralOverrideRef.current = null;
+						setStructuralOverride(null);
+					}
 				}
 			}),
 		[],

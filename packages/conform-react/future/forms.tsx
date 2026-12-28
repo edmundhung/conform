@@ -9,7 +9,6 @@ import {
 import { useLatest, useConform } from './hooks';
 import { StandardSchemaV1 } from './standard-schema';
 import {
-	isTouched,
 	getFieldset,
 	getField,
 	getFormMetadata,
@@ -375,7 +374,7 @@ export function configureForms<
 		);
 		const fallbackId = useId();
 		const formId = options.id ?? `form-${fallbackId}`;
-		const [state, handleSubmit] = useConform<
+		const [state, handleSubmit, conform] = useConform<
 			FormShape,
 			ErrorShape,
 			Value,
@@ -391,6 +390,11 @@ export function configureForms<
 			customStateHandlers,
 			serialize,
 			intentName: globalConfig.intentName,
+			shouldValidate: options.shouldValidate ?? globalConfig.shouldValidate,
+			shouldRevalidate:
+				options.shouldRevalidate ??
+				options.shouldValidate ??
+				globalConfig.shouldRevalidate,
 			onError: options.onError ?? focusFirstInvalidField,
 			onValidate(ctx) {
 				if (schema) {
@@ -520,20 +524,7 @@ export function configureForms<
 						return;
 					}
 
-					const shouldValidate =
-						optionsRef.current.shouldValidate ?? globalConfig.shouldValidate;
-					const shouldRevalidate =
-						optionsRef.current.shouldRevalidate ??
-						optionsRef.current.shouldValidate ??
-						globalConfig.shouldRevalidate;
-
-					if (
-						isTouched(state, event.target.name)
-							? shouldRevalidate === 'onInput'
-							: shouldValidate === 'onInput'
-					) {
-						intent.validate(event.target.name);
-					}
+					conform.handleInput(event.nativeEvent, state);
 				},
 				handleBlur(event) {
 					if (
@@ -566,23 +557,10 @@ export function configureForms<
 						return;
 					}
 
-					const shouldValidate =
-						optionsRef.current.shouldValidate ?? globalConfig.shouldValidate;
-					const shouldRevalidate =
-						optionsRef.current.shouldRevalidate ??
-						optionsRef.current.shouldValidate ??
-						globalConfig.shouldRevalidate;
-
-					if (
-						isTouched(state, event.target.name)
-							? shouldRevalidate === 'onBlur'
-							: shouldValidate === 'onBlur'
-					) {
-						intent.validate(event.target.name);
-					}
+					conform.handleBlur(event.nativeEvent, state);
 				},
 			}),
-			[formId, state, serialize, constraint, handleSubmit, intent, optionsRef],
+			[formId, state, serialize, constraint, handleSubmit, conform, optionsRef],
 		);
 		const form = useMemo(
 			() =>

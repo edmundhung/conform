@@ -2418,7 +2418,15 @@ describe('submit handlers that throw', () => {
 			type: 'submit',
 			target: formElement,
 			currentTarget: formElement,
-			nativeEvent: { target: formElement, submitter: null },
+			nativeEvent: {
+				target: formElement,
+				submitter: null,
+				// The future export calls `preventDefault()` on the native event
+				defaultPrevented: false,
+				preventDefault() {
+					this.defaultPrevented = true;
+				},
+			},
 			preventDefault() {
 				defaultPrevented = true;
 			},
