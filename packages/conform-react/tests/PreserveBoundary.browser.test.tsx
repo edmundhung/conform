@@ -702,4 +702,126 @@ describe('PreserveBoundary', () => {
 			JSON.parse(submitted.element().textContent ?? '{}'),
 		).not.toHaveProperty('companyName');
 	});
+
+	it('restores a checkbox or radio without a value attribute', async () => {
+		function TestComponent() {
+			const [show, setShow] = useState(true);
+			const [submittedData, setSubmittedData] = useState<
+				Record<string, string>
+			>({});
+
+			return (
+				<Form
+					onSubmit={(formData) => {
+						const data: Record<string, string> = {};
+						formData.forEach((value, key) => {
+							if (typeof value === 'string') {
+								data[key] = value;
+							}
+						});
+						setSubmittedData(data);
+					}}
+				>
+					{show ? (
+						<PreserveBoundary name="step">
+							<input type="checkbox" name="agree" aria-label="Agree" />
+							<input type="radio" name="choice" aria-label="Choice" />
+							<input name="title" aria-label="Title" />
+						</PreserveBoundary>
+					) : null}
+					<button type="button" onClick={() => setShow(!show)}>
+						Toggle
+					</button>
+					<pre data-testid="submitted">{JSON.stringify(submittedData)}</pre>
+				</Form>
+			);
+		}
+
+		const screen = await render(<TestComponent />);
+
+		const toggleButton = screen.getByText('Toggle');
+		const submitButton = screen.getByText('Submit');
+		const submitted = screen.getByTestId('submitted');
+
+		await userEvent.click(screen.getByLabelText('Agree'));
+		await userEvent.click(screen.getByLabelText('Choice'));
+		await userEvent.fill(screen.getByLabelText('Title'), 'Hello');
+
+		// Unmount and remount the boundary
+		await userEvent.click(toggleButton);
+		await userEvent.click(toggleButton);
+
+		await expect.element(screen.getByLabelText('Agree')).toBeChecked();
+		await expect.element(screen.getByLabelText('Choice')).toBeChecked();
+		await expect.element(screen.getByLabelText('Title')).toHaveValue('Hello');
+
+		await userEvent.click(submitButton);
+		await expect
+			.element(submitted)
+			.toHaveTextContent(
+				JSON.stringify({ agree: 'on', choice: 'on', title: 'Hello' }),
+			);
+	});
+
+	it('restores fields when a name or value contains a double quote', async () => {
+		function TestComponent() {
+			const [show, setShow] = useState(true);
+			const [submittedData, setSubmittedData] = useState<
+				Record<string, string>
+			>({});
+
+			return (
+				<Form
+					onSubmit={(formData) => {
+						const data: Record<string, string> = {};
+						formData.forEach((value, key) => {
+							if (typeof value === 'string') {
+								data[key] = value;
+							}
+						});
+						setSubmittedData(data);
+					}}
+				>
+					{show ? (
+						<PreserveBoundary name='step "one"'>
+							<input name='title "main"' aria-label="Title" />
+							<input
+								type="checkbox"
+								name="size"
+								value='12"'
+								aria-label="12 inch"
+							/>
+						</PreserveBoundary>
+					) : null}
+					<button type="button" onClick={() => setShow(!show)}>
+						Toggle
+					</button>
+					<pre data-testid="submitted">{JSON.stringify(submittedData)}</pre>
+				</Form>
+			);
+		}
+
+		const screen = await render(<TestComponent />);
+
+		const toggleButton = screen.getByText('Toggle');
+		const submitButton = screen.getByText('Submit');
+		const submitted = screen.getByTestId('submitted');
+
+		await userEvent.fill(screen.getByLabelText('Title'), 'Hello');
+		await userEvent.click(screen.getByLabelText('12 inch'));
+
+		// Unmount and remount the boundary
+		await userEvent.click(toggleButton);
+		await userEvent.click(toggleButton);
+
+		await expect.element(screen.getByLabelText('Title')).toHaveValue('Hello');
+		await expect.element(screen.getByLabelText('12 inch')).toBeChecked();
+
+		await userEvent.click(submitButton);
+		await expect
+			.element(submitted)
+			.toHaveTextContent(
+				JSON.stringify({ 'title "main"': 'Hello', size: '12"' }),
+			);
+	});
 });

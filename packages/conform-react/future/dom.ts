@@ -360,26 +360,32 @@ export function cleanupPreservedInputs(
 		HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
 	>('input,select,textarea');
 	const container = getPersistContainer(form);
+	// Compare properties instead of building a CSS selector, as a name or value
+	// can contain any character and a checkbox without a value attribute
+	// still has the value "on"
+	const persistedInputs = Array.from(container.children).filter(
+		(
+			element,
+		): element is HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement =>
+			isFieldElement(element) &&
+			(!name || element.getAttribute(PERSIST_ATTR) === name),
+	);
 
 	for (const input of inputs) {
 		if (!isFieldElement(input) || !input.name) {
 			continue;
 		}
 
-		// For checkbox/radio, match by field name + value (+ boundary name if provided)
-		// For other inputs, match by field name only (+ boundary name if provided)
+		// For checkbox/radio, match by field name + value
+		// For other inputs, match by field name only
 		const isCheckboxOrRadio =
 			input.type === 'checkbox' || input.type === 'radio';
-
-		// Query the persist container, not the whole form
-		const boundarySelector = name ? `[${PERSIST_ATTR}="${name}"]` : '';
-		const selector = isCheckboxOrRadio
-			? `${boundarySelector}[name="${input.name}"][value="${input.value}"]`
-			: `${boundarySelector}[name="${input.name}"]`;
-
-		const persisted = container.querySelector<
-			HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
-		>(selector);
+		const index = persistedInputs.findIndex(
+			(persisted) =>
+				persisted.name === input.name &&
+				(!isCheckboxOrRadio || persisted.value === input.value),
+		);
+		const persisted = persistedInputs[index];
 
 		if (persisted) {
 			if (
@@ -417,16 +423,16 @@ export function cleanupPreservedInputs(
 			}
 
 			persisted.remove();
+			persistedInputs.splice(index, 1);
 		}
 	}
 
 	// If name is provided, remove any remaining persisted inputs with this name
 	// (handles the case where inputs were removed from the boundary)
 	if (name) {
-		const remainingPersisted = container.querySelectorAll(
-			`[${PERSIST_ATTR}="${name}"]`,
-		);
-		remainingPersisted.forEach((el) => el.remove());
+		for (const persisted of persistedInputs) {
+			persisted.remove();
+		}
 	}
 }
 
