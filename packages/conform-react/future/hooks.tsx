@@ -1,8 +1,4 @@
 import {
-	type FormValue,
-	type ParseSubmissionOptions,
-	type Serialize,
-	type SubmissionResult,
 	deepEqual,
 	change,
 	focus,
@@ -28,10 +24,6 @@ import type {
 	Control,
 	Selector,
 	UseFormDataOptions,
-	ValidateHandler,
-	ErrorHandler,
-	SubmitHandler,
-	FormState,
 	FormRef,
 	BaseControlProps,
 	StandardControlOptions,
@@ -39,23 +31,16 @@ import type {
 	CheckedControlOptions,
 	CustomControlOptions,
 	ControlOptions,
-	IntentHandler,
-	FormCustomState,
-	CustomStateHandler,
 } from './types';
 import {
 	deriveDefaultPayload,
 	getFormElement,
 	resolveControlPayload,
-	getSubmitEvent,
 	initializeField,
 	cleanupPreservedInputs,
 	preserveInputs,
 } from './dom';
 import { flushSync } from 'react-dom';
-import { type FormInstance, createForm } from './core';
-
-export { INITIAL_KEY } from './core';
 
 const observer = createGlobalFormsObserver({
 	// Render every control reset by the same native reset in one go, before
@@ -130,131 +115,6 @@ function PreserveBoundaryImpl(props: {
 			{props.children}
 		</fieldset>
 	);
-}
-
-/**
- * Core form hook that manages form state, validation, and submission.
- * Handles both sync and async validation, intent dispatching, and DOM updates.
- */
-export function useConform<
-	FormShape extends Record<string, any>,
-	ErrorShape,
-	Value = undefined,
-	SchemaValue = undefined,
-	SchemaErrorShape = unknown,
-	CustomStateHandlers extends Record<
-		string,
-		CustomStateHandler<any, any, ErrorShape>
-	> = {},
->(
-	formRef: FormRef,
-	options: {
-		key?: string | undefined;
-		defaultValue?:
-			| Record<string, FormValue>
-			| URLSearchParams
-			| null
-			| undefined;
-		serialize: Serialize;
-		intentName: string;
-		allowMissingItems?: ParseSubmissionOptions['allowMissingItems'];
-		intentHandlers: Record<string, IntentHandler<any, any>>;
-		customStateHandlers?: CustomStateHandlers | undefined;
-		lastResult?: SubmissionResult<NoInfer<ErrorShape>> | null | undefined;
-		shouldValidate?: 'onSubmit' | 'onBlur' | 'onInput' | undefined;
-		shouldRevalidate?: 'onSubmit' | 'onBlur' | 'onInput' | undefined;
-		onValidate?:
-			| ValidateHandler<ErrorShape, Value, SchemaValue, SchemaErrorShape>
-			| undefined;
-		onError?: ErrorHandler<ErrorShape> | undefined;
-		onSubmit?:
-			| SubmitHandler<FormShape, NoInfer<ErrorShape>, NoInfer<Value>>
-			| undefined;
-	},
-): [
-	FormState<ErrorShape, FormCustomState<CustomStateHandlers>>,
-	(event: React.FormEvent<HTMLFormElement>) => void,
-	FormInstance<ErrorShape, Value, CustomStateHandlers>,
-] {
-	// Both refs hold the committed values. They must be declared before the
-	// effects below, which read them through the form's getters.
-	const optionsRef = useLatest(options);
-	const formRefRef = useLatest(formRef);
-	const [form] = useState(() =>
-		createForm<ErrorShape, Value, CustomStateHandlers>(
-			() => getFormElement(formRefRef.current),
-			() => optionsRef.current,
-		),
-	);
-	const [state, setState] = useState(() => form.initializeState());
-	// The props this component has handled, as React state so a render React
-	// throws away leaves no trace ("Storing information from previous renders")
-	const [handled, setHandled] = useState({
-		key: options.key,
-		result: options.lastResult,
-	});
-
-	if (options.key !== handled.key) {
-		setHandled({ ...handled, key: options.key });
-		setState((current) =>
-			form.initializeState({ lastState: current, formOptions: options }),
-		);
-	} else if (options.lastResult && options.lastResult !== handled.result) {
-		setHandled({ ...handled, result: options.lastResult });
-
-		const action = form.handleResult(options.lastResult, {
-			formOptions: options,
-		});
-
-		if (action) {
-			setState((current) => form.updateState(current, action));
-		}
-	}
-
-	// The cleanup cancels pending async validation on unmount.
-	// StrictMode's extra run just subscribes again.
-	useSafeLayoutEffect(
-		() =>
-			form.subscribe((action) =>
-				setState((current) => form.updateState(current, action)),
-			),
-		[form],
-	);
-
-	// After React has updated the page: input values, resets, onError and fieldset notices
-	useSafeLayoutEffect(() => {
-		form.updateInputs(state);
-	}, [form, state]);
-
-	const handleSubmit = useCallback(
-		(event: React.FormEvent<HTMLFormElement>) => {
-			// Submit events from a form rendered in a portal bubble through the
-			// React tree. Ignore them unless they originated from this form.
-			if (event.target !== event.currentTarget) {
-				return;
-			}
-
-			const nativeEvent = getSubmitEvent(event);
-			let submit: ReturnType<typeof form.handleSubmit>;
-
-			try {
-				submit = form.handleSubmit(nativeEvent);
-			} finally {
-				// React tracks `preventDefault()` on its own event object, and code
-				// after this handler (e.g. React Router's <Form>) checks it there
-				if (nativeEvent.defaultPrevented && !event.isDefaultPrevented()) {
-					event.preventDefault();
-				}
-			}
-
-			if (submit) {
-				optionsRef.current.onSubmit?.(event, submit);
-			}
-		},
-		[form, optionsRef],
-	);
-
-	return [state, handleSubmit, form];
 }
 
 /**

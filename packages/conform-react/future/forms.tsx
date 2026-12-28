@@ -1,12 +1,21 @@
 import { isFieldElement, FieldName } from '@conform-to/dom';
 import { DEFAULT_INTENT_NAME, defaultSerialize } from '@conform-to/dom/future';
-import { useContext, useMemo, useId, useState, createContext } from 'react';
+import {
+	useCallback,
+	useContext,
+	useMemo,
+	useId,
+	useState,
+	createContext,
+} from 'react';
+import { type CreateFormOptions, createForm } from './core';
 import {
 	focusFirstInvalidField,
 	createIntentDispatcher,
 	getFormElement,
+	getSubmitEvent,
 } from './dom';
-import { useLatest, useConform } from './hooks';
+import { useLatest, useSafeLayoutEffect } from './hooks';
 import { StandardSchemaV1 } from './standard-schema';
 import {
 	getFieldset,
@@ -364,7 +373,6 @@ export function configureForms<
 				(schema ? globalConfig.getConstraints?.(schema) : undefined),
 			[options.constraint, schema],
 		);
-		const optionsRef = useLatest(options);
 		const serialize = useMemo(
 			() => resolveSerialize(options.serialize, globalSerialize),
 			[options.serialize],
@@ -374,14 +382,13 @@ export function configureForms<
 		);
 		const fallbackId = useId();
 		const formId = options.id ?? `form-${fallbackId}`;
-		const [state, handleSubmit, conform] = useConform<
-			FormShape,
+		// Resolved every render, as main did when calling useConform
+		const formOptions: CreateFormOptions<
 			ErrorShape,
 			Value,
-			any,
-			SchemaErrorShape,
 			GlobalCustomStateHandlers
-		>(formId, {
+		> &
+			Pick<typeof options, 'key' | 'onSubmit' | 'onInput' | 'onBlur'> = {
 			...options,
 			intentHandlers: mergeIntentHandlers(
 				globalIntentHandlers,
@@ -481,7 +488,84 @@ export function configureForms<
 
 				return options.onValidate(ctx as any);
 			},
+		};
+		// Both refs hold the committed values. They must be declared before the
+		// effects below, which read them through the form instance's getters.
+		const optionsRef = useLatest(formOptions);
+		const formIdRef = useLatest(formId);
+		const [formInstance] = useState(() =>
+			createForm<ErrorShape, Value, GlobalCustomStateHandlers>(
+				() => getFormElement(formIdRef.current),
+				() => optionsRef.current,
+			),
+		);
+		const [state, setState] = useState(() => formInstance.initializeState());
+		// The props this hook has handled, as React state so a render React
+		// throws away leaves no trace ("Storing information from previous renders")
+		const [handled, setHandled] = useState({
+			key: options.key,
+			result: options.lastResult,
 		});
+
+		if (options.key !== handled.key) {
+			setHandled({ ...handled, key: options.key });
+			setState((current) =>
+				formInstance.initializeState({ lastState: current, formOptions }),
+			);
+		} else if (options.lastResult && options.lastResult !== handled.result) {
+			setHandled({ ...handled, result: options.lastResult });
+
+			const action = formInstance.handleResult(options.lastResult, {
+				formOptions,
+			});
+
+			if (action) {
+				setState((current) => formInstance.updateState(current, action));
+			}
+		}
+
+		// The cleanup cancels pending async validation on unmount.
+		// StrictMode's extra run just subscribes again.
+		useSafeLayoutEffect(
+			() =>
+				formInstance.subscribe((action) =>
+					setState((current) => formInstance.updateState(current, action)),
+				),
+			[formInstance],
+		);
+
+		// After React has updated the page: input values, resets, onError and fieldset notices
+		useSafeLayoutEffect(() => {
+			formInstance.updateInputs(state);
+		}, [formInstance, state]);
+
+		const handleSubmit = useCallback(
+			(event: React.FormEvent<HTMLFormElement>) => {
+				// Submit events from a form rendered in a portal bubble through the
+				// React tree. Ignore them unless they originated from this form.
+				if (event.target !== event.currentTarget) {
+					return;
+				}
+
+				const nativeEvent = getSubmitEvent(event);
+				let submit: ReturnType<typeof formInstance.handleSubmit>;
+
+				try {
+					submit = formInstance.handleSubmit(nativeEvent);
+				} finally {
+					// React tracks `preventDefault()` on its own event object, and code
+					// after this handler (e.g. React Router's <Form>) checks it there
+					if (nativeEvent.defaultPrevented && !event.isDefaultPrevented()) {
+						event.preventDefault();
+					}
+				}
+
+				if (submit) {
+					optionsRef.current.onSubmit?.(event, submit);
+				}
+			},
+			[formInstance, optionsRef],
+		);
 		const intent = useIntent<FormShape, GlobalIntentHandlers>(formId);
 		const context = useMemo<
 			FormContext<ErrorShape, FormCustomState<GlobalCustomStateHandlers>>
@@ -524,7 +608,7 @@ export function configureForms<
 						return;
 					}
 
-					conform.handleInput(event.nativeEvent, state);
+					formInstance.handleInput(event.nativeEvent, state);
 				},
 				handleBlur(event) {
 					if (
@@ -557,10 +641,18 @@ export function configureForms<
 						return;
 					}
 
-					conform.handleBlur(event.nativeEvent, state);
+					formInstance.handleBlur(event.nativeEvent, state);
 				},
 			}),
-			[formId, state, serialize, constraint, handleSubmit, conform, optionsRef],
+			[
+				formId,
+				state,
+				serialize,
+				constraint,
+				handleSubmit,
+				formInstance,
+				optionsRef,
+			],
 		);
 		const form = useMemo(
 			() =>
