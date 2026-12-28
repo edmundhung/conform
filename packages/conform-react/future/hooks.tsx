@@ -156,7 +156,7 @@ export function useControl(options: ControlOptions = {}): Control<any> {
 		},
 		formRef,
 		register: control.register,
-		change: control.change as (value: unknown) => void,
+		change: control.change,
 		focus: control.focus,
 		blur: control.blur,
 	};

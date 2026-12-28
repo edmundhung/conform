@@ -14,6 +14,7 @@ import {
 	type FormError,
 	type FormValue,
 	type ParseSubmissionOptions,
+	type Serialize,
 	type SubmissionResult,
 	type ValidationAttributes,
 	DEFAULT_INTENT_NAME,
@@ -31,7 +32,9 @@ import {
 import type { StandardSchemaV1 } from './standard-schema';
 import type {
 	ApplyStatus,
+	CustomStateDefinition,
 	CustomStateHandler,
+	DefaultValue,
 	ErrorHandler,
 	BaseFieldMetadata,
 	BaseFormMetadata,
@@ -40,13 +43,18 @@ import type {
 	FormAction,
 	FormContext,
 	FormCustomState,
+	FormIntent,
 	FormMetadata,
 	FormState,
+	InferFormShape,
+	InferOptions,
+	InferOutput,
 	IntentDispatcher,
 	IntentHandler,
 	MaybePromise,
 	SubmitContext,
 	UnknownIntent,
+	ValidateContext,
 	ValidateHandler,
 	ValidateResult,
 } from './types';
@@ -88,180 +96,422 @@ type ValidationTiming = 'onSubmit' | 'onBlur' | 'onInput';
 
 /** Options for one form, named as in `useForm` */
 export type CreateFormOptions<
+	FormShape extends Record<string, any> = Record<string, any>,
 	ErrorShape = any,
 	Value = undefined,
+	Schema = undefined,
+	SchemaErrorShape = ErrorShape,
+	CustomIntentHandlers extends Record<string, IntentHandler<any, any>> = {},
+	GlobalIntentHandlers extends Record<string, IntentHandler<any, any>> = {},
 	CustomStateHandlers extends Record<
 		string,
-		CustomStateHandler<any, any, ErrorShape>
+		CustomStateHandler<any, any, any>
 	> = {},
-	Schema = unknown,
 > = {
 	/** Used for field ids when the form element isn't available, e.g. on the server */
 	id?: string | undefined;
-	defaultValue?: Record<string, FormValue> | URLSearchParams | null | undefined;
+	/** Server-side submission result for form state synchronization. */
 	lastResult?: SubmissionResult<ErrorShape> | null | undefined;
 	/**
+	 * Initial form values. Can be a partial object matching your form structure or
+	 * URL search parameters.
+	 */
+	defaultValue?: DefaultValue<FormShape> | URLSearchParams | undefined;
+	/**
 	 * Validated with `validateSchema` from `configureForms`; a Standard Schema by default.
-	 * A Standard Schema also types the fields (its input) and the submitted value (its output).
+	 * The schema also types the fields (its input) and the submitted value (its output).
 	 */
 	schema?: Schema | undefined;
-	schemaOptions?: unknown;
+	/**
+	 * Schema-specific validation options (e.g., Zod's errorMap).
+	 * The available options depend on the schema library configured in `configureForms`.
+	 */
+	schemaOptions?: InferOptions<Schema>;
+	/**
+	 * Override serialization for specific fields on this form and delegate the rest
+	 * to the configured global serializer.
+	 */
 	serialize?: CustomSerialize | undefined;
-	allowMissingItems?: ParseSubmissionOptions['allowMissingItems'];
-	intents?: Record<string, IntentHandler<any, any>> | undefined;
-	customState?: CustomStateHandlers | undefined;
-	constraint?: Record<string, ValidationAttributes> | null | undefined;
+	/** Custom intent handlers available only to this form instance. */
+	intents?: CustomIntentHandlers | undefined;
+	/** Custom state available only to this form instance. */
+	customState?:
+		| CustomStateDefinition<
+				CustomStateHandlers,
+				GlobalIntentHandlers & CustomIntentHandlers
+		  >
+		| undefined;
+	/** HTML validation attributes for fields (required, minLength, pattern, etc.). */
+	constraint?: Record<string, ValidationAttributes> | undefined;
+	/**
+	 * Determines when validation should run for the first time on a field.
+	 * Overrides the default configured through `configureForms()` if provided.
+	 *
+	 * @default Inherits from `configureForms()`, or "onSubmit" if not configured
+	 */
 	shouldValidate?: ValidationTiming | undefined;
+	/**
+	 * Determines when validation should run again after the field has been validated once.
+	 * Overrides the default configured through `configureForms()` if provided.
+	 *
+	 * @default Inherits from `configureForms()`, or same as shouldValidate
+	 */
 	shouldRevalidate?: ValidationTiming | undefined;
-	onValidate?: ValidateHandler<ErrorShape, Value, any, any> | undefined;
-	onError?: ErrorHandler<ErrorShape> | undefined;
-};
-
-/** The fields' shape: a Standard Schema's input, or any object otherwise */
-export type InferFormShape<Schema> =
-	Schema extends StandardSchemaV1<infer Input, any>
-		? Input extends Record<string, any>
-			? Input
-			: Record<string, any>
-		: Record<string, any>;
-
-/** The submitted value: a Standard Schema's output, or `undefined` without a schema */
-export type InferFormValue<Schema> =
-	Schema extends StandardSchemaV1<any, infer Output> ? Output : undefined;
-
-/** The error shape: `string[]` from a Standard Schema, or anything otherwise */
-export type InferErrorShape<Schema> = Schema extends StandardSchemaV1
-	? string[]
-	: any;
+	/** Error handling callback triggered when validation errors occur. By default, it focuses the first invalid field. */
+	onError?: ErrorHandler<NoInfer<ErrorShape>> | undefined;
+	/** Custom validation handler. Can be skipped when a schema is passed, or combined with schema validation to customize errors. */
+	onValidate?:
+		| ValidateHandler<
+				ErrorShape,
+				Value,
+				InferOutput<Schema>,
+				SchemaErrorShape,
+				| FormIntent<
+						FormShape,
+						DefaultIntentHandlers & GlobalIntentHandlers & CustomIntentHandlers
+				  >
+				| undefined
+		  >
+		| undefined;
+} & Pick<ParseSubmissionOptions, 'allowMissingItems'>;
 
 /** Defaults shared by every form created through `configureForms(config).createForm` */
-export type FormsConfig = {
-	/** @default "__intent__" */
+export type FormsConfig<
+	BaseErrorShape = any,
+	BaseSchema = StandardSchemaV1,
+	SchemaErrorShape = string[],
+	CustomFormMetadata extends Record<string, unknown> = {},
+	CustomFieldMetadata extends Record<string, unknown> = {},
+	CustomIntentHandlers extends Record<string, IntentHandler<any, any>> = {},
+	CustomStateHandlers extends Record<
+		string,
+		CustomStateHandler<any, any, BaseErrorShape>
+	> = {},
+> = {
+	/**
+	 * The name of the submit button field that indicates the submission intent.
+	 * @default "__intent__"
+	 */
 	intentName?: string | undefined;
+	/** A custom serializer for converting form values. */
 	serialize?: CustomSerialize | undefined;
-	intents?: Record<string, IntentHandler<any, any>> | undefined;
-	customState?: Record<string, CustomStateHandler<any, any, any>> | undefined;
-	/** @default "onSubmit" */
-	shouldValidate?: ValidationTiming | undefined;
-	/** @default Same as shouldValidate */
-	shouldRevalidate?: ValidationTiming | undefined;
-	/** @default Standard Schema validation */
-	validateSchema?:
-		| ((
-				schema: any,
-				payload: Record<string, FormValue>,
-				options?: any,
-		  ) => MaybePromise<{ error: FormError<any> | null; value?: unknown }>)
+	/** Intent handlers available to every form created by this factory. */
+	intents?: CustomIntentHandlers | undefined;
+	/** Custom state available to every form created by this factory. */
+	customState?:
+		| CustomStateDefinition<CustomStateHandlers, CustomIntentHandlers>
 		| undefined;
+	/**
+	 * Determines when validation should run for the first time on a field.
+	 * @default "onSubmit"
+	 */
+	shouldValidate?: ValidationTiming | undefined;
+	/**
+	 * Determines when validation should run again after the field has been validated once.
+	 * @default Same as shouldValidate
+	 */
+	shouldRevalidate?: ValidationTiming | undefined;
+	/**
+	 * A type guard for the schemas `validateSchema` accepts. A `schema` option
+	 * it rejects throws before validation.
+	 * @default Checks for a Standard Schema, unless `validateSchema` is provided
+	 */
+	isSchema?: ((schema: unknown) => schema is BaseSchema) | undefined;
+	/**
+	 * Validates a schema against form payload.
+	 * @default Standard Schema validation
+	 */
+	validateSchema?:
+		| (<Schema extends BaseSchema>(
+				schema: Schema,
+				payload: Record<string, FormValue>,
+				options?: InferOptions<Schema>,
+		  ) => MaybePromise<{
+				error: FormError<SchemaErrorShape> | null;
+				value?: InferOutput<Schema>;
+		  }>)
+		| undefined;
+	/** A type guard function to specify the shape of error objects, e.g. `shape<string>()`. */
+	isError?: ((error: unknown) => error is BaseErrorShape) | undefined;
+	/** Extracts HTML validation constraints from a schema. */
 	getConstraints?:
-		| ((schema: any) => Record<string, ValidationAttributes> | undefined)
+		| (<Schema extends BaseSchema>(
+				schema: Schema,
+		  ) => Record<string, ValidationAttributes> | undefined)
+		| undefined;
+	/** Extends form metadata with custom properties. */
+	extendFormMetadata?:
+		| (<ErrorShape extends BaseErrorShape>(
+				metadata: BaseFormMetadata<
+					ErrorShape,
+					FormCustomState<CustomStateHandlers>
+				>,
+		  ) => CustomFormMetadata)
+		| undefined;
+	/**
+	 * Extends field metadata with custom properties.
+	 * Use `when` for properties that depend on the field shape.
+	 */
+	extendFieldMetadata?:
+		| (<FieldShape, ErrorShape extends BaseErrorShape>(
+				metadata: BaseFieldMetadata<FieldShape, ErrorShape>,
+				ctx: {
+					form: BaseFormMetadata<
+						ErrorShape,
+						FormCustomState<CustomStateHandlers>
+					>;
+					when: DefineConditionalField;
+				},
+		  ) => CustomFieldMetadata)
 		| undefined;
 };
 
-type ActionContext = {
-	intentHandlers: Record<string, IntentHandler<any, any>>;
-	customStateHandlers:
-		| Record<string, CustomStateHandler<any, any, any>>
-		| undefined;
-	status: ApplyStatus;
-	/** The default value a reset goes back to, resolved with the options the action was created with */
-	getResetValue: () => Record<string, unknown>;
-	/** The reset key of the state a reset creates. Only set for the initial result. */
-	resetKey?: string | undefined;
+type ActionContext<ErrorShape, CustomState extends Record<string, unknown>> = {
 	/** The reset key on screen when the submission this result answers was sent */
 	submittedResetKey?: string | undefined;
+	/** Applies the action with the handlers and default value of the options it was created with */
+	apply(
+		state: FormState<ErrorShape, CustomState>,
+	): FormState<ErrorShape, CustomState>;
 };
 
 /** A change to the form state, created by the form and applied with `updateState` */
-export type CoreFormAction<ErrorShape = any> = FormAction<
+export type CoreFormAction<
+	ErrorShape = string[],
+	CustomState extends Record<string, unknown> = {},
+> = FormAction<
 	ErrorShape,
 	UnknownIntent,
-	ActionContext
+	ActionContext<ErrorShape, CustomState>
 >;
 
 export type FormInstance<
-	ErrorShape = any,
-	Value = undefined,
-	CustomStateHandlers extends Record<
-		string,
-		CustomStateHandler<any, any, ErrorShape>
-	> = {},
 	FormShape extends Record<string, any> = Record<string, any>,
+	ErrorShape = string[],
+	Value = undefined,
+	CustomFormMetadata extends Record<string, unknown> = {},
+	CustomFieldMetadata extends Record<string, unknown> = {},
+	CustomIntentHandlers extends Record<string, IntentHandler<any, any>> = {},
+	CustomState extends Record<string, unknown> = {},
+	/** The options the form was created with. Methods that take `formOptions` accept the same. */
+	Options = CreateFormOptions<FormShape, ErrorShape, Value>,
 > = {
 	initializeState(options?: {
 		/** The state being replaced, e.g. when the form switches to other data */
-		lastState?: FormState<ErrorShape, any> | undefined;
-		formOptions?: CreateFormOptions<ErrorShape, Value, CustomStateHandlers>;
-	}): FormState<ErrorShape, FormCustomState<CustomStateHandlers>>;
+		lastState?: FormState<ErrorShape, CustomState> | undefined;
+		/** The options of the current render, e.g. from a render a view library hasn't committed yet */
+		formOptions?: Options | undefined;
+	}): FormState<ErrorShape, CustomState>;
 	updateState(
-		state: FormState<ErrorShape, FormCustomState<CustomStateHandlers>>,
-		action: CoreFormAction<ErrorShape>,
-	): FormState<ErrorShape, FormCustomState<CustomStateHandlers>>;
+		state: FormState<ErrorShape, CustomState>,
+		action: CoreFormAction<ErrorShape, CustomState>,
+	): FormState<ErrorShape, CustomState>;
 	subscribe(
-		listener: (action: CoreFormAction<ErrorShape>) => void,
+		listener: (action: CoreFormAction<ErrorShape, CustomState>) => void,
 		options?: { signal?: AbortSignal | undefined },
 	): () => void;
 	handleSubmit(
 		event: SubmitEvent,
 	): SubmitContext<FormShape, ErrorShape, Value> | undefined;
-	handleInput(event: Event, state: FormState<ErrorShape, any>): void;
-	handleBlur(event: Event, state: FormState<ErrorShape, any>): void;
+	handleInput(event: Event, state: FormState<ErrorShape, CustomState>): void;
+	handleBlur(event: Event, state: FormState<ErrorShape, CustomState>): void;
 	handleResult(
 		result: SubmissionResult<ErrorShape>,
-		options?: {
-			formOptions?: CreateFormOptions<ErrorShape, Value, CustomStateHandlers>;
-		},
-	): CoreFormAction<ErrorShape> | undefined;
-	updateInputs(state: FormState<ErrorShape, any>): void;
+		options?: { formOptions?: Options | undefined },
+	): CoreFormAction<ErrorShape, CustomState> | undefined;
+	updateInputs(state: FormState<ErrorShape, CustomState>): void;
 	/**
-	 * Reads errors, touched state, ids and default values for the form and its fields.
+	 * Reads errors, touched state, ids and default values for the form and its fields,
+	 * extended by `extendFormMetadata` and `extendFieldMetadata` from `configureForms`.
 	 * Safe to call while rendering and on the server.
 	 */
-	getFormMetadata<
-		CustomFormMetadata extends Record<string, unknown> = {},
-		CustomFieldMetadata extends Record<string, unknown> = {},
-	>(
-		state: FormState<ErrorShape, FormCustomState<CustomStateHandlers>>,
-		options?: {
-			formOptions?: CreateFormOptions<ErrorShape, Value, CustomStateHandlers>;
-			extendFormMetadata?:
-				| ((
-						metadata: BaseFormMetadata<
-							ErrorShape,
-							FormCustomState<CustomStateHandlers>
-						>,
-				  ) => CustomFormMetadata)
-				| undefined;
-			extendFieldMetadata?:
-				| (<FieldShape>(
-						metadata: BaseFieldMetadata<FieldShape, ErrorShape>,
-						ctx: {
-							form: BaseFormMetadata<
-								ErrorShape,
-								FormCustomState<CustomStateHandlers>
-							>;
-							when: DefineConditionalField;
-						},
-				  ) => CustomFieldMetadata)
-				| undefined;
-		},
+	getFormMetadata(
+		state: FormState<ErrorShape, CustomState>,
+		options?: { formOptions?: Options | undefined },
 	): FormMetadata<
 		ErrorShape,
 		CustomFormMetadata,
 		CustomFieldMetadata,
-		FormCustomState<CustomStateHandlers>,
+		CustomState,
+		FormShape
+	>;
+	/**
+	 * Reads the metadata with more properties, e.g. event handlers a view library
+	 * binds, and with these extensions instead of the ones from `configureForms`.
+	 * The extensions see the extra properties, `extendFieldMetadata` as `ctx.form`.
+	 */
+	getFormMetadata<
+		ExtraMetadata extends Record<string, unknown> = {},
+		ExtendedFormMetadata extends Record<string, unknown> = {},
+		ExtendedFieldMetadata extends Record<string, unknown> = {},
+	>(
+		state: FormState<ErrorShape, CustomState>,
+		options: MetadataExtensions<
+			ErrorShape,
+			CustomState,
+			ExtraMetadata,
+			ExtendedFormMetadata,
+			ExtendedFieldMetadata
+		> & { formOptions?: Options | undefined },
+	): FormMetadata<
+		ErrorShape,
+		ExtraMetadata & ExtendedFormMetadata,
+		ExtendedFieldMetadata,
+		CustomState,
 		FormShape
 	>;
 	/** Submits an intent, e.g. `form.intent.insert({ name: 'tasks' })` */
-	intent: IntentDispatcher<FormShape, DefaultIntentHandlers>;
+	intent: IntentDispatcher<FormShape, CustomIntentHandlers>;
+};
+
+/** Extra properties and extensions for one `getFormMetadata` call */
+export type MetadataExtensions<
+	ErrorShape,
+	CustomState extends Record<string, unknown>,
+	ExtraMetadata extends Record<string, unknown>,
+	ExtendedFormMetadata extends Record<string, unknown>,
+	ExtendedFieldMetadata extends Record<string, unknown>,
+> = {
+	extraMetadata?: ExtraMetadata | undefined;
+	extendFormMetadata?:
+		| ((
+				metadata: BaseFormMetadata<ErrorShape, CustomState> & ExtraMetadata,
+		  ) => ExtendedFormMetadata)
+		| undefined;
+	extendFieldMetadata?:
+		| (<FieldShape>(
+				metadata: BaseFieldMetadata<FieldShape, ErrorShape>,
+				ctx: {
+					form: BaseFormMetadata<ErrorShape, CustomState> & ExtraMetadata;
+					when: DefineConditionalField;
+				},
+		  ) => ExtendedFieldMetadata)
+		| undefined;
+};
+
+/** What the form gives `onValidate`; the resolved options add the rest of its context */
+type ValidationInput = {
+	payload: Record<string, FormValue>;
+	intent: UnknownIntent | undefined;
+	formData: FormData;
+	formElement: HTMLFormElement;
+	submitter: HTMLElement | null;
 };
 
 /**
- * Combines the config with one form's options, as `useForm` did. Cached per
- * options object, since forms read their options on every event: a getter
- * returns a new object when the options change.
+ * One form's options combined with the config, as the form reads them. The
+ * schema and `onValidate` become `validate`, which knows their types.
  */
-function createOptionsResolver(config: FormsConfig) {
+type ResolvedFormOptions<
+	ErrorShape,
+	Value,
+	CustomStateHandlers extends Record<
+		string,
+		CustomStateHandler<any, any, ErrorShape>
+	>,
+> = {
+	id: string | undefined;
+	lastResult: SubmissionResult<ErrorShape> | null | undefined;
+	defaultValue: Record<string, FormValue> | URLSearchParams | null | undefined;
+	allowMissingItems: ParseSubmissionOptions['allowMissingItems'];
+	intentName: string;
+	serialize: Serialize;
+	intentHandlers: Record<string, IntentHandler<any, any>>;
+	customStateHandlers: CustomStateHandlers;
+	shouldValidate: ValidationTiming;
+	shouldRevalidate: ValidationTiming;
+	constraint: Record<string, ValidationAttributes> | null;
+	onError: ErrorHandler<ErrorShape>;
+	/** Runs the schema and `onValidate`. Undefined when the form has neither. */
+	validate:
+		| ((
+				input: ValidationInput,
+		  ) => ReturnType<ValidateHandler<ErrorShape, Value>>)
+		| undefined;
+};
+
+/**
+ * The options `createForm` from `configureForms` takes. `onValidate` is required
+ * when the schema's errors don't match the configured error shape, since it
+ * decides the errors.
+ */
+export type ConfiguredFormOptions<
+	Schema,
+	ErrorShape,
+	Value,
+	BaseErrorShape,
+	SchemaErrorShape,
+	CustomIntentHandlers extends Record<string, IntentHandler<any, any>>,
+	GlobalIntentHandlers extends Record<string, IntentHandler<any, any>>,
+	CustomStateHandlers extends Record<
+		string,
+		CustomStateHandler<any, any, ErrorShape>
+	>,
+> = CreateFormOptions<
+	SchemaFormShape<Schema>,
+	ErrorShape,
+	Value,
+	Schema,
+	SchemaErrorShape,
+	CustomIntentHandlers,
+	GlobalIntentHandlers,
+	CustomStateHandlers
+> &
+	([Schema] extends [undefined]
+		? {}
+		: SchemaErrorShape extends BaseErrorShape
+			? {}
+			: {
+					onValidate: ValidateHandler<
+						ErrorShape,
+						Value,
+						InferOutput<Schema>,
+						SchemaErrorShape,
+						| FormIntent<
+								SchemaFormShape<Schema>,
+								DefaultIntentHandlers &
+									GlobalIntentHandlers &
+									CustomIntentHandlers
+						  >
+						| undefined
+					>;
+				});
+
+/** The fields' shape of a form with this schema, or any object without one */
+type SchemaFormShape<Schema> = [Schema] extends [undefined]
+	? Record<string, unknown>
+	: InferFormShape<Schema>;
+
+type FormElementInput =
+	| HTMLFormElement
+	| string
+	| (() => HTMLFormElement | null);
+
+type OptionsOrGetter<Options> = Options | (() => Options);
+
+/** Combines the config with one form's options, as `useForm` did */
+function createOptionsResolver<
+	BaseErrorShape,
+	BaseSchema,
+	SchemaErrorShape,
+	CustomFormMetadata extends Record<string, unknown>,
+	CustomFieldMetadata extends Record<string, unknown>,
+	GlobalIntentHandlers extends Record<string, IntentHandler<any, any>>,
+	GlobalCustomStateHandlers extends Record<
+		string,
+		CustomStateHandler<any, any, BaseErrorShape>
+	>,
+>(
+	config: FormsConfig<
+		BaseErrorShape,
+		BaseSchema,
+		SchemaErrorShape,
+		CustomFormMetadata,
+		CustomFieldMetadata,
+		GlobalIntentHandlers,
+		GlobalCustomStateHandlers
+	>,
+) {
 	const intentName = config.intentName ?? DEFAULT_INTENT_NAME;
 	const serialize = resolveSerialize(config.serialize, defaultSerialize);
 	const intentHandlers = mergeIntentHandlers(
@@ -270,24 +520,13 @@ function createOptionsResolver(config: FormsConfig) {
 	);
 	const shouldValidate = config.shouldValidate ?? 'onSubmit';
 	const shouldRevalidate = config.shouldRevalidate ?? shouldValidate;
-	const validateSchema =
-		config.validateSchema ??
-		((schema: unknown, payload: Record<string, FormValue>) => {
-			if (!isStandardSchemaV1(schema)) {
-				throw new Error(
-					'The schema is not a Standard Schema; Provide `validateSchema` through `configureForms` to use it.',
-				);
-			}
-
-			return validateStandardSchemaV1(schema, payload);
-		});
+	const isSchema = config.isSchema;
 	const constraints = new WeakMap<
 		object,
 		Record<string, ValidationAttributes> | undefined
 	>();
-	const cache = new WeakMap<object, unknown>();
 
-	function getConstraint(schema: unknown) {
+	function getConstraint(schema: BaseSchema) {
 		if (
 			typeof schema !== 'object' ||
 			schema === null ||
@@ -303,62 +542,102 @@ function createOptionsResolver(config: FormsConfig) {
 		return constraints.get(schema);
 	}
 
-	function resolve<Options extends CreateFormOptions<any, any, any>>(
-		options: Options,
-	) {
-		const cached = cache.get(options);
-
-		if (cached) {
-			return cached as typeof resolved;
+	function validateSchema<Schema extends BaseSchema>(
+		schema: Schema,
+		payload: Record<string, FormValue>,
+		options: InferOptions<Schema> | undefined,
+	): MaybePromise<{
+		error: FormError<SchemaErrorShape> | null;
+		value?: InferOutput<Schema> | undefined;
+	}> {
+		if (isSchema && !isSchema(schema)) {
+			throw new Error(
+				'The schema is not one `isSchema` from `configureForms` accepts.',
+			);
 		}
+
+		if (config.validateSchema) {
+			return config.validateSchema(schema, payload, options);
+		}
+
+		if (!isStandardSchemaV1(schema)) {
+			throw new Error(
+				'The schema is not a Standard Schema; Provide `validateSchema` through `configureForms` to use it.',
+			);
+		}
+
+		// Without `validateSchema`, `SchemaErrorShape` is the default `string[]`
+		// and `InferOutput` reads the Standard Schema output
+		return validateStandardSchemaV1(schema, payload) as MaybePromise<{
+			error: FormError<SchemaErrorShape> | null;
+			value?: InferOutput<Schema> | undefined;
+		}>;
+	}
+
+	return function resolve<
+		FormShape extends Record<string, any>,
+		ErrorShape,
+		Value,
+		Schema extends BaseSchema | undefined,
+		CustomIntentHandlers extends Record<string, IntentHandler<any, any>>,
+		CustomStateHandlers extends Record<
+			string,
+			CustomStateHandler<any, any, ErrorShape>
+		>,
+	>(
+		options: CreateFormOptions<
+			FormShape,
+			ErrorShape,
+			Value,
+			Schema,
+			SchemaErrorShape,
+			CustomIntentHandlers,
+			GlobalIntentHandlers,
+			CustomStateHandlers
+		>,
+	): ResolvedFormOptions<
+		ErrorShape,
+		Value,
+		GlobalCustomStateHandlers & CustomStateHandlers
+	> {
+		type Intent =
+			| FormIntent<
+					FormShape,
+					DefaultIntentHandlers & GlobalIntentHandlers & CustomIntentHandlers
+			  >
+			| undefined;
+		type Context = ValidateContext<
+			InferOutput<Schema>,
+			SchemaErrorShape,
+			Intent
+		>;
+		type Result = ReturnType<ValidateHandler<ErrorShape, Value>>;
 
 		const schema = options.schema;
 		const onValidate = options.onValidate;
-		const resolved = {
-			...options,
-			intentName,
-			serialize: resolveSerialize(options.serialize, serialize),
-			intentHandlers: mergeIntentHandlers(intentHandlers, options.intents),
-			customStateHandlers: mergeCustomStateHandlers(
-				config.customState,
-				options.customState,
-			) as NonNullable<Options['customState']>,
-			shouldValidate: options.shouldValidate ?? shouldValidate,
-			shouldRevalidate:
-				options.shouldRevalidate ?? options.shouldValidate ?? shouldRevalidate,
-			constraint: options.constraint ?? getConstraint(schema) ?? null,
-			onError: options.onError ?? focusFirstInvalidField,
-			onValidate:
-				typeof schema === 'undefined'
-					? onValidate
-					: (ctx: Parameters<NonNullable<typeof onValidate>>[0]) =>
-							validateWithSchema(ctx, schema),
-		};
 
 		function validateWithSchema(
-			ctx: Parameters<NonNullable<typeof onValidate>>[0],
-			schema: unknown,
-		) {
-			const schemaResult = validateSchema(
+			ctx: Context,
+			schema: Schema & BaseSchema,
+		): Result {
+			const schemaResult = validateSchema<Schema & BaseSchema>(
 				schema,
 				ctx.payload,
 				options.schemaOptions,
 			);
 
-			if (schemaResult instanceof Promise) {
-				return schemaResult.then((resolvedResult) => {
-					if (typeof onValidate === 'function') {
-						throw new Error(
-							'The "onValidate" handler is not supported when used with asynchronous schema validation.',
-						);
-					}
-
-					return resolvedResult as ValidateResult<any, any>;
-				});
+			if (!onValidate) {
+				// Without `onValidate`, `createForm` only accepts a schema whose
+				// errors match the form's error shape, and its output is the value
+				return schemaResult as MaybePromise<ValidateResult<ErrorShape, Value>>;
 			}
 
-			if (!onValidate) {
-				return schemaResult as ValidateResult<any, any>;
+			if (schemaResult instanceof Promise) {
+				return schemaResult.then(() => {
+					throw new Error(
+						'The "onValidate" handler is not supported when used with asynchronous schema validation.',
+					);
+				});
 			}
 
 			// Pass the schema error and value on to `onValidate`
@@ -366,28 +645,26 @@ function createOptionsResolver(config: FormsConfig) {
 				ctx.error = schemaResult.error;
 			}
 
-			const schemaValue = schemaResult.value;
+			const schemaValue: InferOutput<Schema> | undefined = schemaResult.value;
 
 			ctx.schemaValue = schemaValue;
 
 			const validateResult = resolveValidateResult(onValidate(ctx));
+			// The schema output is the value unless `onValidate` returns one
+			const value = schemaValue as Value | undefined;
 
 			if (
 				validateResult.syncResult &&
-				typeof schemaValue !== 'undefined' &&
+				typeof value !== 'undefined' &&
 				typeof validateResult.syncResult.value === 'undefined'
 			) {
-				validateResult.syncResult = {
-					...validateResult.syncResult,
-					value: schemaValue,
-				};
+				validateResult.syncResult = { ...validateResult.syncResult, value };
 			}
 
 			if (validateResult.asyncResult) {
 				validateResult.asyncResult = validateResult.asyncResult.then((result) =>
-					typeof schemaValue !== 'undefined' &&
-					typeof result.value === 'undefined'
-						? { ...result, value: schemaValue }
+					typeof value !== 'undefined' && typeof result.value === 'undefined'
+						? { ...result, value }
 						: result,
 				);
 			}
@@ -402,12 +679,47 @@ function createOptionsResolver(config: FormsConfig) {
 			return validateResult.syncResult ?? validateResult.asyncResult;
 		}
 
-		cache.set(options, resolved);
+		return {
+			id: options.id,
+			lastResult: options.lastResult,
+			defaultValue: options.defaultValue,
+			allowMissingItems: options.allowMissingItems,
+			intentName,
+			serialize: resolveSerialize(options.serialize, serialize),
+			intentHandlers: mergeIntentHandlers(intentHandlers, options.intents),
+			// The definitions only check the handlers' required intents; they are the handlers
+			customStateHandlers: mergeCustomStateHandlers(
+				config.customState,
+				options.customState,
+			) as GlobalCustomStateHandlers & CustomStateHandlers,
+			shouldValidate: options.shouldValidate ?? shouldValidate,
+			shouldRevalidate:
+				options.shouldRevalidate ?? options.shouldValidate ?? shouldRevalidate,
+			constraint:
+				options.constraint ??
+				(typeof schema === 'undefined' ? undefined : getConstraint(schema)) ??
+				null,
+			onError: options.onError ?? focusFirstInvalidField,
+			validate:
+				typeof schema === 'undefined' && !onValidate
+					? undefined
+					: (input) => {
+							const ctx: Context = {
+								...input,
+								// Parsed with this form's intent handlers
+								intent: input.intent as Intent,
+								error: { formErrors: null, fieldErrors: {} },
+								schemaValue: undefined,
+							};
 
-		return resolved;
-	}
+							if (typeof schema === 'undefined') {
+								return onValidate?.(ctx);
+							}
 
-	return resolve;
+							return validateWithSchema(ctx, schema);
+						},
+		};
+	};
 }
 
 function isFormControl(
@@ -427,9 +739,104 @@ function isFormControl(
  * Creates `createForm` with defaults shared by every form, e.g. a schema
  * library's `validateSchema` and `getConstraints`.
  */
-export function configureForms(config: FormsConfig = {}) {
+export function configureForms<
+	BaseErrorShape = any,
+	BaseSchema = StandardSchemaV1,
+	SchemaErrorShape = string[],
+	CustomFormMetadata extends Record<string, unknown> = {},
+	CustomFieldMetadata extends Record<string, unknown> = {},
+	GlobalIntentHandlers extends Record<string, IntentHandler<any, any>> = {},
+	GlobalCustomStateHandlers extends Record<
+		string,
+		CustomStateHandler<any, any, BaseErrorShape>
+	> = {},
+>(
+	config: FormsConfig<
+		BaseErrorShape,
+		BaseSchema,
+		SchemaErrorShape,
+		CustomFormMetadata,
+		CustomFieldMetadata,
+		GlobalIntentHandlers,
+		GlobalCustomStateHandlers
+	> = {},
+) {
 	const resolve = createOptionsResolver(config);
 	const intentName = config.intentName ?? DEFAULT_INTENT_NAME;
+
+	/**
+	 * Connects a form element to Conform. The view layer keeps the state:
+	 * `initializeState()` creates it and `updateState()` applies the actions
+	 * `subscribe()` sends.
+	 *
+	 * With a `schema`, the fields and the submitted value are typed from it.
+	 * `onValidate` is required when the schema's errors don't match the
+	 * configured error shape. Without one, type the fields when reading them,
+	 * e.g. `getFieldset<{ email: string }>()`.
+	 */
+	// One signature, unlike `useForm`'s overloads: with overloads, TypeScript
+	// typed the callbacks inside an inline options getter from the wrong one
+	function createForm<
+		Schema extends BaseSchema | undefined = undefined,
+		ErrorShape extends BaseErrorShape = [Schema] extends [undefined]
+			? BaseErrorShape
+			: SchemaErrorShape extends BaseErrorShape
+				? SchemaErrorShape
+				: BaseErrorShape,
+		Value = InferOutput<Schema>,
+		CustomIntentHandlers extends Record<string, IntentHandler<any, any>> = {},
+		CustomStateHandlers extends Record<
+			string,
+			CustomStateHandler<any, any, ErrorShape>
+		> = {},
+	>(
+		formElement: FormElementInput,
+		formOptions: OptionsOrGetter<
+			ConfiguredFormOptions<
+				Schema,
+				ErrorShape,
+				Value,
+				BaseErrorShape,
+				SchemaErrorShape,
+				CustomIntentHandlers,
+				GlobalIntentHandlers,
+				CustomStateHandlers
+			>
+		>,
+	): FormInstance<
+		SchemaFormShape<Schema>,
+		ErrorShape,
+		Value,
+		CustomFormMetadata,
+		CustomFieldMetadata,
+		GlobalIntentHandlers & CustomIntentHandlers,
+		FormCustomState<GlobalCustomStateHandlers & CustomStateHandlers>,
+		ConfiguredFormOptions<
+			Schema,
+			ErrorShape,
+			Value,
+			BaseErrorShape,
+			SchemaErrorShape,
+			CustomIntentHandlers,
+			GlobalIntentHandlers,
+			CustomStateHandlers
+		>
+	> {
+		return createFormInstance(
+			(options) =>
+				resolve<
+					SchemaFormShape<Schema>,
+					ErrorShape,
+					Value,
+					Schema,
+					CustomIntentHandlers,
+					CustomStateHandlers
+				>(options),
+			config,
+			formElement,
+			formOptions,
+		);
+	}
 
 	return {
 		/** The name of the submit button field that carries the intent */
@@ -443,35 +850,10 @@ export function configureForms(config: FormsConfig = {}) {
 			IntentHandlers extends Record<string, IntentHandler<any, any>> = {},
 		>(
 			formElement: HTMLFormElement | (() => HTMLFormElement | null),
-		): IntentDispatcher<FormShape, DefaultIntentHandlers & IntentHandlers> {
+		): IntentDispatcher<FormShape, GlobalIntentHandlers & IntentHandlers> {
 			return createIntentDispatcher(formElement, intentName);
 		},
-		createForm<
-			Schema = undefined,
-			ErrorShape = InferErrorShape<Schema>,
-			Value = InferFormValue<Schema>,
-			CustomStateHandlers extends Record<
-				string,
-				CustomStateHandler<any, any, ErrorShape>
-			> = {},
-		>(
-			formElement: HTMLFormElement | string | (() => HTMLFormElement | null),
-			formOptions:
-				| CreateFormOptions<ErrorShape, Value, CustomStateHandlers, Schema>
-				| (() => CreateFormOptions<
-						ErrorShape,
-						Value,
-						CustomStateHandlers,
-						Schema
-				  >),
-		): FormInstance<
-			ErrorShape,
-			Value,
-			CustomStateHandlers,
-			InferFormShape<Schema>
-		> {
-			return createFormInstance(resolve, formElement, formOptions);
-		},
+		createForm,
 	};
 }
 
@@ -481,47 +863,49 @@ const defaultConfig = configureForms();
  * Connects a form element to Conform. The view layer keeps the state:
  * `initializeState()` creates it and `updateState()` applies the actions
  * `subscribe()` sends.
+ *
+ * With a `schema` option, the fields and the submitted value are typed from it.
  */
-export function createForm<
-	Schema = undefined,
-	ErrorShape = InferErrorShape<Schema>,
-	Value = InferFormValue<Schema>,
-	CustomStateHandlers extends Record<
-		string,
-		CustomStateHandler<any, any, ErrorShape>
-	> = {},
->(
-	formElement: HTMLFormElement | string | (() => HTMLFormElement | null),
-	formOptions:
-		| CreateFormOptions<ErrorShape, Value, CustomStateHandlers, Schema>
-		| (() => CreateFormOptions<ErrorShape, Value, CustomStateHandlers, Schema>),
-): FormInstance<
-	ErrorShape,
-	Value,
-	CustomStateHandlers,
-	InferFormShape<Schema>
-> {
-	return defaultConfig.createForm(formElement, formOptions);
-}
+export const createForm = defaultConfig.createForm;
 
 function createFormInstance<
-	ErrorShape = any,
-	Value = undefined,
+	FormShape extends Record<string, any>,
+	ErrorShape,
+	Value,
+	CustomFormMetadata extends Record<string, unknown>,
+	CustomFieldMetadata extends Record<string, unknown>,
+	IntentHandlers extends Record<string, IntentHandler<any, any>>,
 	CustomStateHandlers extends Record<
 		string,
 		CustomStateHandler<any, any, ErrorShape>
-	> = {},
+	>,
+	FormOptions extends object,
 >(
-	resolve: ReturnType<typeof createOptionsResolver>,
-	formElement: HTMLFormElement | string | (() => HTMLFormElement | null),
-	formOptions:
-		| CreateFormOptions<ErrorShape, Value, CustomStateHandlers>
-		| (() => CreateFormOptions<ErrorShape, Value, CustomStateHandlers>),
-): FormInstance<ErrorShape, Value, CustomStateHandlers> {
-	type Action = CoreFormAction<ErrorShape>;
-	type Options = ReturnType<
-		typeof resolve<CreateFormOptions<ErrorShape, Value, CustomStateHandlers>>
-	>;
+	resolve: (
+		options: FormOptions,
+	) => ResolvedFormOptions<ErrorShape, Value, CustomStateHandlers>,
+	extensions: MetadataExtensions<
+		ErrorShape,
+		FormCustomState<CustomStateHandlers>,
+		{},
+		CustomFormMetadata,
+		CustomFieldMetadata
+	>,
+	formElement: FormElementInput,
+	formOptions: OptionsOrGetter<FormOptions>,
+): FormInstance<
+	FormShape,
+	ErrorShape,
+	Value,
+	CustomFormMetadata,
+	CustomFieldMetadata,
+	IntentHandlers,
+	FormCustomState<CustomStateHandlers>,
+	FormOptions
+> {
+	type CustomState = FormCustomState<CustomStateHandlers>;
+	type Action = CoreFormAction<ErrorShape, CustomState>;
+	type Options = ResolvedFormOptions<ErrorShape, Value, CustomStateHandlers>;
 
 	// Nothing here touches the DOM, so the form can be created on the server
 	const getForm = (): HTMLFormElement | null => {
@@ -537,8 +921,23 @@ function createFormInstance<
 
 		return formElement;
 	};
+	// Forms read their options on every event: resolve each options object once.
+	// A getter returns a new object when the options change.
+	const resolved = new WeakMap<FormOptions, Options>();
+	const resolveOptions = (options: FormOptions): Options => {
+		let result = resolved.get(options);
+
+		if (!result) {
+			result = resolve(options);
+			resolved.set(options, result);
+		}
+
+		return result;
+	};
 	const getOptions = (): Options =>
-		resolve(typeof formOptions === 'function' ? formOptions() : formOptions);
+		resolveOptions(
+			typeof formOptions === 'function' ? formOptions() : formOptions,
+		);
 	const listeners = new Set<(action: Action) => void>();
 	// The intent of each result `handleResult` created an action for, keyed by its error,
 	// so `updateInputs` can call `onError` once the error is on the page
@@ -570,11 +969,46 @@ function createFormInstance<
 	} | null = null;
 	let stopListening: (() => void) | null = null;
 
+	/**
+	 * Updates the state with a result, using the handlers of the options it was
+	 * created with. A reset goes back to the result's target value, or the
+	 * default value of those options.
+	 */
+	function applyResult(
+		state: FormState<ErrorShape, CustomState>,
+		action: Pick<Action, 'type' | 'intent' | 'result'>,
+		options: Options,
+		status: ApplyStatus,
+		resetKey?: string,
+	): FormState<ErrorShape, CustomState> {
+		return updateFormState<ErrorShape, CustomStateHandlers>(state, {
+			...action,
+			ctx: {
+				intentHandlers: options.intentHandlers,
+				customStateHandlers: options.customStateHandlers,
+				status,
+				reset() {
+					return initializeFormState<ErrorShape, CustomStateHandlers>({
+						defaultValue: resolveDefaultValue(
+							action.result.targetValue ?? options.defaultValue,
+							options.intentName,
+							options.allowMissingItems,
+						),
+						resetKey,
+						customStateHandlers: options.customStateHandlers,
+						lastCustomState: state.customState,
+						result: action.result,
+					});
+				},
+			},
+		});
+	}
+
 	function createAction(
 		type: 'client' | 'client:async' | 'server',
 		result: SubmissionResult<ErrorShape>,
 		options: Options,
-		extra?: Pick<ActionContext, 'submittedResetKey'>,
+		extra?: Pick<ActionContext<ErrorShape, CustomState>, 'submittedResetKey'>,
 	): Action {
 		const normalizedResult = !result.error
 			? result
@@ -595,25 +1029,17 @@ function createFormInstance<
 						handlers: options.intentHandlers,
 					})
 				: normalizedResult;
+		const status = getApplyStatus(
+			normalizedResult.targetValue,
+			finalResult.targetValue,
+		);
+		const action = { type, intent, result: finalResult };
 
 		return {
-			type,
-			intent,
-			result: finalResult,
+			...action,
 			ctx: {
-				intentHandlers: options.intentHandlers,
-				customStateHandlers: options.customStateHandlers,
-				status: getApplyStatus(
-					normalizedResult.targetValue,
-					finalResult.targetValue,
-				),
-				getResetValue: () =>
-					resolveDefaultValue(
-						finalResult.targetValue ?? options.defaultValue,
-						options.intentName,
-						options.allowMissingItems,
-					),
 				...extra,
+				apply: (state) => applyResult(state, action, options, status),
 			},
 		};
 	}
@@ -675,7 +1101,7 @@ function createFormInstance<
 	function validateOn(
 		timing: 'onInput' | 'onBlur',
 		event: Event,
-		state: FormState<ErrorShape, any>,
+		state: FormState<ErrorShape, CustomState>,
 	) {
 		const target = event.target;
 		const form = getForm();
@@ -700,7 +1126,7 @@ function createFormInstance<
 	}
 
 	function createContext(
-		state: FormState<ErrorShape, any>,
+		state: FormState<ErrorShape, CustomState>,
 		options: Options = getOptions(),
 	) {
 		return {
@@ -712,12 +1138,12 @@ function createFormInstance<
 			state,
 			serialize: options.serialize,
 			constraint: options.constraint ?? null,
-		} satisfies FormContext<ErrorShape, any>;
+		} satisfies FormContext<ErrorShape, CustomState>;
 	}
 
 	return {
 		initializeState({ lastState, formOptions } = {}) {
-			const options = formOptions ? resolve(formOptions) : getOptions();
+			const options = formOptions ? resolveOptions(formOptions) : getOptions();
 			const defaultValue = resolveDefaultValue(
 				options.defaultValue,
 				options.intentName,
@@ -729,7 +1155,7 @@ function createFormInstance<
 				return initializeFormState<ErrorShape, CustomStateHandlers>({
 					defaultValue,
 					customStateHandlers: options.customStateHandlers,
-					lastCustomState: lastState.customState as any,
+					lastCustomState: lastState.customState,
 				});
 			}
 
@@ -753,32 +1179,13 @@ function createFormInstance<
 						handlers: options.intentHandlers,
 					});
 
-					state = updateFormState(state, {
-						type: 'initialize',
-						intent,
-						result,
-						ctx: {
-							intentHandlers: options.intentHandlers,
-							customStateHandlers: options.customStateHandlers,
-							status: getApplyStatus(
-								lastResult.targetValue,
-								result.targetValue,
-							),
-							reset() {
-								return initializeFormState<ErrorShape, CustomStateHandlers>({
-									defaultValue: resolveDefaultValue(
-										result.targetValue ?? options.defaultValue,
-										options.intentName,
-										options.allowMissingItems,
-									),
-									resetKey: INITIAL_KEY,
-									customStateHandlers: options.customStateHandlers,
-									lastCustomState: state.customState,
-									result,
-								});
-							},
-						},
-					});
+					state = applyResult(
+						state,
+						{ type: 'initialize', intent, result },
+						options,
+						getApplyStatus(lastResult.targetValue, result.targetValue),
+						INITIAL_KEY,
+					);
 				}
 			}
 
@@ -794,25 +1201,7 @@ function createFormInstance<
 				return state;
 			}
 
-			return updateFormState<ErrorShape, CustomStateHandlers>(state, {
-				...action,
-				ctx: {
-					intentHandlers: action.ctx.intentHandlers,
-					customStateHandlers: action.ctx
-						.customStateHandlers as CustomStateHandlers,
-					status: action.ctx.status,
-					reset() {
-						return initializeFormState<ErrorShape, CustomStateHandlers>({
-							defaultValue: action.ctx.getResetValue(),
-							resetKey: action.ctx.resetKey,
-							customStateHandlers: action.ctx
-								.customStateHandlers as CustomStateHandlers,
-							lastCustomState: state.customState,
-							result: action.result,
-						});
-					},
-				},
-			});
+			return action.ctx.apply(state);
 		},
 
 		subscribe(listener, { signal } = {}) {
@@ -929,17 +1318,12 @@ function createFormInstance<
 					const validateResult =
 						// Skip validation on form reset
 						value !== undefined
-							? options.onValidate?.({
+							? options.validate?.({
 									payload: value,
-									error: {
-										formErrors: null,
-										fieldErrors: {},
-									},
 									intent,
 									formElement,
 									submitter: event.submitter,
 									formData,
-									schemaValue: undefined,
 								})
 							: { error: null };
 					const { syncResult, asyncResult } =
@@ -1084,7 +1468,7 @@ function createFormInstance<
 					: createAction(
 							'server',
 							result,
-							formOptions ? resolve(formOptions) : getOptions(),
+							formOptions ? resolveOptions(formOptions) : getOptions(),
 							submittedVersion !== null ? { submittedResetKey } : undefined,
 						);
 
@@ -1160,19 +1544,88 @@ function createFormInstance<
 			}
 		},
 
-		getFormMetadata(
-			state,
-			{ formOptions, extendFormMetadata, extendFieldMetadata } = {},
-		) {
-			return getFormMetadata(
-				createContext(state, formOptions ? resolve(formOptions) : getOptions()),
-				{ extendFormMetadata, extendFieldMetadata },
-			);
-		},
+		getFormMetadata: readFormMetadata,
 
-		intent: createIntentDispatcher(
+		intent: createIntentDispatcher<FormShape, IntentHandlers>(
 			getForm,
 			() => getOptions().intentName,
-		) as IntentDispatcher<Record<string, any>, DefaultIntentHandlers>,
+		),
 	};
+
+	function readFormMetadata(
+		state: FormState<ErrorShape, CustomState>,
+		options?: { formOptions?: FormOptions | undefined },
+	): FormMetadata<
+		ErrorShape,
+		CustomFormMetadata,
+		CustomFieldMetadata,
+		CustomState,
+		FormShape
+	>;
+	function readFormMetadata<
+		ExtraMetadata extends Record<string, unknown>,
+		ExtendedFormMetadata extends Record<string, unknown>,
+		ExtendedFieldMetadata extends Record<string, unknown>,
+	>(
+		state: FormState<ErrorShape, CustomState>,
+		options: MetadataExtensions<
+			ErrorShape,
+			CustomState,
+			ExtraMetadata,
+			ExtendedFormMetadata,
+			ExtendedFieldMetadata
+		> & { formOptions?: FormOptions | undefined },
+	): FormMetadata<
+		ErrorShape,
+		ExtraMetadata & ExtendedFormMetadata,
+		ExtendedFieldMetadata,
+		CustomState,
+		FormShape
+	>;
+	function readFormMetadata<
+		ExtraMetadata extends Record<string, unknown>,
+		ExtendedFormMetadata extends Record<string, unknown>,
+		ExtendedFieldMetadata extends Record<string, unknown>,
+	>(
+		state: FormState<ErrorShape, CustomState>,
+		options: Partial<
+			MetadataExtensions<
+				ErrorShape,
+				CustomState,
+				ExtraMetadata,
+				ExtendedFormMetadata,
+				ExtendedFieldMetadata
+			>
+		> & { formOptions?: FormOptions | undefined } = {},
+	) {
+		const context = createContext(
+			state,
+			options.formOptions ? resolveOptions(options.formOptions) : getOptions(),
+		);
+
+		// Extensions passed here replace the configured ones
+		if (
+			'extraMetadata' in options ||
+			'extendFormMetadata' in options ||
+			'extendFieldMetadata' in options
+		) {
+			return getFormMetadata<
+				ErrorShape,
+				ExtendedFormMetadata,
+				ExtendedFieldMetadata,
+				CustomState,
+				ExtraMetadata,
+				FormShape
+			>(context, options);
+		}
+
+		return getFormMetadata<
+			ErrorShape,
+			CustomFormMetadata,
+			CustomFieldMetadata,
+			CustomState,
+			{},
+			FormShape
+		>(context, extensions);
+	}
 }

@@ -511,6 +511,34 @@ describe('configureForms customization', () => {
 		});
 	});
 
+	test('extendFieldMetadata sees the form props and context as ctx.form', () => {
+		const customized = configureForms({
+			extendFieldMetadata(_metadata, { form }) {
+				return {
+					get formIds() {
+						return [form.props.id, form.context.formId];
+					},
+				};
+			},
+		});
+
+		const { fields } = serverRenderHook(() =>
+			customized.useForm<
+				{ title: string; address: { city: string }; tags: string[] },
+				string[]
+			>({
+				id: 'test',
+				defaultValue: { tags: ['a'] },
+				lastResult: null,
+				onValidate: () => undefined,
+			}),
+		);
+
+		expect(fields.title.formIds).toEqual(['test', 'test']);
+		expect(fields.address.getFieldset().city.formIds).toEqual(['test', 'test']);
+		expect(fields.tags.getFieldList()[0]?.formIds).toEqual(['test', 'test']);
+	});
+
 	test('extendFormMetadata adds custom properties', () => {
 		const customized = configureForms({
 			extendFormMetadata(metadata) {

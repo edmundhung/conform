@@ -26,11 +26,17 @@ export { preserveInputs, toFormEntries } from './dom';
 export type * from './types';
 export type {
 	CreateFormOptions,
+	ConfiguredFormOptions,
 	FormsConfig,
 	FormInstance,
+	MetadataExtensions,
 	CoreFormAction,
 } from './form';
-export type { ControlInstance, ControlSnapshot } from './control';
+export type {
+	ControlInstance,
+	ControlSnapshot,
+	CreateControlOptions,
+} from './control';
 export type { StandardSchemaV1 } from './standard-schema';
 export type {
 	Serialize,

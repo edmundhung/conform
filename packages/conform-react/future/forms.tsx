@@ -1,6 +1,7 @@
 import {
-	type CreateFormOptions,
+	type ConfiguredFormOptions,
 	type FieldName,
+	type MetadataExtensions,
 	configureForms as configureDomForms,
 } from '@conform-to/dom/future';
 import {
@@ -59,15 +60,26 @@ export function configureForms<
 		>
 	> = {},
 ) {
-	// Everything but the React parts: option defaults, schema validation and constraints
-	const domForms = configureDomForms({
+	// Everything but the React parts: option defaults, schema validation and constraints.
+	// The metadata extensions see React's additions, so they are applied when reading it.
+	const domForms = configureDomForms<
+		BaseErrorShape,
+		BaseSchema,
+		SchemaErrorShape,
+		{},
+		{},
+		GlobalIntentHandlers,
+		GlobalCustomStateHandlers
+	>({
 		intentName: config.intentName,
 		serialize: config.serialize,
 		intents: config.intents,
 		customState: config.customState,
 		shouldValidate: config.shouldValidate,
 		shouldRevalidate: config.shouldRevalidate,
+		isSchema: config.isSchema,
 		validateSchema: config.validateSchema,
+		isError: config.isError,
 		getConstraints: config.getConstraints,
 	});
 
@@ -108,44 +120,31 @@ export function configureForms<
 	 * Reads form metadata, adding the React parts (`props` and `context`)
 	 * before custom extensions see it.
 	 */
-	function readFormMetadata(
+	function readFormMetadata<ErrorShape extends BaseErrorShape>(
 		context: FormContext<
-			BaseErrorShape,
+			ErrorShape,
 			FormCustomState<GlobalCustomStateHandlers>
 		>,
-	) {
-		return context.form.getFormMetadata(context.state, {
-			formOptions: context.formOptions,
-			extendFormMetadata(metadata) {
-				const reactMetadata = {
-					props: {
-						id: context.formId,
-						onSubmit: context.handleSubmit,
-						onInput: context.handleInput,
-						onBlur: context.handleBlur,
-						noValidate: true,
-					},
-					context,
-				};
-				const customMetadata = globalConfig.extendFormMetadata?.(
-					Object.create(
-						metadata,
-						Object.getOwnPropertyDescriptors(reactMetadata),
-					),
-				);
-
-				return Object.defineProperties(
-					reactMetadata,
-					Object.getOwnPropertyDescriptors(customMetadata ?? {}),
-				);
+	): FormMetadata<
+		ErrorShape,
+		CustomFormMetadata,
+		CustomFieldMetadata,
+		FormCustomState<GlobalCustomStateHandlers>
+	> {
+		return context.getFormMetadata({
+			extraMetadata: {
+				props: {
+					id: context.formId,
+					onSubmit: context.handleSubmit,
+					onInput: context.handleInput,
+					onBlur: context.handleBlur,
+					noValidate: true,
+				},
+				context,
 			},
-			extendFieldMetadata: globalConfig.extendFieldMetadata as any,
-		}) as unknown as FormMetadata<
-			BaseErrorShape,
-			CustomFormMetadata,
-			CustomFieldMetadata,
-			FormCustomState<GlobalCustomStateHandlers>
-		>;
+			extendFormMetadata: globalConfig.extendFormMetadata,
+			extendFieldMetadata: globalConfig.extendFieldMetadata,
+		});
 	}
 
 	/**
@@ -399,14 +398,11 @@ export function configureForms<
 
 		const fallbackId = useId();
 		const formId = options.id ?? `form-${fallbackId}`;
-		// Resolved every render, as main did when calling useConform
-		const formOptions: CreateFormOptions<
-			ErrorShape,
-			Value,
-			GlobalCustomStateHandlers
-		> &
-			Pick<typeof options, 'key' | 'onSubmit' | 'onInput' | 'onBlur'> = {
-			...(options as any),
+		// Resolved every render, as main did when calling useConform. The overloads
+		// above require `onValidate` when the schema's errors don't match the
+		// configured error shape, which `createForm` can't check from here.
+		const formOptions = {
+			...options,
 			id: formId,
 			schema,
 			onValidate:
@@ -416,18 +412,23 @@ export function configureForms<
 						// if neither schema nor validation handler is provided,
 						// we just treat it as a valid client submission
 						() => ({ error: null }),
-		};
+		} as ConfiguredFormOptions<
+			BaseSchema,
+			ErrorShape,
+			Value,
+			BaseErrorShape,
+			SchemaErrorShape,
+			{},
+			GlobalIntentHandlers,
+			{}
+		> &
+			Pick<typeof options, 'key' | 'onSubmit' | 'onInput' | 'onBlur'>;
 		// Both refs hold the committed values. They must be declared before the
 		// effects below, which read them through the form instance's getters.
 		const optionsRef = useLatest(formOptions);
 		const formIdRef = useLatest(formId);
 		const [formInstance] = useState(() =>
-			domForms.createForm<
-				unknown,
-				ErrorShape,
-				Value,
-				GlobalCustomStateHandlers
-			>(
+			domForms.createForm<BaseSchema, ErrorShape, Value>(
 				() => getFormElement(formIdRef.current),
 				() => optionsRef.current,
 			),
@@ -507,8 +508,25 @@ export function configureForms<
 				formId,
 				intentName: globalConfig.intentName,
 				state,
-				form: formInstance,
-				formOptions,
+				getFormMetadata<
+					ExtraMetadata extends Record<string, unknown>,
+					ExtendedFormMetadata extends Record<string, unknown>,
+					ExtendedFieldMetadata extends Record<string, unknown>,
+				>(
+					metadataOptions: MetadataExtensions<
+						ErrorShape,
+						FormCustomState<GlobalCustomStateHandlers>,
+						ExtraMetadata,
+						ExtendedFormMetadata,
+						ExtendedFieldMetadata
+					>,
+				) {
+					return formInstance.getFormMetadata<
+						ExtraMetadata,
+						ExtendedFormMetadata,
+						ExtendedFieldMetadata
+					>(state, { ...metadataOptions, formOptions });
+				},
 				handleSubmit,
 				handleInput(event) {
 					if (
@@ -583,15 +601,7 @@ export function configureForms<
 				options.serialize,
 			],
 		);
-		const form = useMemo(
-			() =>
-				readFormMetadata(context as any) as unknown as FormMetadata<
-					ErrorShape,
-					CustomFormMetadata,
-					CustomFieldMetadata
-				>,
-			[context],
-		);
+		const form = useMemo(() => readFormMetadata(context), [context]);
 		const fields = useMemo(() => form.getFieldset(), [form]);
 
 		return {
@@ -631,14 +641,8 @@ export function configureForms<
 		FormCustomState<GlobalCustomStateHandlers>
 	> {
 		const context = useFormContext(options.formId);
-		const formMetadata = useMemo(() => readFormMetadata(context), [context]);
 
-		return formMetadata as FormMetadata<
-			BaseErrorShape,
-			CustomFormMetadata,
-			CustomFieldMetadata,
-			FormCustomState<GlobalCustomStateHandlers>
-		>;
+		return useMemo(() => readFormMetadata(context), [context]);
 	}
 
 	/**
@@ -669,16 +673,10 @@ export function configureForms<
 		} = {},
 	): FieldMetadata<FieldShape, BaseErrorShape, CustomFieldMetadata> {
 		const context = useFormContext(options.formId);
-		const field = useMemo(
+		return useMemo(
 			() => readFormMetadata(context).getField(name),
 			[context, name],
 		);
-
-		return field as FieldMetadata<
-			FieldShape,
-			BaseErrorShape,
-			CustomFieldMetadata
-		>;
 	}
 
 	/**

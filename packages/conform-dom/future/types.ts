@@ -7,6 +7,7 @@ import type {
 	SubmissionResult,
 	ValidationAttributes,
 } from './base';
+import type { StandardSchemaV1 } from './standard-schema';
 
 export type Prettify<T> = {
 	[K in keyof T]: T[K];
@@ -214,8 +215,60 @@ export type FormAction<
  *   }
  * }
  * ```
+ *
+ * Augmenting `@conform-to/dom/future` works the same.
  */
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
+export interface CustomSchemaTypes<Schema = unknown> {
+	// Empty by default - users augment this interface
+}
+
+/**
+ * Infer schema options type.
+ * Uses CustomSchemaTypes if augmented, otherwise returns never.
+ */
+export type InferOptions<Schema> = [Schema] extends [undefined]
+	? never
+	: CustomSchemaTypes<Schema> extends { options: infer T }
+		? T
+		: never;
+
+/**
+ * Infer schema input type.
+ * For StandardSchemaV1 schemas (zod, valibot, etc.), uses StandardSchemaV1.InferInput.
+ * For other schemas, uses CustomSchemaTypes if augmented.
+ */
+export type InferInput<Schema> = Schema extends StandardSchemaV1
+	? StandardSchemaV1.InferInput<Schema>
+	: CustomSchemaTypes<Schema> extends { input: infer T }
+		? T
+		: Record<string, any>;
+
+/** The fields' shape: the schema input if it's an object, or any object otherwise */
+export type InferFormShape<Schema> =
+	InferInput<Schema> extends Record<string, any>
+		? InferInput<Schema>
+		: Record<string, any>;
+
+/**
+ * Infer schema output type.
+ * For StandardSchemaV1 schemas (zod, valibot, etc.), uses StandardSchemaV1.InferOutput.
+ * For other schemas, uses CustomSchemaTypes if augmented.
+ */
+export type InferOutput<Schema> = Schema extends undefined
+	? undefined
+	: Schema extends StandardSchemaV1
+		? StandardSchemaV1.InferOutput<Schema>
+		: CustomSchemaTypes<Schema> extends { output: infer T }
+			? T
+			: unknown;
+
+export type RequireKey<T, K extends keyof T> = Prettify<
+	Omit<T, K> & {
+		[P in K]-?: Exclude<T[P], undefined>;
+	}
+>;
+
 /**
  * Marker type for conditional field metadata properties.
  * Used to indicate that a property should only be present when FieldShape matches a condition.

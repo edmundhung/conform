@@ -28,7 +28,9 @@ afterEach(() => {
  * The plain-DOM setup from the plan (section 3), with the page update
  * reduced to `updateInputs`. Tests read errors through `getFormMetadata`.
  */
-function setup(options: CreateFormOptions<string[], any>) {
+type Signup = { email: string; name: string };
+
+function setup(options: CreateFormOptions<Signup, string[], Signup>) {
 	const container = document.createElement('div');
 	const form = createForm(() => container.querySelector('form'), options);
 	const controller = new AbortController();
@@ -36,13 +38,13 @@ function setup(options: CreateFormOptions<string[], any>) {
 	const submits: Array<NonNullable<ReturnType<typeof form.handleSubmit>>> = [];
 	const prevented: boolean[] = [];
 	let state = form.initializeState();
-	const fields = form.getFormMetadata(state).getFieldset<Record<string, any>>();
+	const fields = form.getFormMetadata(state).getFieldset<Signup>();
 
 	// The first render puts the default values in the markup, as a server would
 	container.innerHTML = `
 		<form>
-			<input name="email" value="${fields.email?.defaultValue ?? ''}" />
-			<input name="name" value="${fields.name?.defaultValue ?? ''}" />
+			<input name="email" value="${fields.email.defaultValue}" />
+			<input name="name" value="${fields.name.defaultValue}" />
 			<button>Submit</button>
 		</form>
 	`;
@@ -273,7 +275,7 @@ function setupFieldset(options: { async?: boolean } = {}) {
 	const fieldset = formElement.querySelector('fieldset')!;
 	const controller = new AbortController();
 	const rendered: unknown[] = [];
-	const control = createControl<{ city: string; zip: string }>(
+	const control = createControl(
 		{
 			defaultValue: { city: 'Paris', zip: '75001' },
 			parse: (payload) => payload as { city: string; zip: string },

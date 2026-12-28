@@ -38,8 +38,8 @@ type MockSchema<Shape = any> = {
 
 declare module '../future' {
 	interface CustomSchemaTypes<Schema> {
-		input: Schema extends MockSchema<infer Input> ? Input : never;
-		output: Schema extends MockSchema<infer Output> ? Output : never;
+		input: Schema extends MockSchema<infer Input> ? Input : unknown;
+		output: Schema extends MockSchema<infer Output> ? Output : unknown;
 		options: Schema extends MockSchema
 			? {
 					// Makes error messages uppercase

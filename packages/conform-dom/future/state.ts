@@ -770,35 +770,47 @@ export function isValid(state: FormState<any>, name?: string): boolean {
 	return true;
 }
 
+/** Copies the properties of `extra`, getters included, onto an object inheriting from `target` */
+function inherit<Target extends object, Extra extends object>(
+	target: Target,
+	extra: Extra,
+): Target & Extra {
+	return Object.create(target, Object.getOwnPropertyDescriptors(extra));
+}
+
 export function getFormMetadata<
 	ErrorShape,
 	CustomFormMetadata extends Record<string, unknown> = {},
 	CustomFieldMetadata extends Record<string, unknown> = {},
 	CustomState extends Record<string, unknown> = {},
+	ExtraMetadata extends Record<string, unknown> = {},
+	FormShape = unknown,
 >(
 	context: FormContext<ErrorShape, CustomState>,
 	options?: {
+		/** More properties for the base metadata, which the extensions see */
+		extraMetadata?: ExtraMetadata | undefined;
 		extendFormMetadata?:
 			| ((
-					metadata: BaseFormMetadata<ErrorShape, CustomState>,
+					metadata: BaseFormMetadata<ErrorShape, CustomState> & ExtraMetadata,
 			  ) => CustomFormMetadata)
 			| undefined;
 		extendFieldMetadata?:
-			| (<FieldShape>(
-					metadata: BaseFieldMetadata<FieldShape, ErrorShape>,
-					ctx: {
-						form: BaseFormMetadata<ErrorShape, CustomState>;
-						when: DefineConditionalField;
-					},
-			  ) => CustomFieldMetadata)
+			| ExtendFieldMetadata<
+					ErrorShape,
+					CustomFieldMetadata,
+					BaseFormMetadata<ErrorShape, CustomState> & ExtraMetadata
+			  >
 			| undefined;
 	},
 ): FormMetadata<
 	ErrorShape,
-	CustomFormMetadata,
+	ExtraMetadata & CustomFormMetadata,
 	CustomFieldMetadata,
-	CustomState
+	CustomState,
+	FormShape
 > {
+	const extendFieldMetadata = options?.extendFieldMetadata;
 	const metadata: BaseFormMetadata<ErrorShape, CustomState> = {
 		key: context.state.resetKey,
 		id: context.formId,
@@ -822,67 +834,62 @@ export function getFormMetadata<
 			return isValid(context.state);
 		},
 		getField(name) {
-			return getField(context, {
-				name,
-				extendFieldMetadata: options?.extendFieldMetadata,
-			});
+			return getField(context, { name, extendFieldMetadata, form });
 		},
-		getFieldset(name?: string) {
-			return getFieldset(context, {
-				name,
-				extendFieldMetadata: options?.extendFieldMetadata,
-			}) as any;
+		getFieldset<FieldShape>(name?: FieldName<FieldShape>) {
+			return getFieldset<
+				keyof NonNullable<FieldShape> extends never ? unknown : FieldShape,
+				ErrorShape,
+				CustomFieldMetadata,
+				typeof form
+			>(context, { name, extendFieldMetadata, form });
 		},
 		getFieldList(name) {
-			return getFieldList(context, {
-				name,
-				extendFieldMetadata: options?.extendFieldMetadata,
-			});
+			return getFieldList(context, { name, extendFieldMetadata, form });
 		},
 	};
+	// What the extensions see: field extensions get it as `ctx.form`
+	const form: BaseFormMetadata<ErrorShape, CustomState> & ExtraMetadata =
+		inherit(metadata, options?.extraMetadata ?? ({} as ExtraMetadata));
 
-	const customMetadata = options?.extendFormMetadata?.(metadata) ?? {};
-	const descriptors = Object.getOwnPropertyDescriptors(customMetadata);
-	const extended = Object.create(metadata);
-	Object.defineProperties(extended, descriptors);
-
-	return extended as FormMetadata<
+	return inherit(
+		form,
+		options?.extendFormMetadata?.(form) ?? {},
+	) as FormMetadata<
 		ErrorShape,
-		CustomFormMetadata,
+		ExtraMetadata & CustomFormMetadata,
 		CustomFieldMetadata,
-		CustomState
+		CustomState,
+		FormShape
 	>;
 }
+
+type ExtendFieldMetadata<ErrorShape, CustomFieldMetadata, Form> = <FieldShape>(
+	metadata: BaseFieldMetadata<FieldShape, ErrorShape>,
+	ctx: {
+		form: Form;
+		when: DefineConditionalField;
+	},
+) => CustomFieldMetadata;
 
 export function getField<
 	FieldShape,
 	ErrorShape = string,
 	CustomFieldMetadata extends Record<string, unknown> = {},
+	Form = BaseFormMetadata<ErrorShape>,
 >(
 	context: FormContext<ErrorShape, any>,
 	options: {
 		name: FieldName<FieldShape>;
 		extendFieldMetadata?:
-			| (<F>(
-					metadata: BaseFieldMetadata<F, ErrorShape>,
-					ctx: {
-						form: BaseFormMetadata<ErrorShape, any>;
-						when: DefineConditionalField;
-					},
-			  ) => CustomFieldMetadata)
+			| ExtendFieldMetadata<ErrorShape, CustomFieldMetadata, Form>
 			| undefined;
-		form?: BaseFormMetadata<ErrorShape, any> | undefined;
+		/** The form metadata field extensions see as `ctx.form` */
+		form: Form;
 		key?: string | undefined;
 	},
 ): FieldMetadata<FieldShape, ErrorShape, CustomFieldMetadata> {
-	const {
-		key,
-		name,
-		extendFieldMetadata,
-		form = getFormMetadata(context, {
-			extendFieldMetadata,
-		}),
-	} = options;
+	const { key, name, extendFieldMetadata, form } = options;
 	const id = `${context.formId}-field-${name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
 	const constraint = context.constraint?.[name];
 	const metadata: BaseFieldMetadata<FieldShape, ErrorShape> = {
@@ -935,6 +942,7 @@ export function getField<
 			return getFieldset(context, {
 				name: name as string,
 				extendFieldMetadata,
+				form,
 			});
 		},
 		// @ts-expect-error The return type includes CustomFieldMetadata which BaseFieldMetadata
@@ -943,6 +951,7 @@ export function getField<
 			return getFieldList(context, {
 				name,
 				extendFieldMetadata,
+				form,
 			});
 		},
 	};
@@ -962,20 +971,15 @@ export function getFieldset<
 	FieldShape = Record<string, any>,
 	ErrorShape = string,
 	CustomFieldMetadata extends Record<string, unknown> = {},
+	Form = BaseFormMetadata<ErrorShape>,
 >(
 	context: FormContext<ErrorShape, any>,
 	options: {
 		name?: FieldName<FieldShape> | undefined;
 		extendFieldMetadata?:
-			| (<F>(
-					metadata: BaseFieldMetadata<F, ErrorShape>,
-					ctx: {
-						form: BaseFormMetadata<ErrorShape, any>;
-						when: DefineConditionalField;
-					},
-			  ) => CustomFieldMetadata)
+			| ExtendFieldMetadata<ErrorShape, CustomFieldMetadata, Form>
 			| undefined;
-		form?: BaseFormMetadata<ErrorShape, any> | undefined;
+		form: Form;
 	},
 ): Fieldset<FieldShape, ErrorShape, CustomFieldMetadata> {
 	const fields = new Map<
@@ -991,10 +995,6 @@ export function getFieldset<
 				if (existing) {
 					return existing;
 				}
-
-				options.form ??= getFormMetadata(context, {
-					extendFieldMetadata: options?.extendFieldMetadata,
-				});
 
 				const field = getField(context, {
 					name: appendPath(options?.name, name),
@@ -1018,19 +1018,15 @@ export function getFieldList<
 	FieldShape = Array<any>,
 	ErrorShape = string,
 	CustomFieldMetadata extends Record<string, unknown> = {},
+	Form = BaseFormMetadata<ErrorShape>,
 >(
 	context: FormContext<ErrorShape, any>,
 	options: {
 		name: FieldName<FieldShape>;
 		extendFieldMetadata?:
-			| (<F>(
-					metadata: BaseFieldMetadata<F, ErrorShape>,
-					ctx: {
-						form: BaseFormMetadata<ErrorShape, any>;
-						when: DefineConditionalField;
-					},
-			  ) => CustomFieldMetadata)
+			| ExtendFieldMetadata<ErrorShape, CustomFieldMetadata, Form>
 			| undefined;
+		form: Form;
 	},
 ): FieldMetadata<
 	[FieldShape] extends [Array<infer ItemShape> | null | undefined]
@@ -1047,10 +1043,12 @@ export function getFieldList<
 				? ItemShape
 				: unknown,
 			ErrorShape,
-			CustomFieldMetadata
+			CustomFieldMetadata,
+			Form
 		>(context, {
 			name: appendPath(options.name, index),
 			extendFieldMetadata: options.extendFieldMetadata,
+			form: options.form,
 			key,
 		});
 	});

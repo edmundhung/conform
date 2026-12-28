@@ -161,8 +161,8 @@ export function normalizeValidateResult<ErrorShape, Value>(
 } {
 	if (result !== null && 'error' in result) {
 		return {
+			...result,
 			error: normalizeFormError(result.error),
-			value: result.value,
 		};
 	}
 

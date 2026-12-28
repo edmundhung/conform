@@ -6,7 +6,7 @@ import { createForm } from '@conform-to/dom/future';
 it('creates a form, initializes state, handles a result and reads fields without a DOM', () => {
 	expect(typeof document).toBe('undefined');
 
-	const form = createForm<string[]>('signup', {
+	const form = createForm('signup', {
 		defaultValue: { email: '' },
 		lastResult: report(parseSubmission(new URLSearchParams('email=a')), {
 			error: { fieldErrors: { email: ['Taken'] } },

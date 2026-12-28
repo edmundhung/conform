@@ -1894,6 +1894,7 @@ test('field metadata serialize override updates default values', () => {
 		},
 	});
 	const field = getField(context, {
+		form: getFormMetadata(context),
 		name: 'metadata',
 	});
 
@@ -2103,6 +2104,7 @@ test('getField', () => {
 	);
 
 	const usernameField = getField(context, {
+		form: getFormMetadata(context),
 		name: 'username',
 		key: 'unique-key',
 	});
@@ -2122,6 +2124,7 @@ test('getField', () => {
 	expect(usernameField.minLength).toBe(3);
 
 	const avatarField = getField(context, {
+		form: getFormMetadata(context),
 		name: 'avatar',
 	});
 	expect(avatarField.accept).toBe('image/*');
@@ -2136,6 +2139,7 @@ test('getField', () => {
 	expect(usernameField.ariaDescribedBy).toBe('test-id-field-username-error');
 
 	const tagsField = getField(context, {
+		form: getFormMetadata(context),
 		name: 'tags',
 	});
 
@@ -2167,6 +2171,7 @@ test('getField', () => {
 	);
 
 	const profileField = getField(context, {
+		form: getFormMetadata(context),
 		name: 'profile',
 		extendFieldMetadata: (metadata) => {
 			return {
@@ -2215,6 +2220,7 @@ test('getFieldset', () => {
 	});
 
 	const fieldset = getFieldset(context, {
+		form: getFormMetadata(context),
 		name: 'profile',
 	});
 
@@ -2236,7 +2242,7 @@ test('getFieldset', () => {
 	expect(deepField.defaultValue).toBe('deep');
 
 	// Test root fieldset (no name)
-	const rootFieldset = getFieldset(context, {});
+	const rootFieldset = getFieldset(context, { form: getFormMetadata(context) });
 	const profileField = rootFieldset.profile!;
 	expect(profileField.name).toBe('profile');
 });
@@ -2244,7 +2250,10 @@ test('getFieldset', () => {
 test('getFieldset reuses field metadata only within the same fieldset', () => {
 	const extendFieldMetadata = vi.fn(() => ({ label: 'Label' }));
 	const context = createContext({ constraint: { title: { minLength: 3 } } });
-	const fields = getFieldset(context, { extendFieldMetadata });
+	const fields = getFieldset(context, {
+		form: getFormMetadata(context),
+		extendFieldMetadata,
+	});
 
 	expect(extendFieldMetadata).not.toHaveBeenCalled();
 	const title = fields.title!;
@@ -2255,10 +2264,11 @@ test('getFieldset reuses field metadata only within the same fieldset', () => {
 	expect(extendFieldMetadata).toHaveBeenCalledTimes(2);
 	expect(Object.keys(fields)).toEqual([]);
 
-	const next = getFieldset(
-		{ ...context, constraint: { title: { minLength: 5 } } },
-		{ extendFieldMetadata },
-	);
+	const nextContext = { ...context, constraint: { title: { minLength: 5 } } };
+	const next = getFieldset(nextContext, {
+		form: getFormMetadata(nextContext),
+		extendFieldMetadata,
+	});
 	expect(next.title).not.toBe(title);
 	expect(next.title!.minLength).toBe(5);
 	expect(extendFieldMetadata).toHaveBeenCalledTimes(3);
@@ -2286,6 +2296,7 @@ test('getFieldList', () => {
 
 	// Test simple array
 	const tagFields = getFieldList(context, {
+		form: getFormMetadata(context),
 		name: 'tags',
 	});
 
@@ -2299,6 +2310,7 @@ test('getFieldList', () => {
 
 	// Test object array
 	const userFields = getFieldList(context, {
+		form: getFormMetadata(context),
 		name: 'users',
 	});
 

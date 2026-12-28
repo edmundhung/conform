@@ -2,15 +2,12 @@ import type {
 	CustomSerialize,
 	FormError,
 	FormValue,
-	SubmissionResult,
 	ValidationAttributes,
 	Control as BaseControl,
 	CustomStateHandler,
-	DefaultValue,
-	ErrorHandler,
 	Fieldset,
 	FormState,
-	FormInstance,
+	MetadataExtensions,
 	CreateFormOptions,
 	FormCustomState,
 	FormMetadata as DomFormMetadata,
@@ -18,15 +15,13 @@ import type {
 	IntentHandler,
 	BaseFieldMetadata,
 	DefineConditionalField,
-	DefaultIntentHandlers,
 	MaybePromise,
-	Prettify,
 	SubmitContext,
-	ValidateHandler,
 	StandardSchemaV1,
 	CustomStateDefinition,
-	FormIntent,
-	ParseSubmissionOptions,
+	InferOptions,
+	InferOutput,
+	RequireKey,
 } from '@conform-to/dom/future';
 
 export type * from '@conform-to/dom/future';
@@ -55,10 +50,28 @@ export interface FormContext<
 	intentName: string;
 	/** Internal form state with validation results and field data */
 	state: FormState<ErrorShape, CustomState>;
-	/** The form instance from `@conform-to/dom/future`, used to read metadata */
-	form: FormInstance<ErrorShape, any, any>;
-	/** The options of the render that created this context */
-	formOptions: CreateFormOptions<ErrorShape, any, any>;
+	/**
+	 * Reads the metadata of the render that created this context, through the
+	 * form instance from `@conform-to/dom/future`
+	 */
+	getFormMetadata<
+		ExtraMetadata extends Record<string, unknown>,
+		ExtendedFormMetadata extends Record<string, unknown>,
+		ExtendedFieldMetadata extends Record<string, unknown>,
+	>(
+		options: MetadataExtensions<
+			ErrorShape,
+			CustomState,
+			ExtraMetadata,
+			ExtendedFormMetadata,
+			ExtendedFieldMetadata
+		>,
+	): DomFormMetadata<
+		ErrorShape,
+		ExtraMetadata & ExtendedFormMetadata,
+		ExtendedFieldMetadata,
+		CustomState
+	>;
 	/** Form submission event handler */
 	handleSubmit: (event: React.FormEvent<HTMLFormElement>) => void;
 	/** Input event handler for form-wide input events */
@@ -130,20 +143,6 @@ export type UseFormDataOptions<Value = undefined> = {
 	 */
 	fallback?: Value;
 };
-
-export interface CustomSchemaTypes<Schema = unknown> {
-	// Empty by default - users augment this interface
-}
-
-/**
- * Infer schema options type.
- * Uses CustomSchemaTypes if augmented, otherwise returns never.
- */
-export type InferOptions<Schema> = [Schema] extends [undefined]
-	? never
-	: CustomSchemaTypes<Schema> extends { options: infer T }
-		? T
-		: never;
 
 /**
  * Resolved configuration from configureForms factory.
@@ -259,42 +258,7 @@ export type NonPartial<T> = {
 	[K in keyof Required<T>]: T[K];
 };
 
-export type RequireKey<T, K extends keyof T> = Prettify<
-	Omit<T, K> & {
-		[P in K]-?: Exclude<T[P], undefined>;
-	}
->;
-
 export type BaseSchemaType = StandardSchemaV1<any, any>;
-
-/**
- * Infer schema input type.
- * For StandardSchemaV1 schemas (zod, valibot, etc.), uses StandardSchemaV1.InferInput.
- * For other schemas, uses CustomSchemaTypes if augmented.
- */
-export type InferInput<Schema> = Schema extends StandardSchemaV1
-	? StandardSchemaV1.InferInput<Schema>
-	: CustomSchemaTypes<Schema> extends { input: infer T }
-		? T
-		: Record<string, any>;
-
-export type InferFormShape<Schema> =
-	InferInput<Schema> extends Record<string, any>
-		? InferInput<Schema>
-		: Record<string, any>;
-
-/**
- * Infer schema output type.
- * For StandardSchemaV1 schemas (zod, valibot, etc.), uses StandardSchemaV1.InferOutput.
- * For other schemas, uses CustomSchemaTypes if augmented.
- */
-export type InferOutput<Schema> = Schema extends undefined
-	? undefined
-	: Schema extends StandardSchemaV1
-		? StandardSchemaV1.InferOutput<Schema>
-		: CustomSchemaTypes<Schema> extends { output: infer T }
-			? T
-			: unknown;
 
 export type FormOptions<
 	FormShape extends Record<string, any> = Record<string, any>,
@@ -308,82 +272,31 @@ export type FormOptions<
 		string,
 		CustomStateHandler<any, any, any>
 	> = {},
-> = {
-	/** Optional form identifier. If not provided, a unique ID is automatically generated. */
-	id?: string | undefined;
+> = Omit<
+	CreateFormOptions<
+		FormShape,
+		ErrorShape,
+		Value,
+		Schema,
+		SchemaErrorShape,
+		CustomIntentHandlers,
+		GlobalIntentHandlers,
+		CustomStateHandlers
+	>,
+	// Passed to `useForm` as the first argument instead
+	'schema'
+> & {
 	/** Optional key for form state reset. When the key changes, the form resets to its initial state. */
 	key?: string | undefined;
-	/** Server-side submission result for form state synchronization. */
-	lastResult?: SubmissionResult<ErrorShape> | null | undefined;
 	/** Form submission handler called when the form is submitted with no validation errors. */
 	onSubmit?:
 		| SubmitHandler<FormShape, NoInfer<ErrorShape>, NoInfer<Value>>
 		| undefined;
-	/**
-	 * Initial form values. Can be a partial object matching your form structure or
-	 * URL search parameters.
-	 */
-	defaultValue?: DefaultValue<FormShape> | URLSearchParams | undefined;
-	/**
-	 * Override serialization for specific fields on this form and delegate the rest
-	 * to the configured global serializer.
-	 */
-	serialize?: CustomSerialize | undefined;
-	/**
-	 * Custom intent handlers available only to this form instance.
-	 */
-	intents?: CustomIntentHandlers | undefined;
-	/**
-	 * Custom state available only to this form instance.
-	 */
-	customState?:
-		| CustomStateDefinition<
-				CustomStateHandlers,
-				GlobalIntentHandlers & CustomIntentHandlers
-		  >
-		| undefined;
-	/** HTML validation attributes for fields (required, minLength, pattern, etc.). */
-	constraint?: Record<string, ValidationAttributes> | undefined;
-	/**
-	 * Schema-specific validation options (e.g., Zod's errorMap).
-	 * The available options depend on the schema library configured in `configureForms`.
-	 */
-	schemaOptions?: InferOptions<Schema>;
-	/**
-	 * Determines when validation should run for the first time on a field.
-	 * Overrides the default configured through `configureForms()` if provided.
-	 *
-	 * @default Inherits from `configureForms()`, or "onSubmit" if not configured
-	 */
-	shouldValidate?: 'onSubmit' | 'onBlur' | 'onInput' | undefined;
-	/**
-	 * Determines when validation should run again after the field has been validated once.
-	 * Overrides the default configured through `configureForms()` if provided.
-	 *
-	 * @default Inherits from `configureForms()`, or same as shouldValidate
-	 */
-	shouldRevalidate?: 'onSubmit' | 'onBlur' | 'onInput' | undefined;
-	/** Error handling callback triggered when validation errors occur. By default, it focuses the first invalid field. */
-	onError?: ErrorHandler<NoInfer<ErrorShape>> | undefined;
 	/** Input event handler for custom input event logic. */
 	onInput?: InputHandler | undefined;
 	/** Blur event handler for custom focus handling logic. */
 	onBlur?: BlurHandler | undefined;
-	/** Custom validation handler. Can be skipped when a schema is passed as the first argument, or combined with schema validation to customize errors. */
-	onValidate?:
-		| ValidateHandler<
-				ErrorShape,
-				Value,
-				InferOutput<Schema>,
-				SchemaErrorShape,
-				| FormIntent<
-						FormShape,
-						DefaultIntentHandlers & GlobalIntentHandlers & CustomIntentHandlers
-				  >
-				| undefined
-		  >
-		| undefined;
-} & Pick<ParseSubmissionOptions, 'allowMissingItems'>;
+};
 
 /**
  * The object returned by `useForm()`, containing form-level metadata,

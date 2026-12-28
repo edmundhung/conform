@@ -13,7 +13,13 @@ import {
 	isFieldElement,
 	isGlobalInstance,
 } from './base';
-import type { ControlOptions } from './types';
+import type {
+	CheckedControlOptions,
+	ControlOptions,
+	CustomControlOptions,
+	DefaultControlValue,
+	StandardControlOptions,
+} from './types';
 import {
 	deriveDefaultPayload,
 	initializeField,
@@ -52,18 +58,25 @@ function resolveForm(formElement: FormElementInput): HTMLFormElement | null {
 	return formElement;
 }
 
+/**
+ * Reads the form as `FormData` with `acceptFiles`, or as `URLSearchParams`.
+ * Typed as both: the `subscribeFormData` overloads pair `acceptFiles` with the
+ * data type its listener takes.
+ */
 function readFormData(
 	form: HTMLFormElement,
 	acceptFiles: boolean,
 	submitter?: HTMLInputElement | HTMLButtonElement | null,
-): FormData | URLSearchParams {
+): FormData & URLSearchParams {
 	const formData = getFormData(form, submitter);
 
-	return acceptFiles
-		? formData
-		: new URLSearchParams(
-				Array.from(formData).map(([key, value]) => [key, value.toString()]),
-			);
+	return (
+		acceptFiles
+			? formData
+			: new URLSearchParams(
+					Array.from(formData).map(([key, value]) => [key, value.toString()]),
+				)
+	) as FormData & URLSearchParams;
 }
 
 /**
@@ -76,7 +89,10 @@ function readFormData(
 export function subscribeFormData(
 	formElement: FormElementInput,
 	listener: (data: URLSearchParams | null) => void,
-	options?: { acceptFiles?: false; signal?: AbortSignal | undefined },
+	options?: {
+		acceptFiles?: false | undefined;
+		signal?: AbortSignal | undefined;
+	},
 ): () => void;
 export function subscribeFormData(
 	formElement: FormElementInput,
@@ -86,12 +102,18 @@ export function subscribeFormData(
 export function subscribeFormData(
 	formElement: FormElementInput,
 	listener: (data: FormData | URLSearchParams | null) => void,
-	options?: { acceptFiles?: boolean; signal?: AbortSignal | undefined },
+	options?: {
+		acceptFiles?: boolean | undefined;
+		signal?: AbortSignal | undefined;
+	},
 ): () => void;
 export function subscribeFormData(
 	formElement: FormElementInput,
-	listener: (data: any) => void,
-	options: { acceptFiles?: boolean; signal?: AbortSignal | undefined } = {},
+	listener: (data: (FormData & URLSearchParams) | null) => void,
+	options: {
+		acceptFiles?: boolean | undefined;
+		signal?: AbortSignal | undefined;
+	} = {},
 ): () => void {
 	const acceptFiles = options.acceptFiles ?? false;
 
@@ -135,19 +157,19 @@ function getForm(element: ControlElement): HTMLFormElement | null {
 		: (element.form ?? null);
 }
 
-export type ControlSnapshot<Value = unknown> = {
+export type ControlSnapshot<DefaultValue = unknown, Payload = unknown> = {
 	/**
 	 * The value the base control(s) hold, read from the page. Parsed with
 	 * `parse` if given.
 	 */
-	readonly payload: Value | null | undefined;
+	readonly payload: Payload | null | undefined;
 	/**
 	 * What to render the base control(s) with: the `defaultValue` option, or for
 	 * a fieldset the value `change()` set, until the form replaces its values.
 	 */
-	readonly defaultValue: unknown;
+	readonly defaultValue: DefaultValue | null | undefined;
 	/** The value `change()` set on a fieldset, if it's still shown */
-	readonly draft: { value: unknown } | null;
+	readonly draft: { value: DefaultValue | null | undefined } | null;
 	/** The payload as a string, if it is one */
 	readonly value: string | undefined;
 	/** Whether a checkbox or radio is checked */
@@ -158,7 +180,11 @@ export type ControlSnapshot<Value = unknown> = {
 	readonly files: File[] | undefined;
 };
 
-export type ControlInstance<Value = unknown> = {
+export type ControlInstance<
+	Value = unknown,
+	DefaultValue = Value,
+	Payload = unknown,
+> = {
 	/**
 	 * Connects the base control: an `<input>`, `<select>`, `<textarea>`,
 	 * `<fieldset>`, or checkboxes / radios sharing a name.
@@ -186,7 +212,7 @@ export type ControlInstance<Value = unknown> = {
 	 */
 	getSnapshot(options?: {
 		controlOptions?: ControlOptions | undefined;
-	}): ControlSnapshot<Value>;
+	}): ControlSnapshot<DefaultValue, Payload>;
 	/**
 	 * Sets the value and dispatches `input` and `change` from the base control.
 	 * For a fieldset, the library renders the new value through `flush` first;
@@ -201,6 +227,13 @@ export type ControlInstance<Value = unknown> = {
 	readonly form: HTMLFormElement | null;
 };
 
+export type CreateControlOptions = {
+	/**
+	 * Renders an update right away, e.g. React's `flushSync`. See `createControl`.
+	 */
+	flush?: Flush | undefined;
+};
+
 /**
  * Connects a custom input to a base control, so it takes part in the form like
  * a native input: its value is submitted, and validation runs on its events.
@@ -210,19 +243,43 @@ export type ControlInstance<Value = unknown> = {
  * `defaultValue`. Without it, subscribers are expected to update the page
  * synchronously.
  */
-export function createControl<Value = unknown>(
+export function createControl<Value, DefaultValue>(
+	controlOptions:
+		| CustomControlOptions<Value, DefaultValue>
+		| (() => CustomControlOptions<Value, DefaultValue>),
+	options?: CreateControlOptions,
+): ControlInstance<Value, DefaultValue, Value>;
+export function createControl<Value extends DefaultControlValue>(
+	controlOptions?:
+		| StandardControlOptions<Value>
+		| (() => StandardControlOptions<Value>),
+	options?: CreateControlOptions,
+): ControlInstance<Value>;
+export function createControl(
+	controlOptions: CheckedControlOptions | (() => CheckedControlOptions),
+	options?: CreateControlOptions,
+): ControlInstance<boolean, string>;
+export function createControl(
 	controlOptions: ControlOptions | (() => ControlOptions),
-	{ flush = (update) => update() }: { flush?: Flush } = {},
-): ControlInstance<Value> {
+	options?: CreateControlOptions,
+): ControlInstance;
+export function createControl(
+	controlOptions: ControlOptions | (() => ControlOptions) = {},
+	{ flush = (update) => update() }: CreateControlOptions = {},
+): ControlInstance<unknown, unknown, unknown> {
 	const getOptions = () =>
 		typeof controlOptions === 'function' ? controlOptions() : controlOptions;
 	const listeners = new Set<() => void>();
-	const dispatched: { change?: number; focus?: number; blur?: number } = {};
+	const dispatched: {
+		change?: number | undefined;
+		focus?: number | undefined;
+		blur?: number | undefined;
+	} = {};
 	let element: ControlElement | null = null;
 	// The value `change()` set on a fieldset. A new object each time, so an
 	// identical value still counts as a change.
 	let draft: { value: unknown } | null = null;
-	let snapshot: ControlSnapshot<Value> | null = null;
+	let snapshot: ControlSnapshot | null = null;
 	let rawPayload: unknown;
 	// The last default value handed out. Kept while equal, so a view layer can
 	// tell whether to render the base control again by comparing references.
@@ -260,7 +317,7 @@ export function createControl<Value = unknown>(
 	function createSnapshot(
 		payload: unknown,
 		currentDraft: { value: unknown } | null,
-	): ControlSnapshot<Value> {
+	): ControlSnapshot {
 		// `defaultValue` reads the draft at the time of reading
 		return {
 			get payload() {
@@ -268,7 +325,7 @@ export function createControl<Value = unknown>(
 
 				if (payload != null && 'parse' in options) {
 					try {
-						return options.parse(payload) as Value | null;
+						return options.parse(payload);
 					} catch (error) {
 						let payloadText = '';
 
@@ -285,7 +342,7 @@ export function createControl<Value = unknown>(
 					}
 				}
 
-				return payload as Value | null | undefined;
+				return payload;
 			},
 			get defaultValue() {
 				return getDefaultValue();
