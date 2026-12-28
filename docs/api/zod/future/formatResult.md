@@ -7,7 +7,7 @@ A helper that transforms Zod validation results into Conform's error format for 
 ```ts
 import { formatResult } from '@conform-to/zod/v3/future'; // Or import `@conform-to/zod/v4/future`.
 
-const error = formatResult(result);
+const { error, value } = formatResult(result);
 ```
 
 ## Parameters
@@ -16,18 +16,12 @@ const error = formatResult(result);
 
 The Zod validation result to be formatted. This should be the result from `schema.safeParse()` or `schema.safeParseAsync()`.
 
-### `options.includeValue?: boolean`
-
-Optional. Set to `true` if you want both the error and the parsed value returned in an object. This is useful when you are parsing the form value manually and still want to access the parsed value in the `onSubmit` handler on the `useForm` hook.
-
-> **Deprecated:** This option will be removed in the next minor release. `formatResult()` will then always return both `error` and `value`, equivalent to the current `includeValue: true` behavior.
-
 ### `options.formatIssues?: (issues: ZodIssue[], name: string) => ErrorShape`
 
 Optional. A function to customize how zod issues are formatted for each field. This is particularly useful if you want to include additional information from the `ZodIssue` object in the error messages, or if you need to support internationalization.
 
 ```ts
-const error = formatResult(result, {
+const { error } = formatResult(result, {
   formatIssues: (issues, name) => {
     return issues.map((issue) => ({
       message: issue.message,
@@ -40,13 +34,7 @@ const error = formatResult(result, {
 
 ## Returns
 
-It returns the formatted error object by default:
-
-```ts
-FormError<string[]> | null;
-```
-
-If `includeValue` is set to `true`, it returns an object containing both the error and the parsed value instead:
+It returns an object containing both the formatted error and the parsed value:
 
 ```ts
 {
@@ -54,6 +42,8 @@ If `includeValue` is set to `true`, it returns an object containing both the err
   value: Output | undefined;
 }
 ```
+
+The `error` is `null` when validation succeeds, and the `value` is `undefined` when it fails.
 
 ## Example
 
@@ -78,7 +68,7 @@ export async function action({ request }) {
   if (!result.success) {
     return {
       result: report(submission, {
-        error: formatResult(result),
+        error: formatResult(result).error,
       }),
     };
   }
@@ -107,7 +97,6 @@ function Example() {
     onValidate({ payload }) {
       const result = schema.safeParse(payload);
       return formatResult(result, {
-        includeValue: true,
         formatIssues(issues, name) {
           return issues.map(
             (issue) => `Field "${name}" is invalid: ${issue.message}`,
@@ -119,7 +108,6 @@ function Example() {
       event.preventDefault();
 
       // This is called only if there are no validation errors with the parsed `value`.
-      // It will throw if no value is included in the onValidate return value.
     },
   });
 

@@ -4,20 +4,11 @@ import { formatResult } from '../format';
 import { z } from 'zod/v3';
 
 describe('formatResult', () => {
-	test('returns null for successful validation', () => {
-		const schema = z.object({ name: z.string() });
-		const result = schema.safeParse({ name: 'John' });
-		const error = formatResult(result);
-
-		expect(error).toBeNull();
-	});
-
-	test('returns error and value with includeValue option', () => {
+	test('returns the parsed value for successful validation', () => {
 		const schema = z.object({ name: z.string(), age: z.number() });
 		const result = schema.safeParse({ name: 'John', age: 25 });
-		const formatted = formatResult(result, { includeValue: true });
 
-		expect(formatted).toEqual({
+		expect(formatResult(result)).toEqual({
 			error: null,
 			value: { name: 'John', age: 25 },
 		});
@@ -29,7 +20,7 @@ describe('formatResult', () => {
 			age: z.number().min(18, 'Must be at least 18'),
 		});
 		const result = schema.safeParse({ name: '', age: 16 });
-		const error = formatResult(result);
+		const { error } = formatResult(result);
 
 		expect(error).toEqual({
 			formErrors: null,
@@ -50,7 +41,7 @@ describe('formatResult', () => {
 		const result = schema.safeParse({
 			user: { name: '', email: 'invalid' },
 		});
-		const error = formatResult(result);
+		const { error } = formatResult(result);
 
 		expect(error).toEqual({
 			formErrors: null,
@@ -67,7 +58,7 @@ describe('formatResult', () => {
 		});
 		const result = schema.safeParse({ items: ['', 'valid', ''] });
 
-		const error = formatResult(result);
+		const { error } = formatResult(result);
 
 		expect(error).toEqual({
 			formErrors: null,
@@ -91,7 +82,7 @@ describe('formatResult', () => {
 			password: 'secret',
 			confirmPassword: 'different',
 		});
-		const error = formatResult(result);
+		const { error } = formatResult(result);
 
 		expect(error).toEqual({
 			formErrors: ['Passwords do not match'],
@@ -99,15 +90,13 @@ describe('formatResult', () => {
 		});
 	});
 
-	test('includes value with includeValue when validation fails', () => {
+	test('returns no value when validation fails', () => {
 		const schema = z.object({
 			name: z.string().min(1, 'Name is required'),
 		});
 		const result = schema.safeParse({ name: '' });
 
-		const formatted = formatResult(result, { includeValue: true });
-
-		expect(formatted).toEqual({
+		expect(formatResult(result)).toEqual({
 			error: {
 				formErrors: null,
 				fieldErrors: {
@@ -125,7 +114,7 @@ describe('formatResult', () => {
 		});
 		const result = schema.safeParse({ name: '', age: 16 });
 
-		const error = formatResult(result, {
+		const { error } = formatResult(result, {
 			formatIssues: (issues, name) =>
 				issues.map((issue) => ({
 					message: issue.message,
@@ -155,28 +144,6 @@ describe('formatResult', () => {
 		});
 	});
 
-	test('combines custom formatIssues with includeValue', () => {
-		const schema = z.object({
-			email: z.string().email('Invalid email'),
-		});
-		const result = schema.safeParse({ email: 'invalid' });
-
-		const formatted = formatResult(result, {
-			includeValue: true,
-			formatIssues: (issues) => issues.map((issue) => issue.code),
-		});
-
-		expect(formatted).toEqual({
-			error: {
-				formErrors: null,
-				fieldErrors: {
-					email: ['invalid_string'],
-				},
-			},
-			value: undefined,
-		});
-	});
-
 	test('aggregates multiple issues per field with custom formatIssues', () => {
 		const schema = z.object({
 			password: z
@@ -186,7 +153,7 @@ describe('formatResult', () => {
 				.regex(/[0-9]/, 'Must contain number'),
 		});
 		const result = schema.safeParse({ password: 'abc' });
-		const error = formatResult(result, {
+		const { error } = formatResult(result, {
 			formatIssues: (issues, fieldName) => [
 				`${fieldName} has ${issues.length} errors: ${issues.map((i) => i.message).join(', ')}`,
 			],
@@ -205,7 +172,7 @@ describe('formatResult', () => {
 	test('preserves form-level error structure when no field errors exist', () => {
 		const schema = z.string().refine(() => false, 'Always fails');
 		const result = schema.safeParse('test');
-		const error = formatResult(result);
+		const { error } = formatResult(result);
 
 		expect(error).toEqual({
 			formErrors: ['Always fails'],
@@ -213,22 +180,22 @@ describe('formatResult', () => {
 		});
 	});
 
-	test('returns null for empty object validation', () => {
+	test('returns no error for empty object validation', () => {
 		const schema = z.object({});
 		const result = schema.safeParse({});
 
-		expect(formatResult(result)).toBeNull();
+		expect(formatResult(result)).toEqual({ error: null, value: {} });
 	});
 
 	test('ignores formatIssues when validation succeeds', () => {
 		const schema = z.object({ name: z.string() });
 		const result = schema.safeParse({ name: 'John' });
 
-		const error = formatResult(result, {
+		const formatted = formatResult(result, {
 			formatIssues: () => ['Should not be called'],
 		});
 
-		expect(error).toBeNull();
+		expect(formatted).toEqual({ error: null, value: { name: 'John' } });
 	});
 
 	test('matches standard schema issue format', () => {
@@ -243,7 +210,7 @@ describe('formatResult', () => {
 			username: '',
 			address: { street: '', city: 'Test' },
 		});
-		const error = formatResult(result);
+		const { error } = formatResult(result);
 
 		expect(error).toEqual(formatIssues(result.error?.issues ?? []));
 	});
@@ -259,7 +226,7 @@ describe('formatResult', () => {
 			},
 		};
 
-		expect(formatResult(result)).toEqual(expected);
+		expect(formatResult(result).error).toEqual(expected);
 		expect(formatIssues(result.error!.issues)).toEqual(expected);
 	});
 });

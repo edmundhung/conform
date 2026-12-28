@@ -4,20 +4,11 @@ import * as v from 'valibot';
 import { formatIssues } from '@conform-to/dom/future';
 
 describe('formatResult', () => {
-	test('returns null for successful validation', () => {
-		const schema = v.object({ name: v.string() });
-		const result = v.safeParse(schema, { name: 'John' });
-		const error = formatResult(result);
-
-		expect(error).toBeNull();
-	});
-
-	test('returns error and value with includeValue option', () => {
+	test('returns the parsed value for successful validation', () => {
 		const schema = v.object({ name: v.string(), age: v.number() });
 		const result = v.safeParse(schema, { name: 'John', age: 25 });
-		const error = formatResult(result, { includeValue: true });
 
-		expect(error).toEqual({
+		expect(formatResult(result)).toEqual({
 			error: null,
 			value: { name: 'John', age: 25 },
 		});
@@ -29,7 +20,7 @@ describe('formatResult', () => {
 			age: v.pipe(v.number(), v.minValue(18, 'Must be at least 18')),
 		});
 		const result = v.safeParse(schema, { name: '', age: 16 });
-		const error = formatResult(result);
+		const { error } = formatResult(result);
 
 		expect(error).toEqual({
 			formErrors: null,
@@ -50,7 +41,7 @@ describe('formatResult', () => {
 		const result = v.safeParse(schema, {
 			user: { name: '', email: 'invalid' },
 		});
-		const error = formatResult(result);
+		const { error } = formatResult(result);
 
 		expect(error).toEqual({
 			formErrors: null,
@@ -69,7 +60,7 @@ describe('formatResult', () => {
 		});
 		const result = v.safeParse(schema, { items: ['', 'valid', ''] });
 
-		const error = formatResult(result);
+		const { error } = formatResult(result);
 
 		expect(error).toEqual({
 			formErrors: null,
@@ -95,7 +86,7 @@ describe('formatResult', () => {
 			password: 'secret',
 			confirmPassword: 'different',
 		});
-		const error = formatResult(result);
+		const { error } = formatResult(result);
 
 		expect(error).toEqual({
 			formErrors: ['Passwords do not match'],
@@ -103,15 +94,13 @@ describe('formatResult', () => {
 		});
 	});
 
-	test('includes value with includeValue when validation fails', () => {
+	test('returns no value when validation fails', () => {
 		const schema = v.object({
 			name: v.pipe(v.string(), v.minLength(1, 'Name is required')),
 		});
 		const result = v.safeParse(schema, { name: '' });
 
-		const formatted = formatResult(result, { includeValue: true });
-
-		expect(formatted).toEqual({
+		expect(formatResult(result)).toEqual({
 			error: {
 				formErrors: null,
 				fieldErrors: {
@@ -129,7 +118,7 @@ describe('formatResult', () => {
 		});
 		const result = v.safeParse(schema, { name: '', age: 16 });
 
-		const error = formatResult(result, {
+		const { error } = formatResult(result, {
 			formatIssues: (issues, name) =>
 				issues.map((issue) => ({
 					message: issue.message,
@@ -159,28 +148,6 @@ describe('formatResult', () => {
 		});
 	});
 
-	test('combines custom formatIssues with includeValue', () => {
-		const schema = v.object({
-			email: v.pipe(v.string(), v.email('Invalid email')),
-		});
-		const result = v.safeParse(schema, { email: 'invalid' });
-
-		const formatted = formatResult(result, {
-			includeValue: true,
-			formatIssues: (issues) => issues.map((issue) => issue.received),
-		});
-
-		expect(formatted).toEqual({
-			error: {
-				formErrors: null,
-				fieldErrors: {
-					email: ['"invalid"'],
-				},
-			},
-			value: undefined,
-		});
-	});
-
 	test('aggregates multiple issues per field with custom formatIssues', () => {
 		const schema = v.object({
 			password: v.pipe(
@@ -192,7 +159,7 @@ describe('formatResult', () => {
 		});
 		const result = v.safeParse(schema, { password: 'abc' });
 
-		const error = formatResult(result, {
+		const { error } = formatResult(result, {
 			formatIssues: (issues, fieldName) => [
 				`${fieldName} has ${issues.length} errors: ${issues.map((i) => i.message).join(', ')}`,
 			],
@@ -215,7 +182,7 @@ describe('formatResult', () => {
 		);
 		const result = v.safeParse(schema, 'test');
 
-		const error = formatResult(result);
+		const { error } = formatResult(result);
 
 		expect(error).toEqual({
 			formErrors: ['Always fails'],
@@ -223,11 +190,11 @@ describe('formatResult', () => {
 		});
 	});
 
-	test('returns null for empty object validation', () => {
+	test('returns no error for empty object validation', () => {
 		const schema = v.object({});
 		const result = v.safeParse(schema, {});
 
-		expect(formatResult(result)).toBeNull();
+		expect(formatResult(result)).toEqual({ error: null, value: {} });
 	});
 
 	test('ignores formatIssues when validation succeeds', () => {
@@ -238,7 +205,7 @@ describe('formatResult', () => {
 			formatIssues: () => ['Should not be called'],
 		});
 
-		expect(formatted).toBeNull();
+		expect(formatted).toEqual({ error: null, value: { name: 'John' } });
 	});
 
 	test('Unsupported schemas will result in an exception', () => {
@@ -262,7 +229,7 @@ describe('formatResult', () => {
 			username: '',
 			address: { street: '', city: 'Test' },
 		});
-		const error = formatResult(result);
+		const { error } = formatResult(result);
 
 		expect(error).toEqual(formatIssues(result.issues ?? []));
 	});
@@ -281,7 +248,7 @@ describe('formatResult', () => {
 			},
 		};
 
-		expect(formatResult(result)).toEqual(expected);
+		expect(formatResult(result).error).toEqual(expected);
 		expect(formatIssues(result.issues!)).toEqual(expected);
 	});
 });

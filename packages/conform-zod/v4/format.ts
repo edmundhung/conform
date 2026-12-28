@@ -8,17 +8,16 @@ import { appendPath } from '@conform-to/dom/future';
  * **Example:**
  * ```ts
  * const result = schema.safeParse(formData);
- * const error = formatResult(result);
+ * const { error, value } = formatResult(result);
  * ```
  */
-export function formatResult<Output>(
-	result: ZodSafeParseResult<Output>,
-): FormError<string[]> | null;
+export function formatResult<Output>(result: ZodSafeParseResult<Output>): {
+	error: FormError<string[]> | null;
+	value: Output | undefined;
+};
 export function formatResult<Output, ErrorShape = string[]>(
 	result: ZodSafeParseResult<Output>,
 	options: {
-		/** @deprecated This option will be removed in the next minor release, when the parsed value will always be included. */
-		includeValue: true;
 		/** Custom function to format validation issues for each field */
 		formatIssues: (issue: core.$ZodIssue[], name: string) => ErrorShape;
 	},
@@ -26,38 +25,15 @@ export function formatResult<Output, ErrorShape = string[]>(
 	error: FormError<ErrorShape> | null;
 	value: Output | undefined;
 };
-export function formatResult<Output>(
-	result: ZodSafeParseResult<Output>,
-	options: {
-		/** @deprecated This option will be removed in the next minor release, when the parsed value will always be included. */
-		includeValue: true;
-		formatIssues?: undefined;
-	},
-): {
-	error: FormError<string[]> | null;
-	value: Output | undefined;
-};
-export function formatResult<Output, ErrorShape = string[]>(
-	result: ZodSafeParseResult<Output>,
-	options: {
-		/** @deprecated This option will be removed in the next minor release, when the parsed value will always be included. */
-		includeValue?: false;
-		formatIssues: (issue: core.$ZodIssue[], name: string) => ErrorShape;
-	},
-): FormError<ErrorShape> | null;
 export function formatResult<Output, ErrorShape = string[]>(
 	result: ZodSafeParseResult<Output>,
 	options?: {
-		includeValue?: boolean;
 		formatIssues?: (issue: core.$ZodIssue[], name: string) => ErrorShape;
 	},
-):
-	| FormError<string[] | ErrorShape>
-	| null
-	| {
-			error: FormError<string[] | ErrorShape> | null;
-			value: Output | undefined;
-	  } {
+): {
+	error: FormError<string[] | ErrorShape> | null;
+	value: Output | undefined;
+} {
 	let error: FormError<string[] | ErrorShape> | null = null;
 	let value: Output | undefined = undefined;
 
@@ -109,10 +85,6 @@ export function formatResult<Output, ErrorShape = string[]>(
 		};
 	} else {
 		value = result.data;
-	}
-
-	if (!options?.includeValue) {
-		return error;
 	}
 
 	return {
