@@ -872,16 +872,6 @@ describe('configureForms', () => {
 			assertType<string | undefined>(resolvedSubmission.intent.payload);
 		}
 
-		const resolvedConfiguredSubmission = custom.resolveSubmission({
-			intent: 'goToStep({"step":1})',
-			payload: { step: '0' },
-			fields: ['step'],
-		});
-
-		expectTypeOf(resolvedConfiguredSubmission).toEqualTypeOf<
-			typeof resolvedSubmission
-		>();
-
 		const confirm = defineIntent<string>({
 			parse(payload) {
 				if (typeof payload !== 'string') {

@@ -1,9 +1,5 @@
 import { isFieldElement, FieldName } from '@conform-to/dom';
 import { DEFAULT_INTENT_NAME, defaultSerialize } from '@conform-to/dom/future';
-import type {
-	ParseSubmissionOptions,
-	Submission,
-} from '@conform-to/dom/future';
 import { useContext, useMemo, useId, useState, createContext } from 'react';
 import {
 	focusFirstInvalidField,
@@ -45,11 +41,7 @@ import {
 	resolveSerialize,
 	validateStandardSchemaV1,
 } from './util';
-import {
-	defaultIntentHandlers,
-	mergeIntentHandlers,
-	resolveSubmission,
-} from './intent';
+import { defaultIntentHandlers, mergeIntentHandlers } from './intent';
 
 export function configureForms<
 	BaseErrorShape = any,
@@ -770,23 +762,6 @@ export function configureForms<
 		useFormMetadata,
 		useField,
 		useIntent,
-		/**
-		 * @deprecated Import `resolveSubmission` from `@conform-to/react/future`
-		 * and pass custom intent handlers through `options.handlers` instead.
-		 */
-		resolveSubmission<
-			IntentHandlers extends Record<string, IntentHandler<any, any>> = {},
-		>(
-			submission: Submission,
-			options?: {
-				handlers?: IntentHandlers;
-			} & Pick<ParseSubmissionOptions, 'allowMissingItems'>,
-		) {
-			return resolveSubmission(submission, {
-				...options,
-				handlers: mergeIntentHandlers(globalIntentHandlers, options?.handlers),
-			});
-		},
 		config: globalConfig,
 	};
 }
