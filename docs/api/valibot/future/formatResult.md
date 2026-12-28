@@ -51,12 +51,12 @@ The `error` is `null` when validation succeeds, and the `value` is `undefined` w
 
 ```ts
 import { formatResult } from '@conform-to/valibot/future';
-import { parseSubmission } from '@conform-to/react/future';
+import { parseSubmission, report } from '@conform-to/react/future';
 import * as v from 'valibot';
 
-const schema = z.object({
-  email: v.pipe(z.string(), v.email()),
-  age: v.pipe(z.number(), v.minValue(18)),
+const schema = v.object({
+  email: v.pipe(v.string(), v.email()),
+  age: v.pipe(v.number(), v.minValue(18)),
   terms: v.pipe(
     v.boolean(),
     v.check((val) => val === true),
@@ -66,7 +66,7 @@ const schema = z.object({
 export async function action({ request }) {
   const formData = await request.formData();
   const submission = parseSubmission(formData);
-  const result = schema.safeParse(submission.payload);
+  const result = v.safeParse(schema, submission.payload);
 
   if (!result.success) {
     return {
@@ -76,7 +76,7 @@ export async function action({ request }) {
     };
   }
 
-  // Submission succeeded, process the parsed value with `result.data`
+  // Submission succeeded, process the parsed value with `result.output`
 }
 ```
 
@@ -98,7 +98,7 @@ const schema = v.object({
 function Example() {
   const { form, fields } = useForm({
     onValidate({ payload }) {
-      const result = schema.safeParse(payload);
+      const result = v.safeParse(schema, payload);
       return formatResult(result, {
         formatIssues(issues, name) {
           return issues.map(

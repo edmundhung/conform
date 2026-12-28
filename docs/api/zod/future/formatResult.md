@@ -51,7 +51,7 @@ The `error` is `null` when validation succeeds, and the `value` is `undefined` w
 
 ```ts
 import { formatResult } from '@conform-to/zod/v3/future'; // Or import `@conform-to/zod/v4/future`.
-import { parseSubmission } from '@conform-to/react/future';
+import { parseSubmission, report } from '@conform-to/react/future';
 import { z } from 'zod';
 
 const schema = z.object({
