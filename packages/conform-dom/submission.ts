@@ -13,8 +13,25 @@ import {
 	ParseError,
 	MAX_NAME_LENGTH,
 } from './formdata';
-import type { ParseSubmissionOptions } from './formdata';
+import type { ParseSubmissionOptions as FutureParseSubmissionOptions } from './formdata';
 import { invariant, isPlainObject } from './util';
+
+/**
+ * The options of `parseSubmission()` from the future export, along with the deprecated
+ * `allowMissingItems` option that `parse()` still accepts.
+ */
+export type ParseSubmissionOptions = FutureParseSubmissionOptions & {
+	/**
+	 * @deprecated A temporary workaround for existing forms with lists that are missing an item.
+	 * Not recommended. If you believe there's a legitimate use case, please start a discussion at
+	 * https://github.com/edmundhung/conform/discussions.
+	 *
+	 * Each key names a list that can skip items, with `[]` in place of each index
+	 * (e.g. `tasks[].tags`), and each value is the most items that list can have when
+	 * it skips some, counting the missing ones.
+	 */
+	allowMissingItems?: Readonly<Record<string, number>> | undefined;
+};
 
 export type SubmissionState = {
 	validated: Record<string, boolean>;

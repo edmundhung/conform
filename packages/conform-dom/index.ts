@@ -24,13 +24,13 @@ export {
 	type Submission,
 	type SubmissionResult,
 	type Intent,
+	type ParseSubmissionOptions,
 	INTENT,
 	STATE,
 	serializeIntent,
 	parse,
 } from './submission';
 export {
-	type ParseSubmissionOptions,
 	getFormData,
 	parsePath as getPaths,
 	formatPath as formatPaths,

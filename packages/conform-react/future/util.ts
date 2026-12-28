@@ -1,5 +1,4 @@
 import type {
-	ParseSubmissionOptions,
 	CustomSerialize,
 	FormError,
 	FormValue,
@@ -66,14 +65,12 @@ export function getPathArray<Type>(
 export function resolveDefaultValue<Value>(
 	defaultValue: Record<string, Value> | URLSearchParams | null | undefined,
 	intentName: string,
-	allowMissingItems?: ParseSubmissionOptions['allowMissingItems'],
 ): Record<string, Value | FormValue> {
 	// Search params often come from a link someone else made, so leave out fields that can't
 	// be parsed instead of throwing while the form renders
 	return isGlobalInstance(defaultValue, 'URLSearchParams')
 		? parseSubmission(defaultValue, {
 				intentName,
-				allowMissingItems,
 				ignoreInvalidFields: true,
 			}).payload
 		: (defaultValue ?? {});

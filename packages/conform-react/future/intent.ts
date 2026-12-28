@@ -1,5 +1,4 @@
 import type {
-	ParseSubmissionOptions,
 	FormValue,
 	Submission,
 	SubmissionResult,
@@ -236,7 +235,6 @@ export function resolveIntent(
 	options: {
 		handlers: Record<string, IntentHandler<any, any>>;
 		intent: UnknownIntent | undefined;
-		allowMissingItems?: ParseSubmissionOptions['allowMissingItems'];
 	},
 ): Record<string, FormValue> | undefined {
 	const handlers = options.handlers;
@@ -253,7 +251,7 @@ export function resolveIntent(
 	});
 
 	// Intents can't leave a list missing an item either
-	checkMissingItems(value, options.allowMissingItems);
+	checkMissingItems(value);
 
 	return value;
 }
@@ -672,7 +670,7 @@ export function resolveSubmission<
 	submission: Submission,
 	options?: {
 		handlers?: IntentHandlers;
-	} & Pick<ParseSubmissionOptions, 'allowMissingItems'>,
+	},
 ): {
 	intent:
 		| FormIntent<Record<string, any>, DefaultIntentHandlers & IntentHandlers>
@@ -693,7 +691,6 @@ export function resolveSubmission<
 		const targetValue = resolveIntent(submission, {
 			handlers,
 			intent,
-			allowMissingItems: options?.allowMissingItems,
 		});
 
 		return {

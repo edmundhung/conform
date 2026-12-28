@@ -1,6 +1,5 @@
 import {
 	type FormValue,
-	type ParseSubmissionOptions,
 	type Serialize,
 	type SubmissionResult,
 	deepEqual,
@@ -168,7 +167,6 @@ export function useConform<
 			| undefined;
 		serialize: Serialize;
 		intentName: string;
-		allowMissingItems?: ParseSubmissionOptions['allowMissingItems'];
 		intentHandlers: Record<string, IntentHandler<any, any>>;
 		customStateHandlers?: CustomStateHandlers | undefined;
 		lastResult?: SubmissionResult<NoInfer<ErrorShape>> | null | undefined;
@@ -192,7 +190,6 @@ export function useConform<
 			defaultValue: resolveDefaultValue(
 				options.defaultValue,
 				options.intentName,
-				options.allowMissingItems,
 			),
 			customStateHandlers: options.customStateHandlers,
 			resetKey: INITIAL_KEY,
@@ -221,7 +218,6 @@ export function useConform<
 								defaultValue: resolveDefaultValue(
 									result.targetValue ?? options.defaultValue,
 									options.intentName,
-									options.allowMissingItems,
 								),
 								resetKey: INITIAL_KEY,
 								customStateHandlers: options.customStateHandlers,
@@ -313,7 +309,6 @@ export function useConform<
 								defaultValue: resolveDefaultValue(
 									finalResult.targetValue ?? options.defaultValue,
 									options.intentName,
-									options.allowMissingItems,
 								),
 								customStateHandlers: options.customStateHandlers,
 								lastCustomState: current.customState,
@@ -352,7 +347,6 @@ export function useConform<
 				defaultValue: resolveDefaultValue(
 					options.defaultValue,
 					options.intentName,
-					options.allowMissingItems,
 				),
 				customStateHandlers: options.customStateHandlers,
 				lastCustomState: current.customState,
@@ -462,7 +456,6 @@ export function useConform<
 				const formData = getFormData(formElement, submitEvent.submitter);
 				const submission = parseSubmission(formData, {
 					intentName: optionsRef.current.intentName,
-					allowMissingItems: optionsRef.current.allowMissingItems,
 				});
 				const intent = parseIntent(submission.intent, {
 					handlers: optionsRef.current.intentHandlers,
@@ -507,7 +500,6 @@ export function useConform<
 					const value = resolveIntent(submission, {
 						handlers: optionsRef.current.intentHandlers,
 						intent,
-						allowMissingItems: optionsRef.current.allowMissingItems,
 					});
 					const submissionResult = report<ErrorShape>(submission, {
 						keepFiles: true,
@@ -582,7 +574,6 @@ export function useConform<
 							resolveDefaultValue(
 								optionsRef.current.defaultValue,
 								optionsRef.current.intentName,
-								optionsRef.current.allowMissingItems,
 							);
 					}
 

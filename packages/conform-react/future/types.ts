@@ -1,5 +1,4 @@
 import type {
-	ParseSubmissionOptions,
 	CustomSerialize,
 	FieldName,
 	FormError,
@@ -578,7 +577,7 @@ export type FormOptions<
 				| undefined
 		  >
 		| undefined;
-} & Pick<ParseSubmissionOptions, 'allowMissingItems'>;
+};
 
 /**
  * The object returned by `useForm()`, containing form-level metadata,
