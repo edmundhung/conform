@@ -193,5 +193,25 @@ describe('coercion', () => {
 				data: { amount: 1000 },
 			});
 		});
+
+		test('should not fail on a customized coercion of another option', () => {
+			const id = z.literal(1);
+			const schema = z.discriminatedUnion('type', [
+				z.object({ type: id }),
+				z.object({ type: z.literal(true) }),
+			]);
+			const customize = (type: unknown) =>
+				type === id ? (value: unknown) => JSON.parse(value as string) : null;
+			const coerced = configureCoercion({ customize }).coerceFormValue(schema);
+
+			expect(getResult(coerced.safeParse({ type: 'on' }))).toEqual({
+				success: true,
+				data: { type: true },
+			});
+			expect(getResult(coerced.safeParse({ type: 'typo' }))).toEqual({
+				success: false,
+				error: { type: expect.any(Array) },
+			});
+		});
 	});
 });

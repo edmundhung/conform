@@ -338,6 +338,21 @@ function getDiscriminatorFields(
 }
 
 /**
+ * A customized coercion can throw on a value that is meant for another option
+ */
+function coercesTo(
+	coercion: CoercionFunction,
+	text: string,
+	expected: unknown,
+): boolean {
+	try {
+		return coercion(text) === expected;
+	} catch {
+		return false;
+	}
+}
+
+/**
  * A discriminated union picks an option by the discriminator before the option
  * coerces its fields, so the discriminator has to be coerced first, e.g. `'1'` to `1`.
  */
@@ -372,7 +387,7 @@ function createDiscriminatorCoercion(
 			}
 
 			const match = coercions.find(([expected, coercions]) =>
-				coercions.some((coercion) => coercion(text) === expected),
+				coercions.some((coercion) => coercesTo(coercion, text, expected)),
 			);
 
 			if (!match) {
