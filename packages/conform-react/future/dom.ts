@@ -320,8 +320,19 @@ export function createIntentDispatcher<
 	});
 }
 
+type FieldElement = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+
 const PERSIST_ATTR = 'data-conform-persist';
 const containerCache = new WeakMap<HTMLFormElement, HTMLDivElement>();
+
+/**
+ * Persisted inputs of each form by boundary name, so a boundary can find its
+ * own persisted inputs without searching those of every other boundary.
+ */
+const persistedInputsCache = new WeakMap<
+	HTMLFormElement,
+	Map<string, FieldElement[]>
+>();
 
 /**
  * Gets or creates a hidden container for persisted inputs.
@@ -347,6 +358,19 @@ function getPersistContainer(form: HTMLFormElement): HTMLDivElement {
 	return container;
 }
 
+function getPersistedInputsByBoundary(
+	form: HTMLFormElement,
+): Map<string, FieldElement[]> {
+	let persistedInputs = persistedInputsCache.get(form);
+
+	if (!persistedInputs) {
+		persistedInputs = new Map();
+		persistedInputsCache.set(form, persistedInputs);
+	}
+
+	return persistedInputs;
+}
+
 /**
  * Restores values from preserved inputs and removes them.
  * Called when PreserveBoundary mounts.
@@ -354,32 +378,48 @@ function getPersistContainer(form: HTMLFormElement): HTMLDivElement {
 export function cleanupPreservedInputs(
 	boundary: HTMLElement,
 	form: HTMLFormElement,
-	name?: string,
+	name: string,
 ): void {
-	const inputs = boundary.querySelectorAll<
-		HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
-	>('input,select,textarea');
+	const inputs = boundary.querySelectorAll<FieldElement>(
+		'input,select,textarea',
+	);
 	const container = getPersistContainer(form);
+	const persistedInputsByBoundary = getPersistedInputsByBoundary(form);
+	// Skip persisted inputs that are no longer in the container,
+	// e.g. if the container was removed and created again
+	const persistedInputs = (persistedInputsByBoundary.get(name) ?? []).filter(
+		(persisted) => persisted.parentNode === container,
+	);
+	const persistedInputsByName = new Map<string, FieldElement[]>();
+
+	persistedInputsByBoundary.delete(name);
+
+	for (const persisted of persistedInputs) {
+		const list = persistedInputsByName.get(persisted.name);
+
+		if (list) {
+			list.push(persisted);
+		} else {
+			persistedInputsByName.set(persisted.name, [persisted]);
+		}
+	}
 
 	for (const input of inputs) {
 		if (!isFieldElement(input) || !input.name) {
 			continue;
 		}
 
-		// For checkbox/radio, match by field name + value (+ boundary name if provided)
-		// For other inputs, match by field name only (+ boundary name if provided)
+		// For checkbox/radio, match by field name + value
+		// For other inputs, match by field name only
+		// Compare the value property, as a checkbox or radio without a value
+		// attribute still has the value "on"
 		const isCheckboxOrRadio =
 			input.type === 'checkbox' || input.type === 'radio';
-
-		// Query the persist container, not the whole form
-		const boundarySelector = name ? `[${PERSIST_ATTR}="${name}"]` : '';
-		const selector = isCheckboxOrRadio
-			? `${boundarySelector}[name="${input.name}"][value="${input.value}"]`
-			: `${boundarySelector}[name="${input.name}"]`;
-
-		const persisted = container.querySelector<
-			HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
-		>(selector);
+		const candidates = persistedInputsByName.get(input.name) ?? [];
+		const index = isCheckboxOrRadio
+			? candidates.findIndex((persisted) => persisted.value === input.value)
+			: 0;
+		const persisted = candidates[index];
 
 		if (persisted) {
 			if (
@@ -416,17 +456,15 @@ export function cleanupPreservedInputs(
 				input.value = persisted.value;
 			}
 
-			persisted.remove();
+			// Each persisted input restores one input only
+			candidates.splice(index, 1);
 		}
 	}
 
-	// If name is provided, remove any remaining persisted inputs with this name
-	// (handles the case where inputs were removed from the boundary)
-	if (name) {
-		const remainingPersisted = container.querySelectorAll(
-			`[${PERSIST_ATTR}="${name}"]`,
-		);
-		remainingPersisted.forEach((el) => el.remove());
+	// Remove all persisted inputs of this boundary, including those whose
+	// input was removed from the boundary
+	for (const persisted of persistedInputs) {
+		persisted.remove();
 	}
 }
 
@@ -435,12 +473,19 @@ export function cleanupPreservedInputs(
  * Called when PreserveBoundary unmounts.
  */
 export function preserveInputs(
-	inputs: Iterable<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>,
+	inputs: Iterable<FieldElement>,
 	form: HTMLFormElement,
-	name?: string,
+	name: string,
 ): void {
 	// Get the persist container once, outside the loop
 	const container = getPersistContainer(form);
+	const persistedInputsByBoundary = getPersistedInputsByBoundary(form);
+	let persistedInputs = persistedInputsByBoundary.get(name);
+
+	if (!persistedInputs) {
+		persistedInputs = [];
+		persistedInputsByBoundary.set(name, persistedInputs);
+	}
 
 	for (const input of inputs) {
 		if (!isFieldElement(input) || !input.name) {
@@ -456,14 +501,8 @@ export function preserveInputs(
 			continue;
 		}
 
-		// Clone the input element
+		// Clone the input element and hide it
 		const clone = input.cloneNode(true) as typeof input;
-
-		// Mark with name if provided, and hide it
-		if (name) {
-			clone.setAttribute(PERSIST_ATTR, name);
-		}
-
 		clone.hidden = true;
 
 		// Copy dynamic state that cloneNode doesn't preserve
@@ -483,5 +522,6 @@ export function preserveInputs(
 
 		// Append to persist container (faster than appending directly to form)
 		container.appendChild(clone);
+		persistedInputs.push(clone);
 	}
 }
