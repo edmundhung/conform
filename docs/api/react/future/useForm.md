@@ -126,8 +126,6 @@ onSubmit(event, { value, update }) {
 
 Like `lastResult`, `update()` is ignored if the form changed after it was submitted.
 
-The `value` option on `update()` is deprecated. It remains an alias for `targetValue`; when both options are provided, `targetValue` takes precedence.
-
 ### `onInput?: InputHandler`
 
 Input event handler for custom input event logic.
