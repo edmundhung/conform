@@ -22,7 +22,11 @@ import {
 } from '../future';
 import { expectErrorMessage, expectNoErrorMessages } from './helpers';
 import { isGlobalInstance } from '@conform-to/dom';
-import { getPathArray, updatePathIndex, updatePathValue } from '../future/util';
+import {
+	getPathArray,
+	updatePathIndex,
+	updatePathValue,
+} from '../../conform-dom/future/util';
 
 type MockSchema<Shape = any> = {
 	__brand: 'mockSchema';

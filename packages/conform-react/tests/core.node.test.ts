@@ -1,7 +1,7 @@
 // PROTOTYPE: the server-safe rule for the framework-free core (future/core.ts)
 import { it, expect } from 'vitest';
 import { parseSubmission, report } from '@conform-to/dom/future';
-import { createForm } from '../future/core';
+import { createForm } from '@conform-to/dom/future';
 
 it('creates a form, initializes state, handles a result and reads fields without a DOM', () => {
 	expect(typeof document).toBe('undefined');
@@ -13,7 +13,7 @@ it('creates a form, initializes state, handles a result and reads fields without
 		}),
 	});
 	const state = form.initializeState();
-	const fields = form.getFieldset<{ email: string }>(state);
+	const fields = form.getFormMetadata(state).getFieldset<{ email: string }>();
 
 	expect(fields.email.id).toContain('signup');
 	expect(fields.email.errors).toEqual(['Taken']);
@@ -28,5 +28,7 @@ it('creates a form, initializes state, handles a result and reads fields without
 
 	const next = form.updateState(state, action!);
 
-	expect(form.getField(next, { name: 'email' }).errors).toEqual(['Invalid']);
+	expect(form.getFormMetadata(next).getField('email').errors).toEqual([
+		'Invalid',
+	]);
 });

@@ -7,7 +7,11 @@ import {
 	afterAll,
 	beforeEach,
 } from 'vitest';
-import { DEFAULT_INTENT_NAME, defaultSerialize } from '@conform-to/dom/future';
+import {
+	DEFAULT_INTENT_NAME,
+	defaultSerialize,
+} from '../../conform-dom/future/base';
+import { defineCustomState } from '../../conform-dom/future/state';
 import {
 	getDefaultPayload,
 	getDefaultOptions,
@@ -28,14 +32,14 @@ import {
 	getField,
 	getFieldset,
 	getFieldList,
-	defineCustomState,
 	initializeCustomState,
 	mergeCustomStateHandlers,
 	updateCustomState,
-} from '../future/state';
-import { defineIntent, serializeIntent } from '../future/intent';
-import { getPathArray, updatePathValue } from '../future/util';
-import type { FormContext } from '../future/types';
+} from '../../conform-dom/future/state';
+import { defineIntent } from '@conform-to/dom/future';
+import { serializeIntent } from '../../conform-dom/future/intent';
+import { getPathArray, updatePathValue } from '../../conform-dom/future/util';
+import type { FormContext } from '../../conform-dom/future/types';
 import { createAction } from './helpers';
 
 function createContext(
@@ -47,9 +51,6 @@ function createContext(
 		serialize: defaultSerialize,
 		constraint: null,
 		state: initializeState(),
-		handleSubmit: vi.fn(),
-		handleInput: vi.fn(),
-		handleBlur: vi.fn(),
 		...customized,
 	};
 }
@@ -2022,11 +2023,6 @@ test('getFormMetadata', () => {
 	});
 	expect(metadata.touched).toBe(true);
 	expect(metadata.valid).toBe(false);
-
-	// Test props
-	expect(metadata.props.id).toBe('test-id');
-	expect(metadata.props.onSubmit).toBe(context.handleSubmit);
-	expect(metadata.props.noValidate).toBe(true);
 
 	// Test methods exist
 	expect(typeof metadata.getField).toBe('function');

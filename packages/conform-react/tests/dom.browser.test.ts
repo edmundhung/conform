@@ -1,15 +1,14 @@
 import { test, expect, vi } from 'vitest';
+import { getFormElement, getSubmitEvent } from '../future/dom';
 import {
-	getFormElement,
-	getSubmitEvent,
 	initializeField,
 	resolveControlPayload,
 	deriveDefaultPayload,
 	updateFormValue,
 	createIntentDispatcher,
-	preserveInputs,
+	saveInputs,
 	cleanupPreservedInputs,
-} from '../future/dom';
+} from '../../conform-dom/future/dom';
 
 test('getFormElement', () => {
 	// Test with string ID
@@ -386,7 +385,7 @@ test('restores selections by the first preserved option with each value', () => 
 	);
 	boundary.append(select);
 	form.append(boundary);
-	preserveInputs([select], form, 'colors');
+	saveInputs([select], form, 'colors');
 
 	select.replaceChildren(
 		new Option('Blue', 'blue'),

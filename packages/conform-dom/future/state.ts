@@ -11,7 +11,7 @@ import {
 	FormError,
 	isPlainObject,
 	type SubmissionResult,
-} from '@conform-to/dom/future';
+} from './base';
 import type {
 	FieldMetadata,
 	Fieldset,
@@ -28,7 +28,7 @@ import type {
 	CustomStateHandler,
 	FormCustomState,
 } from './types';
-import { getErrorKeys } from '../errors';
+import { getErrorKeys } from './errors';
 import { generateUniqueKey, getPathArray, merge, when } from './util';
 
 export function initializeState<
@@ -821,25 +821,17 @@ export function getFormMetadata<
 		get valid() {
 			return isValid(context.state);
 		},
-		props: {
-			id: context.formId,
-			onSubmit: context.handleSubmit,
-			onInput: context.handleInput,
-			onBlur: context.handleBlur,
-			noValidate: true,
-		},
-		context,
 		getField(name) {
 			return getField(context, {
 				name,
 				extendFieldMetadata: options?.extendFieldMetadata,
 			});
 		},
-		getFieldset(name) {
+		getFieldset(name?: string) {
 			return getFieldset(context, {
 				name,
 				extendFieldMetadata: options?.extendFieldMetadata,
-			});
+			}) as any;
 		},
 		getFieldList(name) {
 			return getFieldList(context, {

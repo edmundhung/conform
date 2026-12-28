@@ -4,13 +4,16 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { userEvent } from 'vitest/browser';
 import { startTransition, useState } from 'react';
+import { parseSubmission, report } from '@conform-to/dom/future';
+import { DEFAULT_INTENT_NAME } from '../../conform-dom/future/base';
 import {
-	DEFAULT_INTENT_NAME,
-	parseSubmission,
-	report,
+	type CreateFormOptions,
+	createControl,
+	createForm,
+	subscribeFormData,
+	toFormEntries,
 } from '@conform-to/dom/future';
-import { type CreateFormOptions, createForm } from '../future/core';
-import { createIntentDispatcher } from '../future/dom';
+import { createIntentDispatcher } from '../../conform-dom/future/dom';
 import { useForm } from '../future';
 
 const cleanups: Array<() => void> = [];
@@ -23,7 +26,7 @@ afterEach(() => {
 
 /**
  * The plain-DOM setup from the plan (section 3), with the page update
- * reduced to `updateInputs`. Tests read errors through `getFieldset`.
+ * reduced to `updateInputs`. Tests read errors through `getFormMetadata`.
  */
 function setup(options: CreateFormOptions<string[], any>) {
 	const container = document.createElement('div');
@@ -33,7 +36,7 @@ function setup(options: CreateFormOptions<string[], any>) {
 	const submits: Array<NonNullable<ReturnType<typeof form.handleSubmit>>> = [];
 	const prevented: boolean[] = [];
 	let state = form.initializeState();
-	const fields = form.getFieldset<Record<string, any>>(state);
+	const fields = form.getFormMetadata(state).getFieldset<Record<string, any>>();
 
 	// The first render puts the default values in the markup, as a server would
 	container.innerHTML = `
@@ -93,7 +96,9 @@ function setup(options: CreateFormOptions<string[], any>) {
 			return state;
 		},
 		errors(name: string) {
-			return form.getFieldset<Record<string, any>>(state)[name]?.errors;
+			return form.getFormMetadata(state).getFieldset<Record<string, any>>()[
+				name
+			]?.errors;
 		},
 	};
 }
@@ -240,6 +245,126 @@ describe('createForm: plain DOM', () => {
 		expect(form.form.updateState(fresh, action!)).toBe(fresh);
 		// The state the submission came from still takes it
 		expect(form.form.updateState(form.state, action!)).not.toBe(form.state);
+	});
+
+	it('treats the initial `lastResult` as answered', () => {
+		const lastResult = report(parseSubmission(new URLSearchParams('email=')), {
+			error: { fieldErrors: { email: ['Taken'] } },
+		});
+		const form = setup({ lastResult });
+
+		expect(form.errors('email')).toEqual(['Taken']);
+		// An adapter that hands every result to `handleResult` doesn't apply it twice
+		expect(form.form.handleResult(lastResult)).toBeUndefined();
+	});
+});
+
+/**
+ * A fieldset control whose library updates the hidden inputs in place, as Vue
+ * and Lit do: setting `defaultValue` on an untouched input also sets its value.
+ */
+function setupFieldset(options: { async?: boolean } = {}) {
+	const container = document.createElement('div');
+
+	container.innerHTML = `<form><fieldset name="address" hidden></fieldset></form>`;
+	document.body.append(container);
+
+	const formElement = container.querySelector('form')!;
+	const fieldset = formElement.querySelector('fieldset')!;
+	const controller = new AbortController();
+	const rendered: unknown[] = [];
+	const control = createControl<{ city: string; zip: string }>(
+		{
+			defaultValue: { city: 'Paris', zip: '75001' },
+			parse: (payload) => payload as { city: string; zip: string },
+		},
+		{
+			flush(update) {
+				update();
+
+				return options.async ? Promise.resolve().then(render) : render();
+			},
+		},
+	);
+
+	function render() {
+		const snapshot = control.getSnapshot();
+
+		for (const [name, value] of toFormEntries(snapshot.defaultValue, {
+			name: 'address',
+		})) {
+			let input = fieldset.querySelector<HTMLInputElement>(
+				`input[name="${name}"]`,
+			);
+
+			if (!input) {
+				input = document.createElement('input');
+				input.name = name;
+				fieldset.append(input);
+			}
+
+			input.defaultValue = value;
+		}
+
+		// What a custom input bound to the payload would show
+		rendered.push(snapshot.payload);
+	}
+
+	render();
+	control.register(fieldset);
+	cleanups.push(() => {
+		controller.abort();
+		container.remove();
+	});
+
+	return {
+		control,
+		formElement,
+		fieldset,
+		rendered,
+		signal: controller.signal,
+		zip: () =>
+			formElement.querySelector<HTMLInputElement>('[name="address.zip"]')
+				?.value,
+	};
+}
+
+describe('createControl: plain DOM', () => {
+	it('shows the new value while rendering a change, and tells form data subscribers', async () => {
+		const { control, formElement, rendered, signal, zip } = setupFieldset();
+		const data: unknown[] = [];
+
+		subscribeFormData(
+			formElement,
+			(formData) => data.push(formData?.get('address.zip')),
+			{ signal },
+		);
+
+		control.change({ city: 'Paris', zip: '75002' });
+
+		expect(rendered.at(-1)).toEqual({ city: 'Paris', zip: '75002' });
+		expect(zip()).toBe('75002');
+		await expect.poll(() => data.at(-1)).toBe('75002');
+	});
+
+	it('dispatches every change when the library renders later', async () => {
+		const { control, fieldset, signal, zip } = setupFieldset({ async: true });
+		const events: string[] = [];
+
+		// A view layer subscribes to re-render; that also starts watching events
+		control.subscribe(() => {}, { signal });
+
+		fieldset.addEventListener('input', (event) => {
+			if (event.target === fieldset) {
+				events.push(zip() ?? '');
+			}
+		});
+
+		await control.change({ city: 'Paris', zip: '1' });
+		// Right after the first change's events, before any timer runs
+		await control.change({ city: 'Paris', zip: '12' });
+
+		expect(events).toEqual(['1', '12']);
 	});
 });
 

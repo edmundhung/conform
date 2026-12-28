@@ -1,5 +1,8 @@
-import { isFieldElement, FieldName } from '@conform-to/dom';
-import { DEFAULT_INTENT_NAME, defaultSerialize } from '@conform-to/dom/future';
+import {
+	type CreateFormOptions,
+	type FieldName,
+	configureForms as configureDomForms,
+} from '@conform-to/dom/future';
 import {
 	useCallback,
 	useContext,
@@ -8,21 +11,10 @@ import {
 	useState,
 	createContext,
 } from 'react';
-import { type CreateFormOptions, createForm } from './core';
-import {
-	focusFirstInvalidField,
-	createIntentDispatcher,
-	getFormElement,
-	getSubmitEvent,
-} from './dom';
+import { getFormElement, getSubmitEvent } from './dom';
+import { isNamedField, isStandardSchemaV1 } from './util';
 import { useLatest, useSafeLayoutEffect } from './hooks';
 import { StandardSchemaV1 } from './standard-schema';
-import {
-	getFieldset,
-	getField,
-	getFormMetadata,
-	mergeCustomStateHandlers,
-} from './state';
 import type {
 	FormRef,
 	FormsConfig,
@@ -38,18 +30,10 @@ import type {
 	IntentHandler,
 	IntentDispatcher,
 	RequireKey,
-	ValidateResult,
 	CustomStateHandler,
 	FormInputEvent,
 	FormFocusEvent,
 } from './types';
-import {
-	isStandardSchemaV1,
-	resolveValidateResult,
-	resolveSerialize,
-	validateStandardSchemaV1,
-} from './util';
-import { defaultIntentHandlers, mergeIntentHandlers } from './intent';
 
 export function configureForms<
 	BaseErrorShape = any,
@@ -75,14 +59,17 @@ export function configureForms<
 		>
 	> = {},
 ) {
-	/**
-	 * Global serializer that composes the user-provided serializer with the default serializer.
-	 */
-	const globalSerialize = resolveSerialize(config.serialize, defaultSerialize);
-	const globalIntentHandlers = mergeIntentHandlers(
-		defaultIntentHandlers,
-		config.intents,
-	);
+	// Everything but the React parts: option defaults, schema validation and constraints
+	const domForms = configureDomForms({
+		intentName: config.intentName,
+		serialize: config.serialize,
+		intents: config.intents,
+		customState: config.customState,
+		shouldValidate: config.shouldValidate,
+		shouldRevalidate: config.shouldRevalidate,
+		validateSchema: config.validateSchema,
+		getConstraints: config.getConstraints,
+	});
 
 	/**
 	 * Global configuration with defaults applied
@@ -99,15 +86,14 @@ export function configureForms<
 		...config,
 		intents: config.intents,
 		customState: config.customState,
-		intentName: config.intentName ?? DEFAULT_INTENT_NAME,
+		intentName: domForms.intentName,
 		shouldValidate: config.shouldValidate ?? 'onSubmit',
 		shouldRevalidate:
 			config.shouldRevalidate ?? config.shouldValidate ?? 'onSubmit',
 		isSchema: (config.isSchema ?? isStandardSchemaV1) as (
 			schema: unknown,
 		) => schema is BaseSchema,
-		validateSchema: (config.validateSchema ??
-			validateStandardSchemaV1) as FormsConfig<
+		validateSchema: config.validateSchema as FormsConfig<
 			BaseErrorShape,
 			BaseSchema,
 			SchemaErrorShape,
@@ -117,6 +103,50 @@ export function configureForms<
 			GlobalCustomStateHandlers
 		>['validateSchema'],
 	};
+
+	/**
+	 * Reads form metadata, adding the React parts (`props` and `context`)
+	 * before custom extensions see it.
+	 */
+	function readFormMetadata(
+		context: FormContext<
+			BaseErrorShape,
+			FormCustomState<GlobalCustomStateHandlers>
+		>,
+	) {
+		return context.form.getFormMetadata(context.state, {
+			formOptions: context.formOptions,
+			extendFormMetadata(metadata) {
+				const reactMetadata = {
+					props: {
+						id: context.formId,
+						onSubmit: context.handleSubmit,
+						onInput: context.handleInput,
+						onBlur: context.handleBlur,
+						noValidate: true,
+					},
+					context,
+				};
+				const customMetadata = globalConfig.extendFormMetadata?.(
+					Object.create(
+						metadata,
+						Object.getOwnPropertyDescriptors(reactMetadata),
+					),
+				);
+
+				return Object.defineProperties(
+					reactMetadata,
+					Object.getOwnPropertyDescriptors(customMetadata ?? {}),
+				);
+			},
+			extendFieldMetadata: globalConfig.extendFieldMetadata as any,
+		}) as unknown as FormMetadata<
+			BaseErrorShape,
+			CustomFormMetadata,
+			CustomFieldMetadata,
+			FormCustomState<GlobalCustomStateHandlers>
+		>;
+	}
 
 	/**
 	 * React context
@@ -367,19 +397,6 @@ export function configureForms<
 			options = schemaOrOptions;
 		}
 
-		const constraint = useMemo(
-			() =>
-				options.constraint ??
-				(schema ? globalConfig.getConstraints?.(schema) : undefined),
-			[options.constraint, schema],
-		);
-		const serialize = useMemo(
-			() => resolveSerialize(options.serialize, globalSerialize),
-			[options.serialize],
-		);
-		const [customStateHandlers] = useState(() =>
-			mergeCustomStateHandlers(globalConfig.customState, options.customState),
-		);
 		const fallbackId = useId();
 		const formId = options.id ?? `form-${fallbackId}`;
 		// Resolved every render, as main did when calling useConform
@@ -389,112 +406,28 @@ export function configureForms<
 			GlobalCustomStateHandlers
 		> &
 			Pick<typeof options, 'key' | 'onSubmit' | 'onInput' | 'onBlur'> = {
-			...options,
-			intentHandlers: mergeIntentHandlers(
-				globalIntentHandlers,
-				options.intents,
-			),
-			customStateHandlers,
-			serialize,
-			intentName: globalConfig.intentName,
-			shouldValidate: options.shouldValidate ?? globalConfig.shouldValidate,
-			shouldRevalidate:
-				options.shouldRevalidate ??
-				options.shouldValidate ??
-				globalConfig.shouldRevalidate,
-			onError: options.onError ?? focusFirstInvalidField,
-			onValidate(ctx) {
-				if (schema) {
-					const schemaResult = globalConfig.validateSchema(
-						schema,
-						ctx.payload,
-						options.schemaOptions,
-					);
-
-					if (schemaResult instanceof Promise) {
-						return schemaResult.then((resolvedResult) => {
-							if (typeof options.onValidate === 'function') {
-								throw new Error(
-									'The "onValidate" handler is not supported when used with asynchronous schema validation.',
-								);
-							}
-
-							return resolvedResult as ValidateResult<ErrorShape, any>;
-						});
-					}
-
-					if (!options.onValidate) {
-						return schemaResult as ValidateResult<ErrorShape, Value>;
-					}
-
-					// Update the schema error in the context
-					if (schemaResult.error) {
-						ctx.error = schemaResult.error;
-					}
-
-					const schemaValue = schemaResult.value as Value | undefined;
-
-					ctx.schemaValue = schemaValue;
-
-					const validateResult = resolveValidateResult(
-						options.onValidate(ctx as any),
-					);
-
-					if (
-						validateResult.syncResult &&
-						typeof schemaValue !== 'undefined' &&
-						typeof validateResult.syncResult.value === 'undefined'
-					) {
-						validateResult.syncResult = {
-							...validateResult.syncResult,
-							value: schemaValue,
-						};
-					}
-
-					if (validateResult.asyncResult) {
-						validateResult.asyncResult = validateResult.asyncResult.then(
-							(result) => {
-								if (
-									typeof schemaValue !== 'undefined' &&
-									typeof result.value === 'undefined'
-								) {
-									return {
-										...result,
-										value: schemaValue,
-									};
-								}
-
-								return result;
-							},
-						);
-					}
-
-					if (validateResult.syncResult && validateResult.asyncResult) {
-						return {
-							result: validateResult.syncResult,
-							pending: validateResult.asyncResult,
-						};
-					}
-
-					return validateResult.syncResult ?? validateResult.asyncResult;
-				}
-
-				if (!options.onValidate) {
-					// To avoid conform falling back to server validation,
-					// if neither schema nor validation handler is provided,
-					// we just treat it as a valid client submission
-					return { error: null };
-				}
-
-				return options.onValidate(ctx as any);
-			},
+			...(options as any),
+			id: formId,
+			schema,
+			onValidate:
+				schema || options.onValidate
+					? options.onValidate
+					: // To avoid conform falling back to server validation,
+						// if neither schema nor validation handler is provided,
+						// we just treat it as a valid client submission
+						() => ({ error: null }),
 		};
 		// Both refs hold the committed values. They must be declared before the
 		// effects below, which read them through the form instance's getters.
 		const optionsRef = useLatest(formOptions);
 		const formIdRef = useLatest(formId);
 		const [formInstance] = useState(() =>
-			createForm<ErrorShape, Value, GlobalCustomStateHandlers>(
+			domForms.createForm<
+				unknown,
+				ErrorShape,
+				Value,
+				GlobalCustomStateHandlers
+			>(
 				() => getFormElement(formIdRef.current),
 				() => optionsRef.current,
 			),
@@ -574,16 +507,12 @@ export function configureForms<
 				formId,
 				intentName: globalConfig.intentName,
 				state,
-				serialize,
-				constraint: constraint ?? null,
+				form: formInstance,
+				formOptions,
 				handleSubmit,
 				handleInput(event) {
 					if (
-						!(
-							isFieldElement(event.target) ||
-							event.target instanceof HTMLFieldSetElement
-						) ||
-						event.target.name === '' ||
+						!isNamedField(event.target) ||
 						event.target.form === null ||
 						event.target.form !== getFormElement(formId)
 					) {
@@ -612,11 +541,7 @@ export function configureForms<
 				},
 				handleBlur(event) {
 					if (
-						!(
-							isFieldElement(event.target) ||
-							event.target instanceof HTMLFieldSetElement
-						) ||
-						event.target.name === '' ||
+						!isNamedField(event.target) ||
 						event.target.form === null ||
 						event.target.form !== getFormElement(formId)
 					) {
@@ -644,31 +569,30 @@ export function configureForms<
 					formInstance.handleBlur(event.nativeEvent, state);
 				},
 			}),
+			// formOptions is new every render. List the options that metadata reads
+			// instead, so the context only changes when what children see changes.
+			// eslint-disable-next-line react-hooks/exhaustive-deps
 			[
 				formId,
 				state,
-				serialize,
-				constraint,
 				handleSubmit,
 				formInstance,
 				optionsRef,
+				schema,
+				options.constraint,
+				options.serialize,
 			],
 		);
 		const form = useMemo(
 			() =>
-				getFormMetadata(context, {
-					extendFormMetadata: globalConfig.extendFormMetadata,
-					extendFieldMetadata: globalConfig.extendFieldMetadata,
-				}),
+				readFormMetadata(context as any) as unknown as FormMetadata<
+					ErrorShape,
+					CustomFormMetadata,
+					CustomFieldMetadata
+				>,
 			[context],
 		);
-		const fields = useMemo(
-			() =>
-				getFieldset(context, {
-					extendFieldMetadata: globalConfig.extendFieldMetadata,
-				}),
-			[context],
-		);
+		const fields = useMemo(() => form.getFieldset(), [form]);
 
 		return {
 			form,
@@ -707,14 +631,7 @@ export function configureForms<
 		FormCustomState<GlobalCustomStateHandlers>
 	> {
 		const context = useFormContext(options.formId);
-		const formMetadata = useMemo(
-			() =>
-				getFormMetadata(context, {
-					extendFormMetadata: globalConfig.extendFormMetadata,
-					extendFieldMetadata: globalConfig.extendFieldMetadata,
-				}),
-			[context],
-		);
+		const formMetadata = useMemo(() => readFormMetadata(context), [context]);
 
 		return formMetadata as FormMetadata<
 			BaseErrorShape,
@@ -753,11 +670,7 @@ export function configureForms<
 	): FieldMetadata<FieldShape, BaseErrorShape, CustomFieldMetadata> {
 		const context = useFormContext(options.formId);
 		const field = useMemo(
-			() =>
-				getField(context, {
-					name,
-					extendFieldMetadata: globalConfig.extendFieldMetadata,
-				}),
+			() => readFormMetadata(context).getField(name),
 			[context, name],
 		);
 
@@ -817,11 +730,7 @@ export function configureForms<
 	>;
 	function useIntent(formRef: FormRef) {
 		return useMemo(
-			() =>
-				createIntentDispatcher(
-					() => getFormElement(formRef),
-					globalConfig.intentName,
-				),
+			() => domForms.createIntentDispatcher(() => getFormElement(formRef)),
 			[formRef],
 		);
 	}

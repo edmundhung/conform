@@ -1,14 +1,9 @@
 import {
-	deepEqual,
-	change,
-	focus,
-	blur,
-	createGlobalFormsObserver,
+	createControl,
 	getFormData,
-	isFieldElement,
-	defaultSerialize,
-	isPlainObject,
-	isGlobalInstance,
+	preserveInputs,
+	subscribeFormData,
+	toFormEntries,
 } from '@conform-to/dom/future';
 import {
 	useEffect,
@@ -32,21 +27,9 @@ import type {
 	CustomControlOptions,
 	ControlOptions,
 } from './types';
-import {
-	deriveDefaultPayload,
-	getFormElement,
-	resolveControlPayload,
-	initializeField,
-	cleanupPreservedInputs,
-	preserveInputs,
-} from './dom';
+import { getFormElement } from './dom';
+import { deepEqual } from './util';
 import { flushSync } from 'react-dom';
-
-const observer = createGlobalFormsObserver({
-	// Render every control reset by the same native reset in one go, before
-	// form data subscribers read the form
-	batchResetUpdates: flushSync,
-});
 
 /**
  * Preserves form field values when its contents are unmounted.
@@ -85,25 +68,11 @@ function PreserveBoundaryImpl(props: {
 	useSafeLayoutEffect(() => {
 		const fieldset = fieldsetRef.current;
 
-		if (!fieldset || !fieldset.form) {
+		if (!fieldset) {
 			return;
 		}
 
-		const form = fieldset.form;
-
-		// On mount: restore values from preserved inputs
-		cleanupPreservedInputs(fieldset, form, props.name);
-
-		return () => {
-			// On unmount: preserve input values
-			preserveInputs(
-				fieldset.querySelectorAll<
-					HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
-				>('input,select,textarea'),
-				form,
-				props.name,
-			);
-		};
+		return preserveInputs(fieldset, { name: props.name });
 	}, [props.name]);
 
 	return (
@@ -137,414 +106,73 @@ export function useControl(
 	options: CheckedControlOptions,
 ): Control<boolean, string>;
 export function useControl(options: ControlOptions = {}): Control<any> {
-	const inputRef = useRef<
-		| HTMLInputElement
-		| HTMLSelectElement
-		| HTMLTextAreaElement
-		| HTMLFieldSetElement
-		| Array<HTMLInputElement>
-		| null
-	>(null);
-	const formRef = useMemo(
-		() => ({
-			get current() {
-				const input = inputRef.current;
-				if (!input) {
-					return null;
-				}
-				return Array.isArray(input) ? (input[0]?.form ?? null) : input.form;
-			},
-		}),
-		[],
-	);
-	const optionDefaultValue = deriveDefaultPayload(options);
-	const [structuralOverride, setStructuralOverride] = useState<{
-		value: unknown;
-	} | null>(null);
-	// Mirrors the override for the reset callback, which runs outside render
-	const structuralOverrideRef = useRef(structuralOverride);
-	const hasInternalUpdateSinceChangeRef = useRef(false);
-	const isStructuralControl = isGlobalInstance(
-		inputRef.current,
-		'HTMLFieldSetElement',
-	);
-
-	/**
-	 * A fieldset has no value property. BaseControl represents its payload by
-	 * rendering hidden descendants from control.defaultValue, so control.change()
-	 * stores an override in React state. Until then, the fieldset follows the
-	 * latest option directly, just like a standard control.
-	 *
-	 * Conform dispatches an internal event when it replaces form values through a
-	 * reset, target value or new form key: before the form renders for intents,
-	 * and after it for server results and key changes. The control then drops the
-	 * override, so the option is the source of truth until the next
-	 * control.change().
-	 *
-	 * A native form reset restores each descendant to its own default, which is
-	 * the override itself. Once the reset is done and was not canceled, the
-	 * override is dropped so the descendants re-render from the latest option,
-	 * unless control.change() has replaced it since the reset event.
-	 */
-	const defaultValue =
-		isStructuralControl &&
-		structuralOverride !== null &&
-		!hasInternalUpdateSinceChangeRef.current
-			? structuralOverride.value
-			: optionDefaultValue;
-
-	const eventDispatched = useRef<{
-		change?: number;
-		focus?: number;
-		blur?: number;
-	}>({});
-
-	const snapshotRef = useRef(defaultValue);
 	const optionsRef = useRef(options);
 
 	useEffect(() => {
 		optionsRef.current = options;
 	});
 
-	useEffect(
-		() =>
-			observer.onInternalUpdate((event) => {
-				const input = inputRef.current;
-
-				if (
-					input &&
-					input instanceof HTMLFieldSetElement &&
-					event.target === input.form
-				) {
-					hasInternalUpdateSinceChangeRef.current = true;
-
-					// The notice can arrive after the form rendered (server results and
-					// key changes), so render the new default value now. Intents send it
-					// from the submit handler, where this joins the form's own update.
-					if (structuralOverrideRef.current !== null) {
-						structuralOverrideRef.current = null;
-						setStructuralOverride(null);
-					}
-				}
-			}),
-		[],
+	const [control] = useState(() =>
+		createControl(() => optionsRef.current, {
+			// Fieldset mode renders hidden inputs from defaultValue. Render them
+			// before change() dispatches events, so listeners see the new value.
+			flush: flushSync,
+		}),
 	);
-
-	useEffect(
-		() =>
-			observer.onFormReset((event) => {
-				const input = inputRef.current;
-				const override = structuralOverrideRef.current;
-				const form = event.target;
-
-				if (
-					override === null ||
-					!(input instanceof HTMLFieldSetElement) ||
-					form !== input.form
-				) {
-					return;
-				}
-
-				// The observer runs this once the reset is done and was not canceled.
-				// Skip it if control.change() replaced the override, or the fieldset
-				// was replaced or moved to another form in the meantime.
-				return () => {
-					if (
-						structuralOverrideRef.current === override &&
-						inputRef.current === input &&
-						input.form === form
-					) {
-						structuralOverrideRef.current = null;
-						setStructuralOverride(null);
-					}
-				};
-			}),
-		[],
+	const getSnapshot = () => control.getSnapshot({ controlOptions: options });
+	const snapshot = useSyncExternalStore(
+		control.subscribe,
+		getSnapshot,
+		getSnapshot,
 	);
-
-	const payloadSnapshot = useSyncExternalStore(
-		useCallback(
-			(callback) =>
-				observer.onFieldUpdate((event) => {
-					const input = event.target;
-
-					if (
-						Array.isArray(inputRef.current)
-							? inputRef.current.some((item) => item === input)
-							: inputRef.current?.contains(input)
-					) {
-						callback();
-					}
-				}),
-			[],
-		),
-		() => {
-			const input = inputRef.current;
-			const prev = snapshotRef.current;
-			const next = input ? resolveControlPayload(input) : defaultValue;
-
-			if (deepEqual(prev, next)) {
-				return prev;
-			}
-
-			snapshotRef.current = next;
-			return next;
-		},
-		() => snapshotRef.current,
+	const formRef = useMemo(
+		() => ({
+			get current() {
+				return control.form;
+			},
+		}),
+		[control],
 	);
-
-	useEffect(() => {
-		const createEventListener = (
-			listener: 'change' | 'focus' | 'blur',
-			event: Event,
-		) => {
-			if (
-				Array.isArray(inputRef.current)
-					? inputRef.current.some((item) => item === event.target)
-					: event.target instanceof Node &&
-						inputRef.current?.contains(event.target)
-			) {
-				const timer = eventDispatched.current[listener];
-
-				if (timer) {
-					clearTimeout(timer);
-				}
-
-				eventDispatched.current[listener] = window.setTimeout(() => {
-					eventDispatched.current[listener] = undefined;
-				});
-
-				if (listener === 'focus') {
-					optionsRef.current?.onFocus?.();
-				}
-			}
-		};
-		const inputHandler = createEventListener.bind(null, 'change');
-		const focusHandler = createEventListener.bind(null, 'focus');
-		const blurHandler = createEventListener.bind(null, 'blur');
-
-		document.addEventListener('input', inputHandler, true);
-		document.addEventListener('focusin', focusHandler, true);
-		document.addEventListener('focusout', blurHandler, true);
-
-		return () => {
-			document.removeEventListener('input', inputHandler, true);
-			document.removeEventListener('focusin', focusHandler, true);
-			document.removeEventListener('focusout', blurHandler, true);
-		};
-	}, []);
 
 	return {
-		defaultValue,
+		// From this render's options, unless change() set a fieldset's value
+		defaultValue: snapshot.draft
+			? snapshot.draft.value
+			: getDefaultPayload(options),
 		get payload() {
-			if (payloadSnapshot != null && 'parse' in options) {
-				try {
-					return options.parse(payloadSnapshot);
-				} catch (error) {
-					let payloadText = '';
-
-					try {
-						payloadText = JSON.stringify(payloadSnapshot, null, 2);
-					} catch {
-						payloadText = '<unserializable payload>';
-					}
-
-					throw new Error(
-						`Failed to parse the payload. Received ${payloadText}.`,
-						{ cause: error },
-					);
-				}
-			}
-
-			return payloadSnapshot;
+			return snapshot.payload;
 		},
 		get value() {
-			if (payloadSnapshot === null) {
-				return '';
-			}
-
-			if (typeof payloadSnapshot === 'string') {
-				return payloadSnapshot;
-			}
-
-			return undefined;
+			return snapshot.value;
 		},
 		get checked() {
-			if (payloadSnapshot === null) {
-				return false;
-			}
-
-			const value = 'value' in options && options.value ? options.value : 'on';
-
-			if (payloadSnapshot === value) {
-				return true;
-			}
-
-			return undefined;
+			return snapshot.checked;
 		},
 		get options() {
-			if (payloadSnapshot === null) {
-				return [];
-			}
-
-			if (
-				Array.isArray(payloadSnapshot) &&
-				payloadSnapshot.every((item) => typeof item === 'string')
-			) {
-				return payloadSnapshot;
-			}
-
-			return undefined;
+			return snapshot.options;
 		},
 		get files() {
-			if (payloadSnapshot === null) {
-				return [];
-			}
-
-			if (
-				Array.isArray(payloadSnapshot) &&
-				payloadSnapshot.every((item) => isGlobalInstance(item, 'File'))
-			) {
-				return payloadSnapshot;
-			}
-
-			return undefined;
+			return snapshot.files;
 		},
 		formRef,
-		register: useCallback((element) => {
-			if (!element) {
-				inputRef.current = null;
-			} else if (isFieldElement(element)) {
-				inputRef.current = element;
-
-				// Conform excludes hidden type inputs by default when updating form values
-				// Fix that by using the hidden attribute instead
-				if (element.type === 'hidden') {
-					element.hidden = true;
-					element.removeAttribute('type');
-				}
-
-				if (element.type === 'checkbox' || element.type === 'radio') {
-					// React set the value as empty string incorrectly when the value is undefined
-					// This make sure the checkbox value falls back to the default value "on" properly
-					// See https://github.com/facebook/react/issues/17590
-					const value =
-						'value' in optionsRef.current && optionsRef.current.value
-							? optionsRef.current.value
-							: 'on';
-
-					element.value = value;
-				}
-
-				initializeField(element, optionsRef.current);
-			} else if (element instanceof HTMLFieldSetElement) {
-				inputRef.current = element;
-			} else {
-				const inputs = Array.from(element);
-				const name = inputs[0]?.name ?? '';
-				const type = inputs[0]?.type ?? '';
-
-				if (
-					!name ||
-					!(type === 'checkbox' || type === 'radio') ||
-					!inputs.every((input) => input.name === name && input.type === type)
-				) {
-					throw new Error(
-						'You can only register a checkbox or radio group with the same name',
-					);
-				}
-
-				inputRef.current = inputs;
-
-				if ('defaultValue' in optionsRef.current) {
-					for (const input of inputs) {
-						initializeField(input, {
-							// We will not be uitlizing defaultChecked / value on checkbox / radio group
-							defaultValue: optionsRef.current?.defaultValue,
-						});
-					}
-				}
-			}
-		}, []),
-		change: useCallback((value) => {
-			if (!eventDispatched.current.change) {
-				const element = inputRef.current;
-				const isFieldset = element instanceof HTMLFieldSetElement;
-				const serializedValue =
-					value == null
-						? value
-						: 'serialize' in optionsRef.current && optionsRef.current.serialize
-							? optionsRef.current.serialize(value)
-							: value;
-
-				if (isFieldset) {
-					// Fieldset mode renders hidden descendant inputs from defaultValue.
-					// Flush this update before dispatching events so listeners see the
-					// latest form structure in the same input/change cycle.
-					// This change supersedes any previous form update, so reactivate the
-					// override before rendering its new value.
-					hasInternalUpdateSinceChangeRef.current = false;
-
-					// The wrapper distinguishes no override from null / undefined, and
-					// its fresh identity reactivates an identical previous value.
-					const override = { value: serializedValue };
-
-					structuralOverrideRef.current = override;
-					flushSync(() => {
-						setStructuralOverride(override);
-					});
-				}
-
-				if (element) {
-					change(element, serializedValue, {
-						// Sometimes no change is made on the inputs but done through DOM mutation.
-						// But we still want to dispatch the event to notify listeners.
-						forceDispatch: isFieldset,
-					});
-				}
-			}
-
-			if (eventDispatched.current.change) {
-				clearTimeout(eventDispatched.current.change);
-			}
-
-			eventDispatched.current.change = undefined;
-		}, []),
-		focus: useCallback(() => {
-			if (!eventDispatched.current.focus) {
-				const element = Array.isArray(inputRef.current)
-					? inputRef.current[0]
-					: inputRef.current;
-
-				if (element) {
-					focus(element);
-				}
-			}
-
-			if (eventDispatched.current.focus) {
-				clearTimeout(eventDispatched.current.focus);
-			}
-
-			eventDispatched.current.focus = undefined;
-		}, []),
-		blur: useCallback(() => {
-			if (!eventDispatched.current.blur) {
-				const element = Array.isArray(inputRef.current)
-					? inputRef.current[0]
-					: inputRef.current;
-
-				if (element) {
-					blur(element);
-				}
-			}
-
-			if (eventDispatched.current.blur) {
-				clearTimeout(eventDispatched.current.blur);
-			}
-
-			eventDispatched.current.blur = undefined;
-		}, []),
+		register: control.register,
+		change: control.change as (value: unknown) => void,
+		focus: control.focus,
+		blur: control.blur,
 	};
+}
+
+function getDefaultPayload(options: ControlOptions): unknown {
+	if (
+		'defaultChecked' in options &&
+		typeof options.defaultChecked === 'boolean'
+	) {
+		return options.defaultChecked ? (options.value ?? 'on') : null;
+	}
+
+	if ('defaultValue' in options) {
+		return options.defaultValue;
+	}
 }
 
 /**
@@ -613,33 +241,39 @@ export function useFormData<Value>(
 	const value = useSyncExternalStore(
 		useCallback(
 			(callback) => {
-				const formElement = getFormElement(formRef);
+				// subscribeFormData reports the current data right away. React swaps in
+				// this render's getSnapshot only after subscribing, so store that data
+				// without asking React to read it with the previous one.
+				let subscribing = true;
+				const unsubscribe = subscribeFormData(
+					() => getFormElement(formRef),
+					(data) => {
+						const form = getFormElement(formRef);
+						const previous = snapshotRef.current;
 
-				if (formElement) {
-					snapshotRef.current = readFormDataSnapshot(
-						snapshotRef.current,
-						formElement,
-						acceptFiles,
-					);
-				}
+						snapshotRef.current =
+							data && form
+								? {
+										form,
+										acceptFiles,
+										data,
+										// Keep the previous result only if it was selected from the same form and file mode
+										value:
+											previous?.form === form &&
+											previous.acceptFiles === acceptFiles
+												? previous.value
+												: undefined,
+									}
+								: null;
 
-				const unsubscribe = observer.onFormUpdate((event) => {
-					if (event.target === getFormElement(formRef)) {
-						snapshotRef.current = readFormDataSnapshot(
-							snapshotRef.current,
-							event.target,
-							acceptFiles,
-							event.submitter,
-						);
-						callback();
-					} else if (event.target === snapshotRef.current?.form) {
-						// The form the data came from is no longer the current form,
-						// e.g. it was removed. Drop the data so getSnapshot returns
-						// the fallback or reads the current form instead.
-						snapshotRef.current = null;
-						callback();
-					}
-				});
+						if (!subscribing) {
+							callback();
+						}
+					},
+					{ acceptFiles },
+				);
+
+				subscribing = false;
 
 				return unsubscribe;
 			},
@@ -780,42 +414,12 @@ export const BaseControl = forwardRef<
 	| HTMLFieldSetElement,
 	BaseControlProps
 >(function BaseControl(props, ref) {
+	// The string an input renders for a value: '' for null, files, lists and objects
 	function formatValue(value: unknown): string {
-		const serialized = defaultSerialize(value);
+		const [entry, ...rest] = toFormEntries(value);
 
-		if (typeof serialized === 'string') {
-			return serialized;
-		}
-
-		// null, undefined, File, or array - fallback to empty string
-		return '';
-	}
-
-	function renderInput(
-		name: string,
-		value: unknown,
-		form: string | undefined,
-	): React.ReactNode {
-		if (Array.isArray(value)) {
-			return value.map((item, index) =>
-				renderInput(`${name}[${index}]`, item, form),
-			);
-		}
-
-		if (isPlainObject(value)) {
-			return Object.entries(value).map(([key, val]) =>
-				renderInput(`${name}.${key}`, val, form),
-			);
-		}
-
-		return (
-			<input
-				key={name}
-				name={name}
-				defaultValue={formatValue(value)}
-				form={form}
-			/>
-		);
+		// Only a value that isn't a list or object has an entry without a name
+		return entry && entry[0] === '' && rest.length === 0 ? entry[1] : '';
 	}
 
 	if (props.type === 'fieldset') {
@@ -829,7 +433,14 @@ export const BaseControl = forwardRef<
 				form={form}
 				hidden={hidden}
 			>
-				{defaultValue != null ? renderInput(name, defaultValue, form) : null}
+				{toFormEntries(defaultValue, { name }).map(([inputName, value]) => (
+					<input
+						key={inputName}
+						name={inputName}
+						defaultValue={value}
+						form={form}
+					/>
+				))}
 			</fieldset>
 		);
 	}

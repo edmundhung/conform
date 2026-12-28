@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import { DEFAULT_INTENT_NAME } from '@conform-to/dom/future';
+import { DEFAULT_INTENT_NAME } from '../../conform-dom/future/base';
 import { useForm as useFormDefault, configureForms } from '../future';
 import { createResult, serverRenderHook } from './helpers';
-import { serializeIntent } from '../future/intent';
+import { serializeIntent } from '../../conform-dom/future/intent';
 
 const configured = configureForms();
 

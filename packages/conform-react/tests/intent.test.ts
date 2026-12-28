@@ -1,7 +1,7 @@
 import { test, expect, vi } from 'vitest';
+import { defineIntent } from '@conform-to/dom/future';
 import {
 	applyIntent,
-	defineIntent,
 	serializeIntent,
 	deserializeIntent,
 	parseIntent,
@@ -11,7 +11,7 @@ import {
 	reorderItems,
 	updateListKeys,
 	defaultIntentHandlers,
-} from '../future/intent';
+} from '../../conform-dom/future/intent';
 import type { Submission, SubmissionResult } from '@conform-to/dom/future';
 import { IntentHandler } from '../future/types';
 

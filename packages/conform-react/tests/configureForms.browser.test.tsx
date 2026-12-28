@@ -5,7 +5,11 @@ import { userEvent } from 'vitest/browser';
 import { configureForms, defineIntent, defineCustomState } from '../future';
 import { expectErrorMessage, expectNoErrorMessages } from './helpers';
 import { useRef } from 'react';
-import { getPathArray, updatePathIndex, updatePathValue } from '../future/util';
+import {
+	getPathArray,
+	updatePathIndex,
+	updatePathValue,
+} from '../../conform-dom/future/util';
 
 type MockSchema<Shape = any> = {
 	__brand: 'mockSchema';
@@ -456,7 +460,8 @@ describe('configureForms', () => {
 
 		await screen.rerender(<Form schema={second} />);
 		await expect.element(title).toHaveAttribute('minlength', '5');
-		expect(getConstraints).toHaveBeenCalledTimes(3);
+		// Constraints are cached per schema
+		expect(getConstraints).toHaveBeenCalledTimes(2);
 	});
 
 	test('schema integration', async () => {

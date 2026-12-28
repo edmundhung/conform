@@ -1,11 +1,11 @@
 import {
-	DEFAULT_INTENT_NAME,
 	FormError,
 	FormValue,
 	parseSubmission,
 	report,
 	SubmissionResult,
 } from '@conform-to/dom/future';
+import { DEFAULT_INTENT_NAME } from '../../conform-dom/future/base';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
 	applyIntent,
@@ -13,14 +13,17 @@ import {
 	mergeIntentHandlers,
 	parseIntent,
 	resolveIntent,
-} from '../future/intent';
+} from '../../conform-dom/future/intent';
 import {
 	CustomStateHandler,
 	FormAction,
 	FormCustomState,
 	IntentHandler,
 } from '../future/types';
-import { getApplyStatus, initializeState } from '../future/state';
+import {
+	getApplyStatus,
+	initializeState,
+} from '../../conform-dom/future/state';
 import { expect } from 'vitest';
 import { Locator } from 'vitest/browser';
 
