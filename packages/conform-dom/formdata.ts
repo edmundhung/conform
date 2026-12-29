@@ -396,8 +396,8 @@ export function isParseError(error: unknown): error is ParseError {
 
 /**
  * Throws a `ParseError` if a list in the value skips an index, e.g. `tasks[2]` is set without
- * `tasks[1]`, unless `allowMissingItems` allows it and the list is within its limit.
- * With `ignore`, such lists are left out instead.
+ * `tasks[1]`, unless `allowMissingItems` allows it and the list is within its limit (only
+ * `parse()` passes it). With `ignore`, such lists are left out instead.
  *
  * Field names are client-controlled, so a list that can skip indexes would let a small request
  * create a list far larger than what it sent, which is expensive to validate or serialize.
@@ -625,21 +625,11 @@ export type ParseSubmissionOptions = {
 	skipEntry?: ((name: string) => boolean) | undefined;
 	/**
 	 * Leave out fields that can't be parsed instead of throwing a `ParseError`: fields with
-	 * a malformed name, and lists that are missing an item or go over their `allowMissingItems` limit.
-	 * Fields whose name sets a key other than an index on a list, e.g. `tasks.title` alongside
-	 * `tasks[0]`, are left out too. Defaults to `false`.
+	 * a malformed name, and lists that are missing an item. Fields whose name sets a key other
+	 * than an index on a list, e.g. `tasks.title` alongside `tasks[0]`, are left out too.
+	 * Defaults to `false`.
 	 */
 	ignoreInvalidFields?: boolean | undefined;
-	/**
-	 * @deprecated A temporary workaround for existing forms with lists that are missing an item.
-	 * Not recommended. If you believe there's a legitimate use case, please start a discussion at
-	 * https://github.com/edmundhung/conform/discussions.
-	 *
-	 * Each key names a list that can skip items, with `[]` in place of each index
-	 * (e.g. `tasks[].tags`), and each value is the most items that list can have when
-	 * it skips some, counting the missing ones.
-	 */
-	allowMissingItems?: Readonly<Record<string, number>> | undefined;
 };
 
 /**
@@ -818,7 +808,7 @@ export function parseSubmission(
 
 	checkMissingItems(
 		submission.payload,
-		options?.allowMissingItems,
+		undefined,
 		options?.ignoreInvalidFields,
 	);
 
@@ -1078,7 +1068,7 @@ export function isDirty(
 		 * ```
 		 */
 		skipEntry?: ((name: string) => boolean) | undefined;
-	} & Pick<ParseSubmissionOptions, 'allowMissingItems'>,
+	},
 ): boolean | undefined {
 	if (!formData) {
 		return;
@@ -1089,7 +1079,6 @@ export function isDirty(
 			? parseSubmission(formData, {
 					intentName: options?.intentName,
 					skipEntry: options?.skipEntry,
-					allowMissingItems: options?.allowMissingItems,
 				}).payload
 			: formData;
 	const serialize: Serialize = (value, context) => {
@@ -1311,11 +1300,7 @@ export function getFieldValue<
 >(
 	formData: FormData | URLSearchParams,
 	name: FieldName<FieldShape>,
-	options: {
-		type: 'object';
-		array: true;
-		optional: true;
-	} & Pick<ParseSubmissionOptions, 'allowMissingItems'>,
+	options: { type: 'object'; array: true; optional: true },
 ): FieldShape extends Array<infer Item extends Record<string, unknown>>
 	? Array<UnknownObject<Item>> | undefined
 	: never;
@@ -1324,10 +1309,7 @@ export function getFieldValue<
 >(
 	formData: FormData | URLSearchParams,
 	name: FieldName<FieldShape>,
-	options: { type: 'object'; array: true } & Pick<
-		ParseSubmissionOptions,
-		'allowMissingItems'
-	>,
+	options: { type: 'object'; array: true },
 ): FieldShape extends Array<infer Item extends Record<string, unknown>>
 	? Array<UnknownObject<Item>>
 	: never;
@@ -1336,104 +1318,69 @@ export function getFieldValue<
 >(
 	formData: FormData | URLSearchParams,
 	name: FieldName<FieldShape>,
-	options: { type: 'object'; optional: true } & Pick<
-		ParseSubmissionOptions,
-		'allowMissingItems'
-	>,
+	options: { type: 'object'; optional: true },
 ): UnknownObject<FieldShape> | undefined;
 export function getFieldValue<
 	FieldShape extends Record<string, unknown> = Record<string, unknown>,
 >(
 	formData: FormData | URLSearchParams,
 	name: FieldName<FieldShape>,
-	options: { type: 'object' } & Pick<
-		ParseSubmissionOptions,
-		'allowMissingItems'
-	>,
+	options: { type: 'object' },
 ): UnknownObject<FieldShape>;
 export function getFieldValue<FieldShape>(
 	formData: FormData | URLSearchParams,
 	name: FieldName<FieldShape>,
-	options: {
-		type: 'string';
-		array: true;
-		optional: true;
-	} & Pick<ParseSubmissionOptions, 'allowMissingItems'>,
+	options: { type: 'string'; array: true; optional: true },
 ): string[] | undefined;
 export function getFieldValue<FieldShape>(
 	formData: FormData | URLSearchParams,
 	name: FieldName<FieldShape>,
-	options: { type: 'string'; array: true } & Pick<
-		ParseSubmissionOptions,
-		'allowMissingItems'
-	>,
+	options: { type: 'string'; array: true },
 ): string[];
 export function getFieldValue<FieldShape>(
 	formData: FormData | URLSearchParams,
 	name: FieldName<FieldShape>,
-	options: { type: 'string'; optional: true } & Pick<
-		ParseSubmissionOptions,
-		'allowMissingItems'
-	>,
+	options: { type: 'string'; optional: true },
 ): string | undefined;
 export function getFieldValue<FieldShape>(
 	formData: FormData | URLSearchParams,
 	name: FieldName<FieldShape>,
-	options: { type: 'string' } & Pick<
-		ParseSubmissionOptions,
-		'allowMissingItems'
-	>,
+	options: { type: 'string' },
 ): string;
 export function getFieldValue<FieldShape>(
 	formData: FormData | URLSearchParams,
 	name: FieldName<FieldShape>,
-	options: {
-		type: 'file';
-		array: true;
-		optional: true;
-	} & Pick<ParseSubmissionOptions, 'allowMissingItems'>,
+	options: { type: 'file'; array: true; optional: true },
 ): File[] | undefined;
 export function getFieldValue<FieldShape>(
 	formData: FormData | URLSearchParams,
 	name: FieldName<FieldShape>,
-	options: { type: 'file'; array: true } & Pick<
-		ParseSubmissionOptions,
-		'allowMissingItems'
-	>,
+	options: { type: 'file'; array: true },
 ): File[];
 export function getFieldValue<FieldShape>(
 	formData: FormData | URLSearchParams,
 	name: FieldName<FieldShape>,
-	options: { type: 'file'; optional: true } & Pick<
-		ParseSubmissionOptions,
-		'allowMissingItems'
-	>,
+	options: { type: 'file'; optional: true },
 ): File | undefined;
 export function getFieldValue<FieldShape>(
 	formData: FormData | URLSearchParams,
 	name: FieldName<FieldShape>,
-	options: { type: 'file' } & Pick<ParseSubmissionOptions, 'allowMissingItems'>,
+	options: { type: 'file' },
 ): File;
 export function getFieldValue<FieldShape>(
 	formData: FormData | URLSearchParams,
 	name: FieldName<FieldShape>,
-	options: { array: true; optional: true } & Pick<
-		ParseSubmissionOptions,
-		'allowMissingItems'
-	>,
+	options: { array: true; optional: true },
 ): Array<unknown> | undefined;
 export function getFieldValue<FieldShape>(
 	formData: FormData | URLSearchParams,
 	name: FieldName<FieldShape>,
-	options: { array: true } & Pick<ParseSubmissionOptions, 'allowMissingItems'>,
+	options: { array: true },
 ): Array<unknown>;
 export function getFieldValue<FieldShape>(
 	formData: FormData | URLSearchParams,
 	name: FieldName<FieldShape>,
-	options?: { optional?: boolean } & Pick<
-		ParseSubmissionOptions,
-		'allowMissingItems'
-	>,
+	options?: { optional?: boolean },
 ): unknown;
 export function getFieldValue<FieldShape>(
 	formData: FormData | URLSearchParams,
@@ -1442,9 +1389,9 @@ export function getFieldValue<FieldShape>(
 		type?: 'object' | 'string' | 'file';
 		array?: boolean;
 		optional?: boolean;
-	} & Pick<ParseSubmissionOptions, 'allowMissingItems'>,
+	},
 ): unknown {
-	const { type, array, optional, allowMissingItems } = options ?? {};
+	const { type, array, optional } = options ?? {};
 
 	let value: unknown;
 
@@ -1454,7 +1401,7 @@ export function getFieldValue<FieldShape>(
 		value = array ? formData.getAll(name) : formData.get(name);
 	} else {
 		// Parse formData and use getPathValue
-		const submission = parseSubmission(formData, { allowMissingItems });
+		const submission = parseSubmission(formData);
 		value = getPathValue(submission.payload, name);
 	}
 

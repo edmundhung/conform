@@ -56,12 +56,6 @@ The submission object returned by [`parseSubmission`](./parseSubmission.md).
 
 Optional intent handlers used to extend or override the default intent handlers for this call.
 
-### `options.allowMissingItems?: Record<string, number>`
-
-> **Deprecated:** A temporary workaround for existing forms with lists that are missing an item. See [`parseSubmission`](./parseSubmission.md) for how it works.
-
-`resolveSubmission` throws a `ParseError` if an intent would leave a list missing an item, unless the list is named here and stays within its limit.
-
 ## Returns
 
 An object with the following properties:
@@ -98,4 +92,4 @@ if (intent.type === 'submit') {
 
 ### Invalid form intents
 
-`resolveSubmission` throws a `ParseError` with `code: 'INVALID_INTENT'` if a form intent's type isn't registered, its arguments are malformed, or its handler rejects or fails to apply them. Use `isParseError` to respond with a 400, as in the example above.
+`resolveSubmission` throws a `ParseError` with `code: 'INVALID_INTENT'` if a form intent's type isn't registered, its arguments are malformed, or its handler rejects or fails to apply them, and with `code: 'MISSING_LIST_ITEM'` if an intent would leave a list missing an item. Use `isParseError` to respond with a 400, as in the example above.

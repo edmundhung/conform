@@ -208,19 +208,6 @@ test('resolveSubmission rejects intents that make a list skip indexes', () => {
 		}).targetValue,
 	).toEqual({ tags: ['a', 'b'], newTag: '' });
 
-	// Allowed lists can skip indexes, up to their limit
-	expect(
-		resolveSubmission(
-			submission('update({"name":"items","index":2,"value":"c"})'),
-			{ allowMissingItems: { items: 3 } },
-		).targetValue?.items,
-	).toHaveLength(3);
-	expect(() =>
-		resolveSubmission(
-			submission('update({"name":"items","index":100000000,"value":"x"})'),
-			{ allowMissingItems: { items: 3 } },
-		),
-	).toThrowError('"items" has 100000001 items');
 	// `undefined` items in an intent's value are kept, not turned into gaps
 	expect(
 		resolveSubmission(

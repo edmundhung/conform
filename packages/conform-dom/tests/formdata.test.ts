@@ -569,44 +569,6 @@ describe('parseSubmission', () => {
 		expect(() =>
 			parseSubmission(new URLSearchParams([['rows[0].tags[1]', 'x']])),
 		).toThrowError('"rows[0].tags[0]" is missing');
-
-		// Lists can be allowed to skip indexes, up to a limit
-		const formData = new URLSearchParams([
-			['answers[0]', 'yes'],
-			['answers[2]', 'no'],
-		]);
-
-		expect(
-			parseSubmission(formData, { allowMissingItems: { answers: 3 } }).payload
-				.answers,
-		).toHaveLength(3);
-		expect(() =>
-			parseSubmission(formData, { allowMissingItems: { answers: 2 } }),
-		).toThrowError('"answers" has 3 items');
-		expect(() =>
-			parseSubmission(new URLSearchParams([['answers[100000000]', 'x']]), {
-				allowMissingItems: { answers: 10 },
-			}),
-		).toThrowError('"answers" has 100000001 items');
-		expect(() =>
-			parseSubmission(formData, { allowMissingItems: { other: 3 } }),
-		).toThrowError('"answers[1]" is missing');
-
-		// Nested lists can be named with [] for any index
-		const nested = new URLSearchParams([
-			['answer[0].options[0]', 'a'],
-			['answer[0].options[2]', 'c'],
-			['answer[1].options[1]', 'b'],
-		]);
-
-		expect(
-			parseSubmission(nested, {
-				allowMissingItems: { 'answer[].options': 3 },
-			}).payload,
-		).toHaveProperty('answer');
-		expect(() =>
-			parseSubmission(nested, { allowMissingItems: { answer: 3 } }),
-		).toThrowError('"answer[1].options[0]" is missing');
 	});
 
 	it("leaves out fields it can't parse with ignoreInvalidFields", () => {
@@ -637,19 +599,6 @@ describe('parseSubmission', () => {
 				).payload.items,
 			).toHaveLength(1);
 		}
-		// Lists allowed to skip indexes are kept while they're within their limit
-		expect(
-			parseSubmission(new URLSearchParams('tags[2]=x'), {
-				...options,
-				allowMissingItems: { tags: 3 },
-			}).payload.tags,
-		).toHaveLength(3);
-		expect(
-			parseSubmission(new URLSearchParams('tags[100000000]=x'), {
-				...options,
-				allowMissingItems: { tags: 3 },
-			}).payload,
-		).toEqual({});
 		// Names longer than the maximum are left out too, with or without the option
 		const longName = 'a'.repeat(MAX_NAME_LENGTH + 1);
 
@@ -1671,12 +1620,6 @@ describe('isDirty', () => {
 		expect(() => isDirty(formData, { defaultValue: {} })).toThrowError(
 			'"tasks[1]" is missing',
 		);
-		expect(
-			isDirty(formData, {
-				defaultValue: {},
-				allowMissingItems: { tasks: 3 },
-			}),
-		).toBe(true);
 	});
 
 	it('returns undefined if no form data is provided', () => {
@@ -1940,12 +1883,6 @@ describe('getFieldValue', () => {
 		expect(() =>
 			getFieldValue(formData, 'tasks', { array: true }),
 		).toThrowError('"tasks[1]" is missing');
-		expect(
-			getFieldValue(formData, 'tasks', {
-				array: true,
-				allowMissingItems: { tasks: 3 },
-			}),
-		).toHaveLength(3);
 	});
 
 	test('basic value retrieval', () => {

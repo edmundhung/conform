@@ -47,10 +47,6 @@ Initial form values. This can be either:
 
 With `URLSearchParams`, fields that can't be parsed, such as a malformed name or a list that is missing an item, are left out.
 
-### `allowMissingItems?: Record<string, number>`
-
-> **Deprecated:** A temporary workaround for existing forms with lists that are missing an item. See [`parseSubmission`](./parseSubmission.md) for how it works.
-
 ### `serialize?: (value, ctx) => FormValue | null | undefined`
 
 A custom serialization function for converting form values.
