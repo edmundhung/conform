@@ -22,7 +22,11 @@ import {
 } from '../future';
 import { expectErrorMessage, expectNoErrorMessages } from './helpers';
 import { isGlobalInstance } from '@conform-to/dom';
-import { getPathArray, updatePathIndex, updatePathValue } from '../future/util';
+import {
+	getPathArray,
+	updatePathIndex,
+	updatePathValue,
+} from '../../conform-dom/future/util';
 
 type MockSchema<Shape = any> = {
 	__brand: 'mockSchema';
@@ -34,8 +38,8 @@ type MockSchema<Shape = any> = {
 
 declare module '../future' {
 	interface CustomSchemaTypes<Schema> {
-		input: Schema extends MockSchema<infer Input> ? Input : never;
-		output: Schema extends MockSchema<infer Output> ? Output : never;
+		input: Schema extends MockSchema<infer Input> ? Input : unknown;
+		output: Schema extends MockSchema<infer Output> ? Output : unknown;
 		options: Schema extends MockSchema
 			? {
 					// Makes error messages uppercase
@@ -2418,7 +2422,15 @@ describe('submit handlers that throw', () => {
 			type: 'submit',
 			target: formElement,
 			currentTarget: formElement,
-			nativeEvent: { target: formElement, submitter: null },
+			nativeEvent: {
+				target: formElement,
+				submitter: null,
+				// The future export calls `preventDefault()` on the native event
+				defaultPrevented: false,
+				preventDefault() {
+					this.defaultPrevented = true;
+				},
+			},
 			preventDefault() {
 				defaultPrevented = true;
 			},

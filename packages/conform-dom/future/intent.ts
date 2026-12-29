@@ -3,7 +3,7 @@ import type {
 	FormValue,
 	Submission,
 	SubmissionResult,
-} from '@conform-to/dom/future';
+} from './base';
 import {
 	parsePath,
 	getPathValue,
@@ -14,7 +14,7 @@ import {
 	isPathPrefix,
 	isParseError,
 	ParseError,
-} from '@conform-to/dom/future';
+} from './base';
 import {
 	getPathArray,
 	isUndefined,

@@ -45,13 +45,13 @@ export {
 	useField,
 	useIntent,
 } from './forms';
-export { defineIntent, resolveSubmission } from './intent';
-export { defineCustomState } from './state';
+export { defineIntent, resolveSubmission } from '@conform-to/dom/future';
+export { defineCustomState } from '@conform-to/dom/future';
 export {
 	BaseControl,
 	PreserveBoundary,
 	useControl,
 	useFormData,
 } from './hooks';
-export { shape } from './util';
-export { memoize } from './memoize';
+export { shape } from '@conform-to/dom/future';
+export { memoize } from '@conform-to/dom/future';

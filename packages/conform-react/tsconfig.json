@@ -14,5 +14,7 @@
 		"noEmit": true,
 		"skipLibCheck": true
 	},
-	"exclude": ["dist"]
+	// PROTOTYPE: tests reach into dom internals for fixtures; step 4 would move them to dom
+	"include": ["**/*", "../conform-dom/*.ts", "../conform-dom/future/*.ts"],
+	"exclude": ["dist", "node_modules", "../conform-dom/dist"]
 }

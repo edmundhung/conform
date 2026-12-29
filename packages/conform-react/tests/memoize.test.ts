@@ -1,5 +1,6 @@
 import { describe, test, expect, vi } from 'vitest';
-import { memoize, defaultEqualityCheck } from '../future/memoize';
+import { memoize } from '@conform-to/dom/future';
+import { defaultEqualityCheck } from '../../conform-dom/future/memoize';
 
 describe('defaultEqualityCheck', () => {
 	test('returns true for identical primitive arguments', () => {

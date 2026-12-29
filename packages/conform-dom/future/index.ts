@@ -1,3 +1,43 @@
+// Server, or anywhere
+export {
+	parseSubmission,
+	report,
+	getFieldValue,
+	isDirty,
+	isParseError,
+	ParseError,
+	getPathValue,
+	setPathValue,
+	formatPath,
+	appendPath,
+	serializeHtmlPattern,
+	formatIssues,
+} from './base';
+export { defineIntent, resolveSubmission } from './intent';
+export { defineCustomState } from './state';
+export { memoize } from './memoize';
+export { shape } from './util';
+// Browser (safe to create on the server)
+export { configureForms, createForm } from './form';
+export { createControl, subscribeFormData } from './control';
+export { getFormData, requestIntent } from './base';
+export { preserveInputs, toFormEntries } from './dom';
+// Types
+export type * from './types';
+export type {
+	CreateFormOptions,
+	ConfiguredFormOptions,
+	FormsConfig,
+	FormInstance,
+	MetadataExtensions,
+	CoreFormAction,
+} from './form';
+export type {
+	ControlInstance,
+	ControlSnapshot,
+	CreateControlOptions,
+} from './control';
+export type { StandardSchemaV1 } from './standard-schema';
 export type {
 	Serialize,
 	CustomSerialize,
@@ -7,45 +47,6 @@ export type {
 	Submission,
 	SubmissionResult,
 	ValidationAttributes,
-} from '../types';
-export type { ParseSubmissionOptions } from '../formdata';
-export {
-	DEFAULT_INTENT_NAME,
-	getFormData,
-	isDirty,
-	normalize,
-	parseSubmission,
-	parsePath,
-	formatPath,
-	appendPath,
-	getRelativePath,
-	isPathPrefix,
-	getParentPaths,
-	getPathValue,
-	setPathValue,
-	checkMissingItems,
-	ParseError,
-	isParseError,
-	report,
-	defaultSerialize,
-	getFieldValue,
-	normalizeFormError,
-} from '../formdata';
-export { isPlainObject, deepEqual, serializeHtmlPattern } from '../util';
-export {
-	isFieldElement,
-	isGlobalInstance,
-	updateField,
-	createFileList,
-	createGlobalFormsObserver,
-	dispatchInternalUpdateEvent,
-	focus,
-	change,
-	blur,
-	getFormAction,
-	getFormEncType,
-	getFormMethod,
-	requestSubmit,
-	requestIntent,
-} from '../dom';
-export { formatIssues } from '../standard-schema';
+	ParseSubmissionOptions,
+	Flush,
+} from './base';

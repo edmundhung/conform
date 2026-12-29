@@ -298,17 +298,24 @@ function callEach<T>(items: Iterable<T>, fn: (item: T) => void): void {
 	}
 }
 
+/**
+ * Runs updates and renders them before returning, e.g. React's flushSync.
+ * A library that can't render synchronously returns a promise instead.
+ */
+export type Flush = (update: () => void) => void | Promise<void>;
+
 export function createGlobalFormsObserver(options?: {
 	/**
 	 * Runs the updates returned by reset callbacks together, e.g. with React's
 	 * flushSync, so form and field listeners read the form after all of them.
+	 * A reset callback registered with its own `flush` uses that instead.
 	 */
-	batchResetUpdates?: (updates: () => void) => void;
+	batchResetUpdates?: Flush;
 }) {
 	const inputListeners = new Set<InputCallback>();
 	const formListeners = new Set<FormCallback>();
 	const internalListeners = new Set<InternalCallback>();
-	const resetListeners = new Set<ResetCallback>();
+	const resetListeners = new Map<ResetCallback, Flush | undefined>();
 	// Resets dispatched but not yet handled, per form, whether any of them was
 	// not canceled, and whether a mutation notification is waiting for them
 	const pendingResets = new Map<HTMLFormElement, PendingReset>();
@@ -355,6 +362,15 @@ export function createGlobalFormsObserver(options?: {
 					callback({ type: 'input', target: form }),
 				);
 			}
+		} else if (target instanceof HTMLFieldSetElement && target.name) {
+			// A fieldset base control changed. Its hidden inputs may have been
+			// updated in place by the library, without events of their own.
+			const form = target.form;
+			if (form) {
+				formListeners.forEach((callback) =>
+					callback({ type: 'input', target: form }),
+				);
+			}
 		}
 	}
 
@@ -377,31 +393,65 @@ export function createGlobalFormsObserver(options?: {
 			setTimeout(() => {
 				pending.count--;
 
-				try {
-					if (!event.defaultPrevented && updates.length > 0) {
-						const batch =
-							options?.batchResetUpdates ?? ((run: () => void) => run());
-
-						batch(() => {
-							callEach(updates, ([callback, update]) => {
-								// Skip the update if its callback has been removed since
-								if (resetListeners.has(callback)) {
-									update();
-								}
-							});
-						});
-					}
-				} finally {
+				const finish = () => {
 					if (!event.defaultPrevented) {
 						pending.applied = true;
 					}
 
 					notifyReset(form, pending);
+				};
+				const renders: Array<Promise<void>> = [];
+
+				try {
+					if (!event.defaultPrevented && updates.length > 0) {
+						// Updates registered with the same flush render together
+						const groups = new Map<Flush, Array<[ResetCallback, () => void]>>();
+
+						for (const entry of updates) {
+							const flush =
+								resetListeners.get(entry[0]) ??
+								options?.batchResetUpdates ??
+								((run: () => void) => run());
+							const group = groups.get(flush);
+
+							if (group) {
+								group.push(entry);
+							} else {
+								groups.set(flush, [entry]);
+							}
+						}
+
+						callEach(groups, ([flush, group]) => {
+							const result = flush(() => {
+								callEach(group, ([callback, update]) => {
+									// Skip the update if its callback has been removed since
+									if (resetListeners.has(callback)) {
+										update();
+									}
+								});
+							});
+
+							if (result instanceof Promise) {
+								renders.push(result);
+							}
+						});
+					}
+				} finally {
+					if (renders.length > 0) {
+						// Notify once the libraries that render later have rendered
+						pending.count++;
+						Promise.allSettled(renders).then(() => {
+							pending.count--;
+							finish();
+						});
+					} else {
+						finish();
+					}
 				}
 			});
 
 			// Let every callback prepare its update, even if an earlier one throws
-			callEach(resetListeners, (callback) => {
+			callEach(resetListeners.keys(), (callback) => {
 				const update = callback({ target: form });
 
 				if (update) {
@@ -608,9 +658,9 @@ export function createGlobalFormsObserver(options?: {
 		 * resets the form. The update it returns runs once the reset is done and
 		 * was not canceled, before form and field listeners are notified.
 		 */
-		onFormReset(callback: ResetCallback) {
+		onFormReset(callback: ResetCallback, options?: { flush?: Flush }) {
 			cleanup = cleanup ?? initialize();
-			resetListeners.add(callback);
+			resetListeners.set(callback, options?.flush);
 			return () => {
 				resetListeners.delete(callback);
 			};

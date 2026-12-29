@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import { DEFAULT_INTENT_NAME } from '@conform-to/dom/future';
+import { DEFAULT_INTENT_NAME } from '../../conform-dom/future/base';
 import { useForm as useFormDefault, configureForms } from '../future';
 import { createResult, serverRenderHook } from './helpers';
-import { serializeIntent } from '../future/intent';
+import { serializeIntent } from '../../conform-dom/future/intent';
 
 const configured = configureForms();
 
@@ -509,6 +509,34 @@ describe('configureForms customization', () => {
 			'aria-invalid': true,
 			'aria-describedby': 'test-field-title-error',
 		});
+	});
+
+	test('extendFieldMetadata sees the form props and context as ctx.form', () => {
+		const customized = configureForms({
+			extendFieldMetadata(_metadata, { form }) {
+				return {
+					get formIds() {
+						return [form.props.id, form.context.formId];
+					},
+				};
+			},
+		});
+
+		const { fields } = serverRenderHook(() =>
+			customized.useForm<
+				{ title: string; address: { city: string }; tags: string[] },
+				string[]
+			>({
+				id: 'test',
+				defaultValue: { tags: ['a'] },
+				lastResult: null,
+				onValidate: () => undefined,
+			}),
+		);
+
+		expect(fields.title.formIds).toEqual(['test', 'test']);
+		expect(fields.address.getFieldset().city.formIds).toEqual(['test', 'test']);
+		expect(fields.tags.getFieldList()[0]?.formIds).toEqual(['test', 'test']);
 	});
 
 	test('extendFormMetadata adds custom properties', () => {

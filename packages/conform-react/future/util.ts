@@ -1,324 +1,34 @@
-import type {
-	ParseSubmissionOptions,
-	CustomSerialize,
-	FormError,
-	FormValue,
-	Serialize,
-} from '@conform-to/dom/future';
-import {
-	formatIssues,
-	formatPath,
-	parsePath,
-	getPathValue,
-	isPlainObject,
-	isGlobalInstance,
-	parseSubmission,
-	setPathValue,
-	normalizeFormError,
-} from '@conform-to/dom/future';
-import type { StandardSchemaV1 } from './standard-schema';
-import {
-	ValidateHandler,
-	ValidateResult,
-	BaseFieldMetadata,
-	ConditionalFieldMetadata,
-} from './types';
+// Small helpers the React package keeps to itself instead of importing
+// `@conform-to/dom/future` internals.
 
-export function isUndefined(value: unknown): value is undefined {
-	return value === undefined;
-}
-
-export function isString(value: unknown): value is string {
-	return typeof value === 'string';
-}
-
-export function isNumber(value: unknown): value is number {
-	return typeof value === 'number';
-}
-
-export function isNullable<T>(
-	value: unknown,
-	typeGuard: (value: unknown) => value is T,
-): value is T | null {
-	return value === null || typeGuard(value);
-}
-
-export function isOptional<T>(
-	value: unknown,
-	typeGuard: (value: unknown) => value is T,
-): value is T | undefined {
-	return isUndefined(value) || typeGuard(value);
-}
-
-export function getPathArray<Type>(
-	formValue: Record<string, Type> | null,
-	name: string,
-): Array<Type> {
-	const value = getPathValue(formValue, name) ?? [];
-
-	if (!Array.isArray(value)) {
-		throw new Error(`The value of "${name}" is not an array`);
-	}
-
-	return value;
-}
-
-export function resolveDefaultValue<Value>(
-	defaultValue: Record<string, Value> | URLSearchParams | null | undefined,
-	intentName: string,
-	allowMissingItems?: ParseSubmissionOptions['allowMissingItems'],
-): Record<string, Value | FormValue> {
-	// Search params often come from a link someone else made, so leave out fields that can't
-	// be parsed instead of throwing while the form renders
-	return isGlobalInstance(defaultValue, 'URLSearchParams')
-		? parseSubmission(defaultValue, {
-				intentName,
-				allowMissingItems,
-				ignoreInvalidFields: true,
-			}).payload
-		: (defaultValue ?? {});
-}
-
-/**
- * Immutably updates a value at the specified path.
- * Empty path replaces the entire object.
- */
-export function updatePathValue<Data>(
-	data: Record<string, Data>,
-	name: string,
-	value: Data | Record<string, Data>,
-): Record<string, Data> {
-	if (name === '') {
-		if (!isPlainObject(value)) {
-			throw new Error('The value must be an object');
-		}
-
-		return value;
-	}
-
-	return setPathValue(data, name, value);
-}
-
-/**
- * Updates array indices in a field path.
- * Returns null to remove fields, or the updated path with a new index.
- */
-export function updatePathIndex(
-	name: string,
-	listName: string,
-	update: (index: number) => number | null,
-): string | null {
-	const listPaths = parsePath(listName);
-	const paths = parsePath(name);
-
+/** Whether an event target is a named field or fieldset, as the form handlers expect */
+export function isNamedField(
+	target: EventTarget | null,
+): target is
+	| HTMLInputElement
+	| HTMLSelectElement
+	| HTMLTextAreaElement
+	| HTMLFieldSetElement {
 	if (
-		paths.length > listPaths.length &&
-		listPaths.every((path, index) => paths[index] === path)
+		target instanceof HTMLInputElement &&
+		(target.type === 'submit' ||
+			target.type === 'button' ||
+			target.type === 'reset')
 	) {
-		const currentIndex = paths[listPaths.length];
-
-		if (typeof currentIndex === 'number') {
-			const newIndex = update(currentIndex);
-
-			if (newIndex === null) {
-				// To remove the item instead of updating it
-				return null;
-			}
-
-			if (newIndex !== currentIndex) {
-				// Replace the index
-				paths.splice(listPaths.length, 1, newIndex);
-
-				return formatPath(paths);
-			}
-		}
+		return false;
 	}
 
-	return name;
+	return (
+		(target instanceof HTMLInputElement ||
+			target instanceof HTMLSelectElement ||
+			target instanceof HTMLTextAreaElement ||
+			target instanceof HTMLFieldSetElement) &&
+		target.name !== ''
+	);
 }
 
-export function resolveSerialize(
-	customSerialize: CustomSerialize | undefined,
-	defaultSerialize: Serialize,
-): Serialize {
-	if (typeof customSerialize === 'undefined') {
-		return defaultSerialize;
-	}
-
-	return function serializeValue(value, context) {
-		return customSerialize(value, {
-			name: context.name,
-			defaultSerialize: (value) => defaultSerialize(value, context),
-		});
-	};
-}
-
-export function normalizeValidateResult<ErrorShape, Value>(
-	result: ValidateResult<ErrorShape, Value>,
-): {
-	error: FormError<ErrorShape> | null;
-	value?: Value;
-} {
-	if (result !== null && 'error' in result) {
-		return {
-			error: normalizeFormError(result.error),
-			value: result.value,
-		};
-	}
-
-	return {
-		error: normalizeFormError(result),
-	};
-}
-
-/**
- * Handles different validation result formats:
- * - Promise: async validation only
- * - Staged result: immediate result with a pending result
- * - Object: sync validation only
- */
-export function resolveValidateResult<ErrorShape, Value>(
-	result: ReturnType<ValidateHandler<ErrorShape, Value>>,
-) {
-	let syncResult: ValidateResult<ErrorShape, Value> | undefined;
-	let asyncResult: Promise<ValidateResult<ErrorShape, Value>> | undefined;
-
-	if (result instanceof Promise) {
-		asyncResult = result;
-	} else if (result && 'result' in result && 'pending' in result) {
-		syncResult = result.result;
-		asyncResult = result.pending;
-	} else {
-		syncResult = result;
-	}
-
-	return {
-		syncResult:
-			typeof syncResult === 'undefined'
-				? undefined
-				: normalizeValidateResult(syncResult),
-		asyncResult: asyncResult
-			? asyncResult.then(normalizeValidateResult)
-			: undefined,
-	};
-}
-
-/**
- * Resolves a StandardSchema validation result to conform's format.
- */
-export function resolveStandardSchemaResult<Value>(
-	result: StandardSchemaV1.Result<Value>,
-): {
-	error: FormError<string[]> | null;
-	value?: Value;
-} {
-	if (!result.issues) {
-		return {
-			error: null,
-			value: result.value,
-		};
-	}
-
-	return {
-		error: formatIssues(result.issues),
-	};
-}
-
-/**
- * Create a copy of the object with the updated properties if there is any change
- */
-export function merge<Obj extends Record<string, any>>(
-	obj: Obj,
-	update: Partial<Obj>,
-): Obj {
-	if (
-		obj === update ||
-		Object.entries(update).every(([key, value]) => Object.is(obj[key], value))
-	) {
-		return obj;
-	}
-
-	return { ...obj, ...update };
-}
-
-/**
- * Transforms object keys using a mapping function.
- * Keys mapped to null are filtered out.
- */
-export function transformKeys<Value>(
-	obj: Record<string, Value>,
-	fn: (key: string) => string | null,
-) {
-	const result: Record<string, Value> = {};
-
-	for (const [key, value] of Object.entries(obj)) {
-		const name = fn(key);
-
-		if (name !== null) {
-			result[name] = value;
-		}
-	}
-
-	return result;
-}
-
-export function generateUniqueKey() {
-	return Math.trunc(Date.now() * Math.random()).toString(36);
-}
-
-/**
- * Creates a type-only marker for TypeScript inference.
- *
- * This function always returns `true` at runtime. It exists
- * purely to capture the generic type parameter for compile-time type checking.
- * No runtime validation is performed.
- *
- * Common uses:
- * - `isError`: Specify the error shape for type inference
- * - `when`: Narrow field metadata to specific shapes for conditional props
- *
- * **Example: Specify error shape**
- * ```ts
- * configureForms({
- *   isError: shape<string[]>(),  // errors are string arrays
- * });
- * ```
- *
- * **Example: Conditional field metadata**
- * ```ts
- * extendFieldMetadata(metadata, { when }) {
- *   return {
- *     get dateRangePickerProps() {
- *       return when(metadata, shape<{ start: string; end: string }>(), (m) => ({
- *         startName: m.getFieldset().start.name,
- *         endName: m.getFieldset().end.name,
- *       }));
- *     },
- *   };
- * }
- * ```
- */
-export function shape<T>(): (value: unknown) => value is T {
-	return (_value): _value is T => true;
-}
-
-/**
- * Creates a conditional field metadata property that is only available
- * when the field shape matches the specified type.
- */
-export function when<FieldShape, ErrorShape, Metadata>(
-	metadata: BaseFieldMetadata<unknown, ErrorShape>,
-	_shape: (value: unknown) => value is FieldShape,
-	fn: (m: BaseFieldMetadata<FieldShape, ErrorShape>) => Metadata,
-): ConditionalFieldMetadata<Metadata, FieldShape> {
-	return fn(
-		metadata as BaseFieldMetadata<FieldShape, ErrorShape>,
-	) as ConditionalFieldMetadata<Metadata, FieldShape>;
-}
-
-export function isStandardSchemaV1(
-	schema: unknown,
-): schema is StandardSchemaV1 {
+/** The default `isSchema` check of `configureForms` */
+export function isStandardSchemaV1(schema: unknown): boolean {
 	return (
 		typeof schema === 'object' &&
 		schema !== null &&
@@ -330,17 +40,60 @@ export function isStandardSchemaV1(
 	);
 }
 
-export function validateStandardSchemaV1<Schema extends StandardSchemaV1>(
-	schema: Schema,
-	payload: Record<string, unknown>,
-) {
-	const result = schema['~standard'].validate(payload);
+function isPlainObject(
+	obj: unknown,
+): obj is Record<string | number | symbol, unknown> {
+	return (
+		!!obj &&
+		obj.constructor === Object &&
+		Object.getPrototypeOf(obj) === Object.prototype
+	);
+}
 
-	if (result instanceof Promise) {
-		return result.then((actualResult) =>
-			resolveStandardSchemaResult(actualResult),
-		) as any;
+export function deepEqual(left: unknown, right: unknown): boolean {
+	if (Object.is(left, right)) {
+		return true;
 	}
 
-	return resolveStandardSchemaResult(result) as any;
+	if (left == null || right == null) {
+		return false;
+	}
+
+	// Compare plain objects
+	if (isPlainObject(left) && isPlainObject(right)) {
+		const prevKeys = Object.keys(left);
+		const nextKeys = Object.keys(right);
+
+		if (prevKeys.length !== nextKeys.length) {
+			return false;
+		}
+
+		for (const key of prevKeys) {
+			if (
+				!Object.prototype.hasOwnProperty.call(right, key) ||
+				!deepEqual(left[key], right[key])
+			) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	// Compare arrays
+	if (Array.isArray(left) && Array.isArray(right)) {
+		if (left.length !== right.length) {
+			return false;
+		}
+
+		for (let i = 0; i < left.length; i++) {
+			if (!deepEqual(left[i], right[i])) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	return false;
 }

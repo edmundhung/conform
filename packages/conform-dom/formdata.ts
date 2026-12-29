@@ -930,11 +930,11 @@ export function report(
 export function report<ErrorShape>(
 	submission: Submission,
 	options?: {
-		keepFiles?: boolean;
-		error?: CustomError<ErrorShape> | null;
-		targetValue?: Record<string, FormValue> | null;
-		hideFields?: string[];
-		reset?: boolean;
+		keepFiles?: boolean | undefined;
+		error?: CustomError<ErrorShape> | null | undefined;
+		targetValue?: Record<string, FormValue> | null | undefined;
+		hideFields?: string[] | undefined;
+		reset?: boolean | undefined;
 	},
 ): SubmissionResult<ErrorShape>;
 export function report<ErrorShape>(
@@ -944,26 +944,26 @@ export function report<ErrorShape>(
 		 * Controls whether file objects are preserved in the submission payload.
 		 * Defaults to `false` - files are stripped since they cannot be used to initialize file inputs.
 		 */
-		keepFiles?: boolean;
+		keepFiles?: boolean | undefined;
 		/**
 		 * Error information to include in the result.
 		 * Set to `null` to indicate validation passed with no errors.
 		 */
-		error?: StandardSchemaError | CustomError<ErrorShape> | null;
+		error?: StandardSchemaError | CustomError<ErrorShape> | null | undefined;
 		/**
 		 * The target form value to apply. Use this to update the form or reset it
 		 * to a specific value when combined with `reset: true`.
 		 */
-		targetValue?: Record<string, FormValue> | null;
+		targetValue?: Record<string, FormValue> | null | undefined;
 		/**
 		 * Array of field names to hide from the result by setting them to `undefined`.
 		 * Primarily used for sensitive data like passwords that should not be sent back to the client.
 		 */
-		hideFields?: string[];
+		hideFields?: string[] | undefined;
 		/**
 		 * Indicates whether the form should be reset to its initial state.
 		 */
-		reset?: boolean;
+		reset?: boolean | undefined;
 	} = {},
 ): SubmissionResult<string[] | ErrorShape | never> {
 	let error: FormError<string[] | ErrorShape> | null | undefined;
