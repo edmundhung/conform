@@ -18,7 +18,7 @@
 		"prepare": "husky install"
 	},
 	"devDependencies": {
-		"@changesets/cli": "^3.0.3",
+		"@changesets/cli": "^3.2.0",
 		"@conform-to/dom": "workspace:*",
 		"@conform-to/react": "workspace:*",
 		"@conform-to/validitystate": "workspace:*",
@@ -34,7 +34,7 @@
 		"lint-staged": "^13.1.2",
 		"oxlint": "^1.99.0",
 		"oxfmt": "^0.84.0",
-		"pkg-pr-new": "^0.0.95",
+		"pkg-pr-new": "^0.0.96",
 		"typescript": "^5.8.3",
 		"vitest": "^5.1.2",
 		"yup": "^0.32.11"
