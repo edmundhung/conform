@@ -41,9 +41,21 @@ export function parseWithYup<Schema extends yup.AnyObjectSchema>(
 					: config.schema;
 			const resolveData = (value: yup.InferType<Schema>) => ({ value });
 			const resolveError = (error: unknown) => {
-				if (error instanceof yup.ValidationError) {
+				// An error from another copy of Yup fails `instanceof`, so it is
+				// recognized by its name and shape instead. With `abortEarly: false`,
+				// Yup lists every failed test in `inner`.
+				if (
+					error instanceof yup.ValidationError ||
+					(yup.ValidationError.isError(error) &&
+						Array.isArray(error.inner) &&
+						error.inner.length > 0 &&
+						error.inner.every((e) => yup.ValidationError.isError(e)))
+				) {
+					// A Yup error thrown directly, e.g. from a transform, is the only issue
+					const issues = error.inner.length > 0 ? error.inner : [error];
+
 					return {
-						error: error.inner.reduce<Record<string, string[]>>((result, e) => {
+						error: issues.reduce<Record<string, string[]>>((result, e) => {
 							const name = e.path ?? '';
 
 							// Reads own keys only, so a name like `toString` doesn't pick up the built-in one

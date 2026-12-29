@@ -208,6 +208,7 @@ export function resolveValidateResult<ErrorShape, Value>(
  */
 export function resolveStandardSchemaResult<Value>(
 	result: StandardSchemaV1.Result<Value>,
+	payload?: Record<string, unknown>,
 ): {
 	error: FormError<string[]> | null;
 	value?: Value;
@@ -220,7 +221,7 @@ export function resolveStandardSchemaResult<Value>(
 	}
 
 	return {
-		error: formatIssues(result.issues),
+		error: formatIssues(result.issues, payload),
 	};
 }
 
@@ -338,9 +339,9 @@ export function validateStandardSchemaV1<Schema extends StandardSchemaV1>(
 
 	if (result instanceof Promise) {
 		return result.then((actualResult) =>
-			resolveStandardSchemaResult(actualResult),
+			resolveStandardSchemaResult(actualResult, payload),
 		) as any;
 	}
 
-	return resolveStandardSchemaResult(result) as any;
+	return resolveStandardSchemaResult(result, payload) as any;
 }

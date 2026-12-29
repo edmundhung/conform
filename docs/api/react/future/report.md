@@ -20,7 +20,7 @@ The form submission object created by [`parseSubmission(formData)`](./parseSubmi
 
 Error information to include in the result. Choose one of these shapes:
 
-- `{ issues: StandardSchemaV1.Issue[] }`: Standard schema issues that will be automatically formatted. Compatible with Zod and Valibot issues.
+- `{ issues: StandardSchemaV1.Issue[] }`: Standard schema issues that will be automatically formatted. Compatible with Zod, Valibot and Yup issues.
 - `{ formErrors?: ErrorShape | null; fieldErrors?: Record<string, ErrorShape | null> }`: Explicit form-level and field-level error payloads.
 
 Set to `null` to indicate validation passed with no errors. If you need schema issues and additional errors together, append additional issue before calling `report()`, or construct an explicit error payload yourself.

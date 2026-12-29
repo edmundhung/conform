@@ -1,11 +1,29 @@
 import { type Constraint } from '@conform-to/dom';
 import type * as yup from 'yup';
-import {
-	type SchemaObjectDescription,
-	type SchemaDescription,
-	type SchemaFieldDescription,
-	type SchemaInnerTypeDescription,
-} from 'yup/lib/schema';
+
+/**
+ * The parts of `schema.describe()` read below. The package is built against
+ * Yup 1.x types, but this export still supports Yup 0.32, whose description
+ * types live in `yup/lib/schema` instead.
+ */
+type SchemaDescription = {
+	type: string;
+	oneOf: unknown[];
+	tests: Array<{
+		name?: string;
+		params?: Record<string, unknown>;
+	}>;
+};
+type SchemaObjectDescription = SchemaDescription & {
+	fields: Record<string, SchemaFieldDescription>;
+};
+type SchemaInnerTypeDescription = SchemaDescription & {
+	innerType?: SchemaFieldDescription;
+};
+type SchemaFieldDescription =
+	| SchemaDescription
+	| SchemaObjectDescription
+	| SchemaInnerTypeDescription;
 
 function _parseStringFieldTests(def: SchemaDescription): Constraint {
 	const constraint: Constraint = {};
@@ -195,7 +213,7 @@ function _parseYupField([key, def]: [string, SchemaFieldDescription]): [
 export function getYupConstraint<Source extends yup.AnyObjectSchema>(
 	source: Source,
 ): Record<string, Constraint> {
-	const description = source.describe();
+	const description = source.describe() as SchemaObjectDescription;
 
 	return Object.fromEntries(
 		Object.entries(description.fields).reduce<[string, Constraint][]>(
