@@ -31,7 +31,7 @@
 		"@vitest/browser": "^5.1.2",
 		"@vitest/browser-playwright": "^5.1.2",
 		"husky": "^8.0.3",
-		"lint-staged": "^13.1.2",
+		"lint-staged": "^17.7.1",
 		"oxlint": "^1.99.0",
 		"oxfmt": "^0.84.0",
 		"pkg-pr-new": "^0.0.96",
