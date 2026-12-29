@@ -634,24 +634,25 @@ function createDirtyProxy(
 	value: Record<string, unknown>,
 	shouldDirtyConsider: (name: string) => boolean,
 ): Record<string, boolean> {
+	const stringify = (data: Record<string, unknown>, name: string) =>
+		JSON.stringify(data[name], (key, value) => {
+			if (name === '' && key === '' && value) {
+				return Object.entries(value).reduce<
+					Record<string, unknown> | undefined
+				>((result, [name, value]) => {
+					if (!shouldDirtyConsider(name)) {
+						return result;
+					}
+
+					return Object.assign(result ?? {}, { [name]: value });
+				}, undefined);
+			}
+
+			return value;
+		});
+
 	return createStateProxy(
-		(name) =>
-			JSON.stringify(defaultValue[name]) !==
-			JSON.stringify(value[name], (key, value) => {
-				if (name === '' && key === '' && value) {
-					return Object.entries(value).reduce<
-						Record<string, unknown> | undefined
-					>((result, [name, value]) => {
-						if (!shouldDirtyConsider(name)) {
-							return result;
-						}
-
-						return Object.assign(result ?? {}, { [name]: value });
-					}, undefined);
-				}
-
-				return value;
-			}),
+		(name) => stringify(defaultValue, name) !== stringify(value, name),
 	);
 }
 

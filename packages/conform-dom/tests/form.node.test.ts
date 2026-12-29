@@ -331,6 +331,35 @@ describe('createFormContext', () => {
 		expect(context.getState().error.name).toEqual(['some error message']);
 	});
 
+	it('ignores the default value of fields excluded by shouldDirtyConsider', () => {
+		const { input } = setupFormData('typed value');
+
+		const context = createFormContext({
+			formId: 'test-form',
+			defaultValue: {
+				name: 'initial value',
+				token: 'secret',
+			},
+			shouldDirtyConsider: (name) => name !== 'token',
+		});
+
+		expect(context.getState().dirty['']).toBe(false);
+
+		context.onInput({
+			target: input,
+			defaultPrevented: false,
+		} as unknown as Event);
+
+		expect(context.getState().dirty['']).toBe(true);
+
+		context.onInput({
+			target: setupFormData('initial value').input,
+			defaultPrevented: false,
+		} as unknown as Event);
+
+		expect(context.getState().dirty['']).toBe(false);
+	});
+
 	it('resets current values when lastResult initialValue is null', () => {
 		const { input } = setupFormData('typed value');
 
