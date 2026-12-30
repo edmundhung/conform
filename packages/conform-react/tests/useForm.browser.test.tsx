@@ -3,7 +3,7 @@ import { describe, test, expect, vi } from 'vitest';
 import { type RenderResult, render } from 'vitest-browser-react';
 import { Locator, userEvent, server } from 'vitest/browser';
 import { createPortal } from 'react-dom';
-import { startTransition, useState } from 'react';
+import { startTransition, useLayoutEffect, useState } from 'react';
 import type { FormEvent, FormEventHandler, ReactNode } from 'react';
 import { parse } from '@conform-to/dom';
 import { useForm as useLegacyForm } from '../index';
@@ -2543,5 +2543,161 @@ describe('stable export focus management', () => {
 		await expect
 			.element(screen.getByRole('textbox', { name: 'Search' }))
 			.not.toHaveFocus();
+	});
+});
+
+describe('stable export blur validation', () => {
+	function collectSubmitEvents() {
+		const events: Event[] = [];
+		const listener = (event: Event) => {
+			events.push(event);
+		};
+
+		window.addEventListener('submit', listener);
+
+		return {
+			unhandled: () => events.filter((event) => !event.defaultPrevented),
+			stop: () => window.removeEventListener('submit', listener),
+		};
+	}
+
+	function FocusOnCleanup() {
+		useLayoutEffect(
+			() => () => document.querySelector<HTMLElement>('button')?.focus(),
+			[],
+		);
+
+		return null;
+	}
+
+	function UpdatingForm({ action }: { action: string }) {
+		const [updated, setUpdated] = useState(false);
+		const [form, fields] = useLegacyForm<{ title: string }>({
+			shouldValidate: 'onBlur',
+			onValidate({ formData }) {
+				return parse(formData, {
+					resolve: () => ({ error: { title: ['Invalid title'] } }),
+				});
+			},
+		});
+		const title = <input key="title" aria-label="Title" name="title" />;
+		const hint = <span key="hint">Hint</span>;
+
+		if (updated && action === 'remove form') {
+			return <p>Updated</p>;
+		}
+
+		return (
+			// Outside of a dialog element, the browser ignores `method="dialog"`
+			<form
+				id={form.id}
+				method="dialog"
+				onSubmit={form.onSubmit}
+				onKeyDown={() => setUpdated(true)}
+				noValidate
+			>
+				{!updated || action === 'move focus'
+					? [title, hint]
+					: action === 'move field'
+						? [hint, title]
+						: [hint]}
+				{!updated && action === 'move focus' ? <FocusOnCleanup /> : null}
+				<button type="button">Other</button>
+				<p>{fields.title.errors}</p>
+				<p>{updated ? 'Updated' : 'Initial'}</p>
+			</form>
+		);
+	}
+
+	// Chrome dispatches focusout when a focused field is removed or moved. In every
+	// browser, the cleanup of a layout effect can move the focus. React ignores events
+	// at that point, so the browser would submit the form and leave the page.
+	test.each([
+		['the form is removed', 'remove form'],
+		['the field is removed', 'remove field'],
+		['the field is moved', 'move field'],
+		['an effect cleanup moves the focus', 'move focus'],
+	])('does not submit the form natively when %s', async (_, action) => {
+		const submitEvents = collectSubmitEvents();
+
+		try {
+			const screen = await render(<UpdatingForm action={action} />);
+
+			await userEvent.click(screen.getByRole('textbox', { name: 'Title' }));
+			await userEvent.keyboard('{Escape}');
+
+			await expect.element(screen.getByText('Updated')).toBeVisible();
+			expect(submitEvents.unhandled()).toHaveLength(0);
+		} finally {
+			submitEvents.stop();
+		}
+	});
+
+	test('does not validate a field that is moved but keeps the focus', async () => {
+		const screen = await render(<UpdatingForm action="move field" />);
+		const title = screen.getByRole('textbox', { name: 'Title' });
+
+		await userEvent.click(title);
+		await userEvent.keyboard('{Escape}');
+
+		await expect.element(screen.getByText('Updated')).toBeVisible();
+		await expect.element(title).toHaveFocus();
+		await expect
+			.element(screen.getByText('Invalid title'))
+			.not.toBeInTheDocument();
+		await userEvent.keyboard('{Tab}');
+		await expect.element(screen.getByText('Invalid title')).toBeVisible();
+	});
+
+	test('leaves the submission to the browser without client validation', async () => {
+		function Form() {
+			const [form] = useLegacyForm({ shouldValidate: 'onBlur' });
+
+			return (
+				<form id={form.id} method="dialog" onSubmit={form.onSubmit} noValidate>
+					<input aria-label="Title" name="title" />
+				</form>
+			);
+		}
+
+		const submitEvents = collectSubmitEvents();
+
+		try {
+			const screen = await render(<Form />);
+
+			await userEvent.click(screen.getByRole('textbox', { name: 'Title' }));
+			await userEvent.keyboard('{Tab}');
+
+			await expect.poll(() => submitEvents.unhandled()).toHaveLength(1);
+		} finally {
+			submitEvents.stop();
+		}
+	});
+
+	test('cancels the submission of a form without onSubmit', async () => {
+		function Form() {
+			const [form] = useLegacyForm({ shouldValidate: 'onBlur' });
+
+			return (
+				<form id={form.id} method="dialog" noValidate>
+					<input aria-label="Title" name="title" />
+				</form>
+			);
+		}
+
+		const submitEvents = collectSubmitEvents();
+
+		try {
+			const screen = await render(<Form />);
+			const title = screen.getByRole('textbox', { name: 'Title' });
+
+			await userEvent.click(title);
+			await userEvent.keyboard('{Tab}');
+
+			await expect.element(title).not.toHaveFocus();
+			expect(submitEvents.unhandled()).toHaveLength(0);
+		} finally {
+			submitEvents.stop();
+		}
 	});
 });

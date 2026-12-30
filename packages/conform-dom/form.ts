@@ -704,6 +704,7 @@ export function createFormContext<
 	}> = [];
 	const latestOptions = options;
 	const processedIntents = new Set<Intent>();
+	const handledSubmits = new WeakSet<Event>();
 	let meta = createFormMeta(options);
 	let state = createFormState(meta);
 
@@ -854,6 +855,8 @@ export function createFormContext<
 	}
 
 	function submit(event: SubmitEvent) {
+		handledSubmits.add(event);
+
 		const form = event.target as HTMLFormElement;
 		const submitter = event.submitter as
 			| HTMLButtonElement
@@ -969,10 +972,26 @@ export function createFormContext<
 			return;
 		}
 
-		dispatch({
-			type: 'validate',
-			payload: { name: element.name },
-		});
+		const { form } = element;
+		// React ignores events while it updates the DOM. If the field loses focus at that
+		// point, for example because Chrome dispatches `focusout` for a field that is being
+		// removed, nothing handles the submit event and the browser would load a new page.
+		const cancelUnhandledSubmit = (submitEvent: Event) => {
+			if (submitEvent.target === form && !handledSubmits.has(submitEvent)) {
+				submitEvent.preventDefault();
+			}
+		};
+
+		window.addEventListener('submit', cancelUnhandledSubmit);
+
+		try {
+			dispatch({
+				type: 'validate',
+				payload: { name: element.name },
+			});
+		} finally {
+			window.removeEventListener('submit', cancelUnhandledSubmit);
+		}
 	}
 
 	function reset() {
