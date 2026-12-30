@@ -5,6 +5,7 @@ import {
 	ZodUnion,
 	ZodDiscriminatedUnion,
 	ZodTuple,
+	ZodRecord,
 	ZodPipeline,
 	ZodEffects,
 	ZodNullable,
@@ -265,6 +266,7 @@ export function enableTypeCoercion<Schema extends ZodTypeAny>(
 			.pipe(
 				new ZodObject({
 					...def,
+					catchall: enableTypeCoercion(def.catchall, options),
 					shape: () =>
 						Object.fromEntries(
 							Object.entries(def.shape()).map(([key, def]) => [
@@ -370,6 +372,11 @@ export function enableTypeCoercion<Schema extends ZodTypeAny>(
 				enableTypeCoercion(item, options),
 			),
 			rest: def.rest && enableTypeCoercion(def.rest, options),
+		});
+	} else if (def.typeName === 'ZodRecord') {
+		schema = new ZodRecord({
+			...def,
+			valueType: enableTypeCoercion(def.valueType, options),
 		});
 	} else if (def.typeName === 'ZodNullable') {
 		schema = new ZodNullable({
