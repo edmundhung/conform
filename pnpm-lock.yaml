@@ -876,8 +876,8 @@ importers:
         specifier: 2.2.3
         version: 2.2.3(@types/node@24.13.3)(vite@8.4.6(@types/node@24.13.3)(jiti@2.7.0)(yaml@2.9.1))(workerd@1.20261217.1)
       '@octokit/types':
-        specifier: ^12.4.0
-        version: 12.4.0
+        specifier: ^19.0.0
+        version: 19.0.0
       '@react-router/dev':
         specifier: 8.5.5
         version: 8.5.5(@react-router/serve@8.5.5(react-router@8.5.5(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3))(babel-plugin-macros@3.1.0)(react-router@8.5.5(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3)(vite@8.4.6(@types/node@24.13.3)(jiti@2.7.0)(yaml@2.9.1))
@@ -3604,11 +3604,11 @@ packages:
     resolution: {integrity: sha512-gGq0NJkIGSwdbUt4yhdF8ZrmkGKVz9vAdVzpOfnom+V8PLSmSOVhZwbNvZZS1EYcJN5hzzKBxmmVVAInM6HQLg==}
     engines: {node: ^14.17.0 || ^16.13.0 || >=18.0.0}
 
-  '@octokit/openapi-types@19.1.0':
-    resolution: {integrity: sha512-6G+ywGClliGQwRsjvqVYpklIfa7oRPA0vyhPQG/1Feh+B+wU0vGH1JiJ5T25d3g1JZYBHzR2qefLi9x8Gt+cpw==}
+  '@octokit/openapi-types@30.0.0':
+    resolution: {integrity: sha512-VZOY0h/vR5bE5HBQbZihSshZBYDIaVKhnUqd+4mBpi/1QM/lMdpKf/NU2uX8PnHdRWtUW6LEzOXGJQw37J4KuA==}
 
-  '@octokit/types@12.4.0':
-    resolution: {integrity: sha512-FLWs/AvZllw/AGVs+nJ+ELCDZZJk+kY0zMen118xhL2zD0s1etIUHm1odgjP7epxYU1ln7SZxEUWYop5bhsdgQ==}
+  '@octokit/types@19.0.0':
+    resolution: {integrity: sha512-+9fOnQk2MJT1nfEbahh9jyFpfdixnRaVA4c0nN/B+SEFjlhOU/c15efaO52aPEW2PyF98GNTjEhHxBYEme4hmA==}
 
   '@oozcitak/dom@3.0.1':
     resolution: {integrity: sha512-ycdCiL6+/vHdf8RD1JuWuPdIVzOiWXsWL/KUiBsadfxURZZAa3iIplYc4AXryDnzl3WCRm1z+ulfJ+PgdTcOXQ==}
@@ -14122,11 +14122,11 @@ snapshots:
     dependencies:
       which: 3.0.1
 
-  '@octokit/openapi-types@19.1.0': {}
+  '@octokit/openapi-types@30.0.0': {}
 
-  '@octokit/types@12.4.0':
+  '@octokit/types@19.0.0':
     dependencies:
-      '@octokit/openapi-types': 19.1.0
+      '@octokit/openapi-types': 30.0.0
 
   '@oozcitak/dom@3.0.1':
     dependencies:
