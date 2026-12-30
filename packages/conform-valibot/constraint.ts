@@ -169,11 +169,24 @@ export function getValibotConstraint<
 		} else if (
 			schema.type === 'optional' ||
 			schema.type === 'nullish' ||
+			schema.type === 'undefinedable' ||
 			schema.type === 'exact_optional'
 		) {
-			constraint.required = false;
 			// @ts-expect-error
 			updateConstraint(schema.wrapped, data, name);
+			// Set last, as the outer wrapper decides if the field is required
+			data[name] = { ...data[name], required: false };
+		} else if (schema.type === 'nullable' || schema.type === 'non_nullable') {
+			// @ts-expect-error
+			updateConstraint(schema.wrapped, data, name);
+		} else if (
+			schema.type === 'non_optional' ||
+			schema.type === 'non_nullish'
+		) {
+			// @ts-expect-error
+			updateConstraint(schema.wrapped, data, name);
+			// Set last, as the outer wrapper decides if the field is required
+			data[name] = { ...data[name], required: true };
 		} else if (schema.type === 'number' || schema.type === 'bigint') {
 			// @ts-expect-error
 			const minValue = schema.pipe?.find(
