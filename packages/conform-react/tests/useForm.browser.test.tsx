@@ -2686,4 +2686,31 @@ describe('stable export blur validation', () => {
 			submitEvents.stop();
 		}
 	});
+
+	test('cancels the submission of a form without onSubmit', async () => {
+		function Form() {
+			const [form] = useLegacyForm({ shouldValidate: 'onBlur' });
+
+			return (
+				<form id={form.id} method="dialog" noValidate>
+					<input aria-label="Title" name="title" />
+				</form>
+			);
+		}
+
+		const submitEvents = collectSubmitEvents();
+
+		try {
+			const screen = await render(<Form />);
+			const title = screen.getByRole('textbox', { name: 'Title' });
+
+			await userEvent.click(title);
+			await userEvent.keyboard('{Tab}');
+
+			await expect.element(title).not.toHaveFocus();
+			expect(submitEvents.unhandled()).toHaveLength(0);
+		} finally {
+			submitEvents.stop();
+		}
+	});
 });
