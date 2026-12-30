@@ -88,7 +88,8 @@ Conform supports async validation in a slightly different way. Instead of sendin
 Here is an example which validates if the email is unique.
 
 ```tsx
-import { refine } from '@conform-to/zod';
+import { parseWithZod, conformZodMessage } from '@conform-to/zod';
+import { z } from 'zod';
 
 // Instead of sharing a schema, prepare a schema creator
 function createSchema(
@@ -129,11 +130,10 @@ function createSchema(
             });
           }),
         ),
-    }),
-    // ...
+    });
 }
 
-export function action() {
+export async function action({ request }: ActionArgs) {
   const formData = await request.formData();
   const submission = await parseWithZod(formData, {
     // create the zod schema with `isEmailUnique()` implemented
@@ -174,6 +174,7 @@ As the schema validates all fields together. This could be expensive especially 
 
 ```tsx
 import { parseWithZod, conformZodMessage } from '@conform-to/zod';
+import { z } from 'zod';
 
 function createSchema(
   // The `intent` will be provieded by the `parseWithZod` helper
@@ -222,8 +223,7 @@ function createSchema(
             });
           }),
         ),
-    }),
-    // ...
+    });
 }
 
 export async function action({ request }: ActionArgs) {

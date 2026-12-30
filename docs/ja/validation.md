@@ -88,7 +88,8 @@ Conform は、少し異なる方法で非同期バリデーションをサポー
 以下は、メールアドレスがユニークであるかを検証する例です。
 
 ```tsx
-import { refine } from '@conform-to/zod';
+import { parseWithZod, conformZodMessage } from '@conform-to/zod';
+import { z } from 'zod';
 
 // スキーマを共有する代わりに、スキーマクリエーターを準備します。
 function createSchema(
@@ -129,11 +130,10 @@ function createSchema(
             });
           }),
         ),
-    }),
-    // ...
+    });
 }
 
-export function action() {
+export async function action({ request }: ActionArgs) {
   const formData = await request.formData();
   const submission = await parseWithZod(formData, {
     // `isEmailUnique()` が実装された zod スキーマを作成します。
@@ -146,6 +146,7 @@ export function action() {
     // サーバー上で非同期バリデーションを有効にします。
     // クライアントバリデーションは同期的でなければならないため、
     // クライアントでは `async: true` を設定しません。
+    async: true,
   });
 
   // ...
@@ -173,6 +174,7 @@ export default function Signup() {
 
 ```tsx
 import { parseWithZod, conformZodMessage } from '@conform-to/zod';
+import { z } from 'zod';
 
 function createSchema(
   // `intent` は `parseWithZod` ヘルパーによって提供されます。
@@ -221,8 +223,7 @@ function createSchema(
             });
           }),
         ),
-    }),
-    // ...
+    });
 }
 
 export async function action({ request }: ActionArgs) {
