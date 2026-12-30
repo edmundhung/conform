@@ -71,10 +71,10 @@ type InputOptions = Pretty<
 			| {
 					type: 'checkbox' | 'radio';
 					/**
-					 * The value of the checkbox or radio button. Pass `false` if you want to mange the checked state yourself.
+					 * The value of the checkbox or radio button. Pass `false` if you want to manage the checked state yourself.
 					 * @default 'on'
 					 */
-					value?: string | boolean;
+					value?: string | number | boolean;
 			  }
 			| {
 					type: Exclude<InputProps['type'], 'checkbox' | 'radio'>;
@@ -269,14 +269,23 @@ export function getInputProps<Schema, Options extends InputOptions>(
 		props.accept = metadata.accept;
 	}
 
-	if (typeof options.value === 'undefined' || options.value) {
+	if (options.value !== false) {
 		if (options.type === 'checkbox' || options.type === 'radio') {
-			props.value = typeof options.value === 'string' ? options.value : 'on';
+			props.value =
+				typeof options.value === 'string' || typeof options.value === 'number'
+					? String(options.value)
+					: 'on';
 			props.defaultChecked = Array.isArray(metadata.initialValue)
-				? metadata.initialValue.includes(options.value)
+				? metadata.initialValue.includes(props.value)
 				: metadata.initialValue === props.value;
 		} else if (typeof metadata.initialValue === 'string') {
-			props.defaultValue = metadata.initialValue;
+			props.defaultValue =
+				options.type === 'date'
+					? metadata.initialValue.replace(
+							/^(\d{4}-\d{2}-\d{2})T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-](?:[01]\d|2[0-3]):?[0-5]\d)?$/,
+							'$1',
+						)
+					: metadata.initialValue;
 		}
 	}
 

@@ -16,6 +16,9 @@ function createFieldMetadata(): FieldMetadata<string> {
 		errorId: 'test-error',
 		descriptionId: 'test-description',
 		initialValue: undefined,
+		defaultValue: undefined,
+		defaultOptions: undefined,
+		defaultChecked: undefined,
 		value: undefined,
 		errors: undefined,
 		allErrors: {},
@@ -33,6 +36,42 @@ function getProps(metadata: FieldMetadata<any>) {
 }
 
 describe('conform-react', () => {
+	test('getInputProps compares serialized checkbox and radio values', () => {
+		const metadata = createFieldMetadata();
+		const props = getProps(metadata);
+		const list: FieldMetadata<string[]> = {
+			...metadata,
+			name: 'message',
+			initialValue: ['2', 'on'],
+			value: undefined,
+			getFieldList: () => [],
+		};
+		expect(
+			getInputProps(
+				{ ...metadata, initialValue: '0' },
+				{ type: 'radio', value: 0 },
+			),
+		).toEqual({ ...props, type: 'radio', value: '0', defaultChecked: true });
+		expect(getInputProps(list, { type: 'checkbox', value: 2 })).toEqual({
+			...props,
+			type: 'checkbox',
+			value: '2',
+			defaultChecked: true,
+		});
+		expect(getInputProps(list, { type: 'checkbox' })).toEqual({
+			...props,
+			type: 'checkbox',
+			value: 'on',
+			defaultChecked: true,
+		});
+		expect(getInputProps(metadata, { type: 'checkbox', value: false })).toEqual(
+			{
+				...props,
+				type: 'checkbox',
+			},
+		);
+	});
+
 	test('getInputProps', () => {
 		const metadata = createFieldMetadata();
 		const props = getProps(metadata);
@@ -191,6 +230,41 @@ describe('conform-react', () => {
 			'aria-invalid': true,
 			'aria-describedby': 'test-error',
 		});
+	});
+
+	test('getInputProps preserves the calendar date of a serialized date', () => {
+		const metadata = createFieldMetadata();
+		const initialValue = '2024-02-29T23:45:00-08:00';
+		const field = { ...metadata, initialValue };
+		expect(getInputProps(field, { type: 'date' }).defaultValue).toEqual(
+			'2024-02-29',
+		);
+		expect(getInputProps(field, { type: 'text' }).defaultValue).toEqual(
+			initialValue,
+		);
+		expect(getInputProps(field, { type: 'date', value: false })).toEqual({
+			...getProps(metadata),
+			type: 'date',
+		});
+	});
+
+	test('getInputProps only strips complete times from date defaults', () => {
+		const metadata = createFieldMetadata();
+		const date = (initialValue: string) =>
+			getInputProps({ ...metadata, initialValue }, { type: 'date' })
+				.defaultValue;
+
+		expect(date('2024-02-29T09:05')).toBe('2024-02-29');
+		expect(date('2024-02-29T09:05:00.123Z')).toBe('2024-02-29');
+		for (const value of [
+			'2024-02-29T24:01',
+			'2024-02-29T09:60',
+			'2024-02-29T09:05:60Z',
+			'2024-02-29T09:05+02:60',
+			'2024-02-29T09:05:00Zextra',
+		]) {
+			expect(date(value)).toBe(value);
+		}
 	});
 
 	test('getTextareaProps', () => {
