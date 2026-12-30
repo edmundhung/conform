@@ -62,6 +62,11 @@ const menus: { [code: string]: Menu[] } = {
 				{ title: 'parseSubmission', to: '/api/react/future/parseSubmission' },
 				{ title: 'report', to: '/api/react/future/report' },
 				{ title: 'getFieldValue', to: '/api/react/future/getFieldValue' },
+				{ title: 'createFormData', to: '/api/react/future/createFormData' },
+				{
+					title: 'createSearchParams',
+					to: '/api/react/future/createSearchParams',
+				},
 				{ title: 'configureForms', to: '/api/react/future/configureForms' },
 				{ title: 'isDirty', to: '/api/react/future/isDirty' },
 				{ title: 'BaseControl', to: '/api/react/future/BaseControl' },
