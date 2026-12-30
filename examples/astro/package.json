@@ -38,6 +38,6 @@
 		"@astrojs/check": "^0.9.12",
 		"@playwright/test": "^1.66.1",
 		"@types/node": "^25.5.0",
-		"typescript": "^5.8.3"
+		"typescript": "^7.1.2"
 	}
 }
