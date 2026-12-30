@@ -171,9 +171,10 @@ export function getValibotConstraint<
 			schema.type === 'nullish' ||
 			schema.type === 'exact_optional'
 		) {
-			constraint.required = false;
 			// @ts-expect-error
 			updateConstraint(schema.wrapped, data, name);
+			// Set last, as a union or intersection replaces the constraint
+			data[name] = { ...data[name], required: false };
 		} else if (schema.type === 'number' || schema.type === 'bigint') {
 			// @ts-expect-error
 			const minValue = schema.pipe?.find(

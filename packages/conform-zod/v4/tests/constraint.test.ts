@@ -294,6 +294,30 @@ describe('getZodConstraint', () => {
 		});
 	});
 
+	test('optional union and intersection', () => {
+		const schema = z.object({
+			optional: z.union([z.string().min(2), z.number()]).optional(),
+			default: z.union([z.string(), z.number()]).default(''),
+			intersection: z.intersection(z.string(), z.string().max(5)).optional(),
+			discriminated: z
+				.discriminatedUnion('type', [
+					z.object({ type: z.literal('a') }),
+					z.object({ type: z.literal('b') }),
+				])
+				.optional(),
+			required: z.union([z.string(), z.number()]),
+		});
+
+		expect(getZodConstraint(schema)).toEqual({
+			optional: { required: false },
+			default: { required: false },
+			intersection: { required: false, maxLength: 5 },
+			discriminated: { required: false },
+			'discriminated.type': { required: true },
+			required: { required: true },
+		});
+	});
+
 	test('discriminated union', () => {
 		const baseSchema = z.object({
 			qux: z.string().min(1, 'min'),
