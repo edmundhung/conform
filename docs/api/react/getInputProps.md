@@ -24,9 +24,13 @@ function Example() {
 
 The type of the input. This is used to determine whether a **defaultValue** or **defaultChecked** state is needed.
 
+For `type: 'date'`, an ISO date-time such as `2024-02-29T23:45:00-08:00` produces `2024-02-29` as the default value. The helper keeps the calendar date from the string without converting time zones.
+
 ### `value`
 
 This is mainly to set the value of the input if the type is `checkbox` or `radio`. But it can also be set to `false` if you want to skip setting the **defaultValue** or **defaultChecked** state, e.g. a controlled input.
+
+Checkbox and radio values can be strings or numbers. For example, `value: 0` sets the input value to `"0"` and selects it when the initial value is `"0"`.
 
 ### `ariaAttributes`
 
