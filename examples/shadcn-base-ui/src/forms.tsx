@@ -1,9 +1,5 @@
-import {
-	BaseControl,
-	configureForms,
-	useControl,
-} from '@conform-to/react/future';
-import { getConstraints } from '@conform-to/zod/v4/future';
+import { BaseControl, configureForms, useControl } from '@conform-to/react';
+import { getConstraints } from '@conform-to/zod';
 import { format } from 'date-fns';
 import { CalendarIcon } from 'lucide-react';
 import { useRef, useState, type ComponentProps, type ReactNode } from 'react';

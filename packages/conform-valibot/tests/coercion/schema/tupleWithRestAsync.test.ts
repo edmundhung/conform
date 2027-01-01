@@ -8,7 +8,7 @@ import {
 	tupleWithRestAsync,
 } from 'valibot';
 import { describe, expect, test } from 'vitest';
-import { parseWithValibot } from '../../../parse';
+import { parseFormData } from '../../helpers/valibot';
 import { createFormData } from '../../helpers/FormData';
 
 describe('tupleWithRestAsync', () => {
@@ -17,25 +17,25 @@ describe('tupleWithRestAsync', () => {
 			tuple: tupleWithRestAsync([string()], optionalAsync(number())),
 		});
 		const input2 = createFormData('tuple[]', 'test');
-		const output2 = await parseWithValibot(input2, { schema: schema1 });
+		const output2 = await parseFormData(input2, { schema: schema1 });
 		expect(output2).toMatchObject({
-			status: 'success',
-			value: { tuple: ['test'] },
+			success: true,
+			data: { tuple: ['test'] },
 		});
 		const input3 = createFormData('tuple', 'test');
 		input3.append('tuple', '');
-		const output3 = await parseWithValibot(input3, { schema: schema1 });
+		const output3 = await parseFormData(input3, { schema: schema1 });
 		expect(output3).toMatchObject({
-			status: 'success',
-			value: { tuple: ['test', undefined] },
+			success: true,
+			data: { tuple: ['test', undefined] },
 		});
 		const input4 = createFormData('tuple', 'test');
 		input4.append('tuple', '1');
 		input4.append('tuple', '2');
-		const output4 = await parseWithValibot(input4, { schema: schema1 });
+		const output4 = await parseFormData(input4, { schema: schema1 });
 		expect(output4).toMatchObject({
-			status: 'success',
-			value: { tuple: ['test', 1, 2] },
+			success: true,
+			data: { tuple: ['test', 1, 2] },
 		});
 	});
 
@@ -52,15 +52,15 @@ describe('tupleWithRestAsync', () => {
 		const input = createFormData('tuple', 'test');
 		input.append('tuple', '1');
 		input.append('tuple', '2');
-		const output = await parseWithValibot(input, { schema });
+		const output = await parseFormData(input, { schema });
 		expect(output).toMatchObject({
-			status: 'success',
-			value: { tuple: ['test', 1, 2] },
+			success: true,
+			data: { tuple: ['test', 1, 2] },
 		});
 
 		const errorInput = createFormData('tuple', 'test');
 		errorInput.append('tuple', '1');
-		expect(await parseWithValibot(errorInput, { schema })).toMatchObject({
+		expect(await parseFormData(errorInput, { schema })).toMatchObject({
 			error: { tuple: expect.anything() },
 		});
 	});

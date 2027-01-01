@@ -41,10 +41,7 @@ export default defineConfig({
 						tsconfig: './v3/tests/tsconfig.json',
 						include: ['v3/tests/types.test-d.ts'],
 					},
-					include: [
-						'default/tests/**/*.test.{ts,tsx}',
-						'v3/tests/**/*.test.{ts,tsx}',
-					],
+					include: ['v3/tests/**/*.test.{ts,tsx}'],
 					exclude: [
 						'**/node_modules/**',
 						'**/tests/**/*.browser.test.{ts,tsx}',

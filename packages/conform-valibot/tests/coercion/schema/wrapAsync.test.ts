@@ -12,7 +12,7 @@ import {
 	unionAsync,
 } from 'valibot';
 import { describe, expect, test } from 'vitest';
-import { parseWithValibot } from '../../../parse';
+import { parseFormData } from '../../helpers/valibot';
 import { createFormData } from '../../helpers/FormData';
 
 describe('wrapAsync', () => {
@@ -20,10 +20,10 @@ describe('wrapAsync', () => {
 		const schema = objectAsync({
 			name: optionalAsync(nullableAsync(string()), null),
 		});
-		const output = await parseWithValibot(createFormData('name', ''), {
+		const output = await parseFormData(createFormData('name', ''), {
 			schema,
 		});
-		expect(output).toMatchObject({ status: 'success', value: { name: null } });
+		expect(output).toMatchObject({ success: true, data: { name: null } });
 	});
 
 	test('should pass with nested pipe object', async () => {
@@ -42,13 +42,13 @@ describe('wrapAsync', () => {
 		const input = createFormData('key1', 'valid');
 		input.append('key2.date', '');
 
-		const output = await parseWithValibot(input, {
+		const output = await parseFormData(input, {
 			schema,
 		});
 
 		expect(output).toMatchObject({
-			status: 'success',
-			value: { key1: 'valid', key2: {} },
+			success: true,
+			data: { key1: 'valid', key2: {} },
 		});
 	});
 
@@ -63,15 +63,15 @@ describe('wrapAsync', () => {
 			checkAsync(({ key }) => key % 2 === 0, 'key is not even'),
 		);
 
-		const output = await parseWithValibot(createFormData('key', '2'), {
+		const output = await parseFormData(createFormData('key', '2'), {
 			schema,
 		});
 		expect(output).toMatchObject({
-			status: 'success',
-			value: { key: 2 },
+			success: true,
+			data: { key: 2 },
 		});
 
-		const errorOutput1 = await parseWithValibot(createFormData('key', '-2'), {
+		const errorOutput1 = await parseFormData(createFormData('key', '-2'), {
 			schema,
 		});
 		expect(errorOutput1).toMatchObject({
@@ -80,7 +80,7 @@ describe('wrapAsync', () => {
 			},
 		});
 
-		const errorOutput2 = await parseWithValibot(createFormData('key', '1'), {
+		const errorOutput2 = await parseFormData(createFormData('key', '1'), {
 			schema,
 		});
 		expect(errorOutput2).toMatchObject({
@@ -98,12 +98,12 @@ describe('wrapAsync', () => {
 			checkAsync(async ({ key }) => key !== 'error name', 'key is error'),
 		);
 
-		const output = await parseWithValibot(createFormData('key', 'valid'), {
+		const output = await parseFormData(createFormData('key', 'valid'), {
 			schema,
 		});
 		expect(output).toMatchObject({
-			status: 'success',
-			value: { key: 'valid' },
+			success: true,
+			data: { key: 'valid' },
 		});
 	});
 
@@ -112,28 +112,28 @@ describe('wrapAsync', () => {
 			union: optionalAsync(unionAsync([number(), literal('test')])),
 		});
 
-		const output1 = await parseWithValibot(createFormData('union', '30'), {
+		const output1 = await parseFormData(createFormData('union', '30'), {
 			schema,
 		});
-		expect(output1).toMatchObject({ status: 'success', value: { union: 30 } });
+		expect(output1).toMatchObject({ success: true, data: { union: 30 } });
 
-		const output2 = await parseWithValibot(createFormData('union', 'test'), {
+		const output2 = await parseFormData(createFormData('union', 'test'), {
 			schema,
 		});
 		expect(output2).toMatchObject({
-			status: 'success',
-			value: { union: 'test' },
+			success: true,
+			data: { union: 'test' },
 		});
 
-		const output3 = await parseWithValibot(createFormData('union', ''), {
+		const output3 = await parseFormData(createFormData('union', ''), {
 			schema,
 		});
 		expect(output3).toMatchObject({
-			status: 'success',
-			value: { union: undefined },
+			success: true,
+			data: { union: undefined },
 		});
 
-		const errorOutput = await parseWithValibot(
+		const errorOutput = await parseFormData(
 			createFormData('union', 'non number'),
 			{ schema },
 		);

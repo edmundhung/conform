@@ -1,5 +1,5 @@
-import { configureForms } from '@conform-to/react/future';
-import { getConstraints } from '@conform-to/zod/v4/future';
+import { configureForms } from '@conform-to/react';
+import { getConstraints } from '@conform-to/zod';
 import type { Input } from '@base-ui/react/input';
 import type { ComponentProps } from 'react';
 import type {

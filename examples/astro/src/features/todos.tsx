@@ -5,8 +5,8 @@ import {
 	useForm,
 	useFormData,
 	type SubmissionResult,
-} from '@conform-to/react/future';
-import { coerceFormValue } from '@conform-to/zod/v4/future';
+} from '@conform-to/react';
+import { coerceFormValue } from '@conform-to/zod';
 import { z } from 'zod';
 
 type TodosValue = z.infer<typeof todosSchema>;

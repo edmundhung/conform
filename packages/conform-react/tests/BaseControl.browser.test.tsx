@@ -1,9 +1,9 @@
 /// <reference types="@vitest/browser/matchers" />
 import { describe, it, expect } from 'vitest';
 import { render } from 'vitest-browser-react';
-import { BaseControl } from '../future';
+import { BaseControl } from '../index';
 
-describe('future export: BaseControl', () => {
+describe('BaseControl', () => {
 	it('forwards native props to the rendered base control', async () => {
 		const screen = await render(
 			<form>

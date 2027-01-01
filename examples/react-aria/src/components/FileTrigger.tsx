@@ -9,7 +9,7 @@ import type { FileTriggerProps as AriaFileTriggerProps } from 'react-aria-compon
 import { Button } from './Button';
 
 import './DateField.css';
-import { BaseControl, useControl } from '@conform-to/react/future';
+import { BaseControl, useControl } from '@conform-to/react';
 import { useCallback, useId, useRef } from 'react';
 
 export interface FileTriggerProps extends AriaFileTriggerProps {

@@ -1,5 +1,5 @@
-import { useForm, parseSubmission, report } from '@conform-to/react/future';
-import { coerceFormValue, formatResult } from '@conform-to/zod/v4/future';
+import { useForm, parseSubmission, report } from '@conform-to/react';
+import { coerceFormValue, formatResult } from '@conform-to/zod';
 import { Form, redirect } from 'react-router';
 import { z } from 'zod';
 import type { Route } from './+types/signup-server-validation';

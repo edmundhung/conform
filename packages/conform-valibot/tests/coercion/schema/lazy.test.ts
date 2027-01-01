@@ -10,7 +10,7 @@ import {
 	variant,
 } from 'valibot';
 import { describe, expect, test } from 'vitest';
-import { parseWithValibot } from '../../../parse';
+import { parseFormData } from '../../helpers/valibot';
 import { createFormData } from '../../helpers/FormData';
 
 describe('lazy', () => {
@@ -33,11 +33,11 @@ describe('lazy', () => {
 		formData.append('root.name', 'Root');
 		formData.append('root.subcategories[0].name', 'Child');
 
-		const output = parseWithValibot(formData, { schema });
+		const output = parseFormData(formData, { schema });
 
 		expect(output).toMatchObject({
-			status: 'success',
-			value: {
+			success: true,
+			data: {
 				root: {
 					name: 'Root',
 					subcategories: [
@@ -69,11 +69,11 @@ describe('lazy', () => {
 		formData.append('tree.value', '42');
 		formData.append('tree.children[0].value', '10');
 
-		const output = parseWithValibot(formData, { schema });
+		const output = parseFormData(formData, { schema });
 
 		expect(output).toMatchObject({
-			status: 'success',
-			value: {
+			success: true,
+			data: {
 				tree: {
 					value: 42,
 					children: [
@@ -111,11 +111,11 @@ describe('lazy', () => {
 		formData.append('condition.conditions[0].type', 'filter');
 		formData.append('condition.conditions[0].field', 'name');
 
-		const output = parseWithValibot(formData, { schema });
+		const output = parseFormData(formData, { schema });
 
 		expect(output).toMatchObject({
-			status: 'success',
-			value: {
+			success: true,
+			data: {
 				condition: {
 					type: 'group',
 					conditions: [
@@ -147,11 +147,11 @@ describe('lazy', () => {
 		// Without the optional next field
 		const formData = createFormData('head.value', 'first');
 
-		const output = parseWithValibot(formData, { schema });
+		const output = parseFormData(formData, { schema });
 
 		expect(output).toMatchObject({
-			status: 'success',
-			value: {
+			success: true,
+			data: {
 				head: {
 					value: 'first',
 				},

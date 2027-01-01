@@ -1,6 +1,6 @@
 import { check, intersect, literal, object, pipe, string } from 'valibot';
 import { describe, expect, test } from 'vitest';
-import { parseWithValibot } from '../../../parse';
+import { parseFormData } from '../../helpers/valibot';
 import { createFormData } from '../../helpers/FormData';
 
 describe('intersect', () => {
@@ -9,21 +9,21 @@ describe('intersect', () => {
 			intersect: intersect([string(), literal('test')]),
 		});
 		const input1 = createFormData('intersect', 'test');
-		const output1 = parseWithValibot(input1, { schema: schema1 });
+		const output1 = parseFormData(input1, { schema: schema1 });
 		expect(output1).toMatchObject({
-			status: 'success',
-			value: { intersect: 'test' },
+			success: true,
+			data: { intersect: 'test' },
 		});
 
 		const errorInput1 = createFormData('intersect', 'foo');
-		const errorOutput1 = parseWithValibot(errorInput1, { schema: schema1 });
+		const errorOutput1 = parseFormData(errorInput1, { schema: schema1 });
 		expect(errorOutput1).toMatchObject({
 			error: {
 				intersect: expect.anything(),
 			},
 		});
 		const errorInput2 = createFormData('intersect', '');
-		const errorOutput2 = parseWithValibot(errorInput2, { schema: schema1 });
+		const errorOutput2 = parseFormData(errorInput2, { schema: schema1 });
 		expect(errorOutput2).toMatchObject({
 			error: {
 				intersect: expect.anything(),
@@ -36,18 +36,18 @@ describe('intersect', () => {
 		]);
 		const input2 = createFormData('foo', 'test');
 		input2.append('bar', 'test');
-		const output2 = parseWithValibot(input2, { schema: schema2 });
+		const output2 = parseFormData(input2, { schema: schema2 });
 		expect(output2).toMatchObject({
-			status: 'success',
-			value: { foo: 'test', bar: 'test' },
+			success: true,
+			data: { foo: 'test', bar: 'test' },
 		});
 		const errorInput3 = createFormData('foo', 'test');
-		const errorOutput3 = parseWithValibot(errorInput3, { schema: schema2 });
+		const errorOutput3 = parseFormData(errorInput3, { schema: schema2 });
 		expect(errorOutput3).toMatchObject({
 			error: { bar: expect.anything() },
 		});
 		const errorInput4 = createFormData('bar', 'test');
-		const errorOutput4 = parseWithValibot(errorInput4, { schema: schema2 });
+		const errorOutput4 = parseFormData(errorInput4, { schema: schema2 });
 		expect(errorOutput4).toMatchObject({
 			error: { foo: expect.anything() },
 		});
@@ -61,14 +61,14 @@ describe('intersect', () => {
 			),
 		});
 		const input1 = createFormData('intersect', 'test');
-		const output1 = parseWithValibot(input1, { schema });
+		const output1 = parseFormData(input1, { schema });
 		expect(output1).toMatchObject({
-			status: 'success',
-			value: { intersect: 'test' },
+			success: true,
+			data: { intersect: 'test' },
 		});
 
 		const errorInput1 = createFormData('intersect', 'foo');
-		const errorOutput1 = parseWithValibot(errorInput1, { schema });
+		const errorOutput1 = parseFormData(errorInput1, { schema });
 		expect(errorOutput1).toMatchObject({
 			error: {
 				intersect: expect.anything(),
@@ -82,7 +82,7 @@ describe('intersect', () => {
 		});
 		const errorInput = createFormData('intersect', '');
 		const info = { abortEarly: true };
-		const errorOutput = parseWithValibot(errorInput, { schema, info });
+		const errorOutput = parseFormData(errorInput, { schema, config: info });
 		expect(errorOutput).toMatchObject({
 			error: {
 				intersect: expect.anything(),

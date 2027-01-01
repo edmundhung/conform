@@ -4,8 +4,8 @@ import {
 	report,
 	useForm,
 	type SubmissionResult,
-} from '@conform-to/react/future';
-import { coerceFormValue } from '@conform-to/zod/v4/future';
+} from '@conform-to/react';
+import { coerceFormValue } from '@conform-to/zod';
 import { useMemo } from 'react';
 import { z } from 'zod';
 

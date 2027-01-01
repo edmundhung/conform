@@ -14,7 +14,6 @@ import {
 	DEFAULT_INTENT_NAME,
 	MAX_NAME_LENGTH,
 	MAX_PATH_DEPTH,
-	checkValuePaths,
 	defaultSerialize,
 	getFieldValue,
 	normalizeFormError,
@@ -91,46 +90,6 @@ test('parsePath', () => {
 	expect(() => parsePath('a'.repeat(MAX_NAME_LENGTH + 1))).toThrow(
 		`Invalid path: exceeds the maximum length of ${MAX_NAME_LENGTH} characters`,
 	);
-});
-
-test('checkValuePaths', () => {
-	const nest = (depth: number) =>
-		Array.from({ length: depth }).reduce<unknown>(
-			(value) => ({ a: [value] }),
-			'value',
-		);
-	const error = `Invalid value: exceeds the maximum depth of ${MAX_PATH_DEPTH}`;
-
-	expect(() => checkValuePaths('value')).not.toThrow();
-	expect(() => checkValuePaths(nest(MAX_PATH_DEPTH / 2))).not.toThrow();
-	expect(() => checkValuePaths(nest(MAX_PATH_DEPTH / 2 + 1))).toThrow(error);
-	// Deep enough to overflow the call stack if it was walked recursively
-	expect(() => checkValuePaths(nest(10_000))).toThrow(error);
-
-	const key = (length: number) => 'a'.repeat(length);
-	const lengthError = `Invalid value: exceeds the maximum length of ${MAX_NAME_LENGTH}`;
-
-	expect(() => checkValuePaths({ [key(MAX_NAME_LENGTH)]: 'x' })).not.toThrow();
-	expect(() => checkValuePaths({ [key(MAX_NAME_LENGTH + 1)]: 'x' })).toThrow(
-		lengthError,
-	);
-	// Counted along the path like a field name, e.g. `a.aaa` or `aaa[0]`
-	expect(() =>
-		checkValuePaths({ a: { [key(MAX_NAME_LENGTH - 2)]: 'x' } }),
-	).not.toThrow();
-	expect(() =>
-		checkValuePaths({ a: { [key(MAX_NAME_LENGTH - 1)]: 'x' } }),
-	).toThrow(lengthError);
-	expect(() =>
-		checkValuePaths({ [key(MAX_NAME_LENGTH - 3)]: ['x'] }),
-	).not.toThrow();
-	expect(() => checkValuePaths({ [key(MAX_NAME_LENGTH - 2)]: ['x'] })).toThrow(
-		lengthError,
-	);
-	// `__proto__` can't be a field name, though JSON keeps it as a key
-	expect(() =>
-		checkValuePaths(JSON.parse('{"items":[{"__proto__":1}]}')),
-	).toThrow('Invalid value: "__proto__" is not a valid key');
 });
 
 test('formatPath', () => {

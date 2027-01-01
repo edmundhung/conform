@@ -1,4 +1,4 @@
-import { coerceFormValue } from '@conform-to/zod/v4/future';
+import { coerceFormValue } from '@conform-to/zod';
 import { z } from 'zod';
 import {
 	Button,

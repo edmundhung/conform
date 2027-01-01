@@ -6,8 +6,8 @@ import {
 	type InferBaseErrorShape,
 	type InferCustomFieldMetadata,
 	type InferCustomFormMetadata,
-} from '@conform-to/react/future';
-import { getConstraints } from '@conform-to/zod/v4/future';
+} from '@conform-to/react';
+import { getConstraints } from '@conform-to/zod';
 import type {
 	ExampleSelect,
 	ExampleToggleGroup,

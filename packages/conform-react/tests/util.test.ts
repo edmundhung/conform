@@ -14,8 +14,8 @@ import {
 	merge,
 	transformKeys,
 	generateUniqueKey,
-} from '../future/util';
-import type { FormError } from '@conform-to/dom/future';
+} from '../util';
+import type { FormError } from '@conform-to/dom';
 
 test('isUndefined', () => {
 	expect(isUndefined(undefined)).toBe(true);

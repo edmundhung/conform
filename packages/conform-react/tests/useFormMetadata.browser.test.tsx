@@ -5,7 +5,7 @@ import {
 	useForm as useFormDefault,
 	useFormMetadata as useFormMetadataDefault,
 	configureForms,
-} from '../future';
+} from '../index';
 import { type RenderResult, render } from 'vitest-browser-react';
 import { expectErrorMessage, expectNoErrorMessages } from './helpers';
 import { userEvent } from 'vitest/browser';
@@ -33,7 +33,7 @@ const testCases: Array<{
 ];
 
 describe.each(testCases)(
-	'future export: useFormMetadata - $name',
+	'useFormMetadata - $name',
 	({ useForm, useFormMetadata, FormProvider }) => {
 		type Schema = {
 			title: string;

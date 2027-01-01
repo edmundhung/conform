@@ -1,4 +1,4 @@
-import { useForm } from '@conform-to/react/future';
+import { useForm } from '@conform-to/react';
 import { useNavigate } from 'react-router';
 
 async function handleLogin(value: Record<string, unknown>) {

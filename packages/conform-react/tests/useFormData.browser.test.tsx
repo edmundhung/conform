@@ -2,12 +2,10 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { userEvent } from 'vitest/browser';
-import { useControl, useFormData } from '@conform-to/react/future';
-import { useForm } from '@conform-to/react';
+import { useControl, useForm, useFormData } from '@conform-to/react';
 import { useRef, useState } from 'react';
-import { parse } from '@conform-to/dom';
 
-describe('future export: useFormData', () => {
+describe('useFormData', () => {
 	function useRenderCount(): number {
 		const ref = useRef(0);
 		return ++ref.current;
@@ -62,14 +60,10 @@ describe('future export: useFormData', () => {
 		select: (formData: FormData | URLSearchParams, lastResult: any) => any;
 		children: React.ReactNode;
 	}) {
-		const [form] = useForm({
+		const { form, intent } = useForm({
 			defaultValue: props.defaultValue,
-			onValidate({ formData }) {
-				return parse(formData, {
-					resolve(payload) {
-						return { value: payload };
-					},
-				});
+			onValidate() {
+				return { error: null };
 			},
 			onSubmit(event) {
 				event.preventDefault();
@@ -78,16 +72,20 @@ describe('future export: useFormData', () => {
 
 		return (
 			<>
-				<Form id={form.id} select={props.select} onSubmit={form.onSubmit}>
+				<Form
+					id={form.props.id}
+					select={props.select}
+					onSubmit={form.props.onSubmit}
+				>
 					{props.children}
 				</Form>
 				<button
 					type="button"
-					onClick={() => form.update({ value: props.updateValue })}
+					onClick={() => intent.update({ value: props.updateValue })}
 				>
 					Update
 				</button>
-				<button type="button" onClick={() => form.reset()}>
+				<button type="button" onClick={() => intent.reset()}>
 					Reset
 				</button>
 			</>

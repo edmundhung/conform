@@ -1,5 +1,5 @@
-import { BaseControl, useControl } from '@conform-to/react/future';
-import { coerceStructure } from '@conform-to/zod/v4/future';
+import { BaseControl, useControl } from '@conform-to/react';
+import { coerceStructure } from '@conform-to/zod';
 import { CalendarDate, parseDate } from '@internationalized/date';
 import {
 	Button,

@@ -11,9 +11,9 @@ import {
 	reorderItems,
 	updateListKeys,
 	defaultIntentHandlers,
-} from '../future/intent';
-import type { Submission, SubmissionResult } from '@conform-to/dom/future';
-import { IntentHandler } from '../future/types';
+} from '../intent';
+import type { Submission, SubmissionResult } from '@conform-to/dom';
+import { IntentHandler } from '../types';
 
 test('serializeIntent', () => {
 	// Test intent without payload

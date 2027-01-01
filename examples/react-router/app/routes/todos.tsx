@@ -4,8 +4,8 @@ import {
 	isDirty,
 	useForm,
 	useFormData,
-} from '@conform-to/react/future';
-import { coerceFormValue } from '@conform-to/zod/v4/future';
+} from '@conform-to/react';
+import { coerceFormValue } from '@conform-to/zod';
 import { Form } from 'react-router';
 import { z } from 'zod';
 import { createInMemoryStore } from '~/store';

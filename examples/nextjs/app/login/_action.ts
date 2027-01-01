@@ -1,6 +1,6 @@
 'use server';
 
-import { parseSubmission, report } from '@conform-to/react/future';
+import { parseSubmission, report } from '@conform-to/react';
 import { redirect } from 'next/navigation';
 import { validateLogin } from './_validation';
 

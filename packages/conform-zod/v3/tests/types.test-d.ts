@@ -1,21 +1,6 @@
-import type {
-	Constraint,
-	Submission as DomSubmission,
-	SubmissionResult as DomSubmissionResult,
-} from '@conform-to/dom';
-import type { FormError, ValidationAttributes } from '@conform-to/dom/future';
+import type { FormError, ValidationAttributes } from '@conform-to/dom';
 import { expectTypeOf, test } from 'vitest';
 import { z, type ZodTypeAny } from 'zod';
-import type {
-	Submission as DefaultSubmission,
-	SubmissionResult as DefaultSubmissionResult,
-} from '@conform-to/zod';
-import {
-	getZodConstraint,
-	parseWithZod,
-	type Submission,
-	type SubmissionResult,
-} from '@conform-to/zod/v3';
 import {
 	coerceFormValue,
 	coerceStructure,
@@ -23,7 +8,7 @@ import {
 	formatResult,
 	getConstraints,
 	isSchema,
-} from '@conform-to/zod/v3/future';
+} from '@conform-to/zod/v3';
 
 const schema = z.object({
 	age: z.number().optional(),
@@ -33,50 +18,6 @@ const schema = z.object({
 
 const transformedSchema = z.object({
 	age: z.string().transform((value) => Number(value)),
-});
-
-test('getZodConstraint', () => {
-	expectTypeOf(getZodConstraint(schema)).toEqualTypeOf<
-		Record<string, Constraint>
-	>();
-});
-
-test('parseWithZod', () => {
-	const submission = parseWithZod(new FormData(), {
-		schema: transformedSchema,
-	});
-	const asyncSubmission = parseWithZod(new FormData(), {
-		schema: transformedSchema,
-		async: true,
-	});
-
-	expectTypeOf(submission).toEqualTypeOf<
-		Submission<
-			z.input<typeof transformedSchema>,
-			string[],
-			z.output<typeof transformedSchema>
-		>
-	>();
-	expectTypeOf(asyncSubmission).toEqualTypeOf<
-		Promise<
-			Submission<
-				z.input<typeof transformedSchema>,
-				string[],
-				z.output<typeof transformedSchema>
-			>
-		>
-	>();
-});
-
-test('submission types', () => {
-	type Schema = { name: string };
-
-	expectTypeOf<Submission<Schema>>().toEqualTypeOf<DomSubmission<Schema>>();
-	expectTypeOf<SubmissionResult>().toEqualTypeOf<DomSubmissionResult>();
-	expectTypeOf<DefaultSubmission<Schema>>().toEqualTypeOf<
-		DomSubmission<Schema>
-	>();
-	expectTypeOf<DefaultSubmissionResult>().toEqualTypeOf<DomSubmissionResult>();
 });
 
 test('configureCoercion', () => {

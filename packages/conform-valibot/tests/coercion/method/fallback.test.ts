@@ -1,6 +1,6 @@
 import { empty, fallback, object, pipe, string } from 'valibot';
 import { describe, expect, test } from 'vitest';
-import { parseWithValibot } from '../../../parse';
+import { parseFormData } from '../../helpers/valibot';
 import { createFormData } from '../../helpers/FormData';
 
 describe('fallback', () => {
@@ -9,10 +9,10 @@ describe('fallback', () => {
 			key: fallback(pipe(string(), empty()), 'fallback value'),
 		});
 		const input = createFormData('key', 'value');
-		const output = parseWithValibot(input, { schema });
+		const output = parseFormData(input, { schema });
 		expect(output).toMatchObject({
-			status: 'success',
-			value: { key: 'fallback value' },
+			success: true,
+			data: { key: 'fallback value' },
 		});
 	});
 });

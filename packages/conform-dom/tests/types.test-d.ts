@@ -6,8 +6,8 @@ import type {
 	Submission,
 	SubmissionResult,
 	ValidationAttributes,
-} from '../future';
-import { getFieldValue, isDirty, parseSubmission, report } from '../future';
+} from '../index';
+import { getFieldValue, isDirty, parseSubmission, report } from '../index';
 
 test('ValidationAttributes', () => {
 	assertType<ValidationAttributes>({});

@@ -1,4 +1,4 @@
-import { BaseControl, useControl } from '@conform-to/react/future';
+import { BaseControl, useControl } from '@conform-to/react';
 import { useCallback, useContext, useRef } from 'react';
 import type { Context } from 'react';
 import {

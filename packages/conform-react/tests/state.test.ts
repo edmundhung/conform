@@ -7,7 +7,7 @@ import {
 	afterAll,
 	beforeEach,
 } from 'vitest';
-import { DEFAULT_INTENT_NAME, defaultSerialize } from '@conform-to/dom/future';
+import { DEFAULT_INTENT_NAME, defaultSerialize } from '@conform-to/dom';
 import {
 	getDefaultPayload,
 	getDefaultOptions,
@@ -32,10 +32,10 @@ import {
 	initializeCustomState,
 	mergeCustomStateHandlers,
 	updateCustomState,
-} from '../future/state';
-import { defineIntent, serializeIntent } from '../future/intent';
-import { getPathArray, updatePathValue } from '../future/util';
-import type { FormContext } from '../future/types';
+} from '../state';
+import { defineIntent, serializeIntent } from '../intent';
+import { getPathArray, updatePathValue } from '../util';
+import type { FormContext } from '../types';
 import { createAction } from './helpers';
 
 function createContext(

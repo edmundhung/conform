@@ -2,7 +2,7 @@
 
 import { useActionState } from 'react';
 import { login } from './_action';
-import { useForm } from '@conform-to/react/future';
+import { useForm } from '@conform-to/react';
 import { validateLogin } from './_validation';
 
 export function LoginForm() {

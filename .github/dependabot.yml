@@ -18,7 +18,7 @@ updates:
     commit-message:
       prefix: 'chore(ci)'
 
-  # pnpm manages the root, packages, guide, playground, and every example as
+  # pnpm manages the root, packages, guide, and every example as
   # one workspace with a shared lockfile, so Dependabot must run from the root.
   - package-ecosystem: npm
     directory: /
@@ -34,7 +34,6 @@ updates:
       default-days: 3
     open-pull-requests-limit: 10
     exclude-paths:
-      - 'playground/**'
       # Keep the Zod 3/4 aliases and exact legacy test version under manual control.
       - 'packages/conform-zod/package.json'
     # Dependabot treats each package as one version, measured from its oldest
@@ -142,9 +141,6 @@ updates:
       valibot:
         patterns:
           - 'valibot'
-      yup:
-        patterns:
-          - 'yup'
       chakra-ui:
         patterns:
           - '@chakra-ui/*'

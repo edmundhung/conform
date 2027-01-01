@@ -16,7 +16,7 @@ import type {
 	InferCustomState,
 	IntentDispatcher,
 	IntentHandler,
-} from '@conform-to/react/future';
+} from '@conform-to/react';
 import {
 	useForm,
 	useFormData,
@@ -26,7 +26,7 @@ import {
 	defineIntent,
 	defineCustomState,
 	resolveSubmission,
-} from '@conform-to/react/future';
+} from '@conform-to/react';
 import { useRef } from 'react';
 
 test('DefaultValue', () => {

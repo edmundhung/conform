@@ -4,7 +4,7 @@ import {
 	useForm,
 	type FormError,
 	type SubmissionResult,
-} from '@conform-to/react/future';
+} from '@conform-to/react';
 
 type LoginFormProps = {
 	action: string;

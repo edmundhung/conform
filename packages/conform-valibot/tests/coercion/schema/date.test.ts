@@ -1,21 +1,21 @@
 import { date, object } from 'valibot';
 import { describe, expect, test } from 'vitest';
-import { parseWithValibot } from '../../../parse';
+import { parseFormData } from '../../helpers/valibot';
 import { createFormData } from '../../helpers/FormData';
 
 describe('date', () => {
 	test('should pass only dates', () => {
 		const schema = object({ birthday: date() });
-		const output = parseWithValibot(createFormData('birthday', '2023-11-19'), {
+		const output = parseFormData(createFormData('birthday', '2023-11-19'), {
 			schema,
 		});
 		expect(output).toMatchObject({
-			status: 'success',
-			value: { birthday: new Date('2023-11-19') },
+			success: true,
+			data: { birthday: new Date('2023-11-19') },
 		});
 
 		expect(
-			parseWithValibot(createFormData('birthday', 'non date'), { schema }),
+			parseFormData(createFormData('birthday', 'non date'), { schema }),
 		).toMatchObject({
 			error: {
 				birthday: expect.anything(),

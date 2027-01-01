@@ -1,38 +1,38 @@
 import { array, check, nullish, number, object, pipe, string } from 'valibot';
 import { describe, expect, test } from 'vitest';
-import { parseWithValibot } from '../../../parse';
+import { parseFormData } from '../../helpers/valibot';
 import { createFormData } from '../../helpers/FormData';
 
 describe('array', () => {
 	test('should pass only arrays', () => {
 		const schema = object({ select: array(string()) });
 		const formData = createFormData('select', '1');
-		const outputForNonArray = parseWithValibot(formData, { schema });
+		const outputForNonArray = parseFormData(formData, { schema });
 
 		expect(outputForNonArray).toMatchObject({
-			status: 'success',
-			value: { select: ['1'] },
+			success: true,
+			data: { select: ['1'] },
 		});
 
 		formData.append('select', '2');
 		formData.append('select', '3');
-		const outputForArray = parseWithValibot(formData, { schema });
+		const outputForArray = parseFormData(formData, { schema });
 
 		expect(outputForArray).toMatchObject({
-			status: 'success',
-			value: { select: ['1', '2', '3'] },
+			success: true,
+			data: { select: ['1', '2', '3'] },
 		});
 
 		const schema2 = object({ nest: array(object({ name: string() })) });
 		const formData2 = createFormData('nest[0].name', 'test name');
-		const output2 = parseWithValibot(formData2, { schema: schema2 });
+		const output2 = parseFormData(formData2, { schema: schema2 });
 		expect(output2).toMatchObject({
-			status: 'success',
-			value: { nest: [{ name: 'test name' }] },
+			success: true,
+			data: { nest: [{ name: 'test name' }] },
 		});
 
 		const errorFormData = createFormData('nest[0].name', '');
-		const errorOutput = parseWithValibot(errorFormData, { schema: schema2 });
+		const errorOutput = parseFormData(errorFormData, { schema: schema2 });
 		expect(errorOutput).toMatchObject({
 			error: {
 				'nest[0].name': expect.anything(),
@@ -51,12 +51,12 @@ describe('array', () => {
 		formData.append('select', '2');
 		formData.append('select', '3');
 
-		const outputWithPipe = parseWithValibot(formData, {
+		const outputWithPipe = parseFormData(formData, {
 			schema,
 		});
 		expect(outputWithPipe).toMatchObject({
-			status: 'success',
-			value: { select: ['1', '2', '3'] },
+			success: true,
+			data: { select: ['1', '2', '3'] },
 		});
 	});
 
@@ -65,25 +65,25 @@ describe('array', () => {
 			age: nullish(array(number())),
 		});
 
-		expect(parseWithValibot(new FormData(), { schema })).toMatchObject({
-			status: 'success',
-			value: {},
+		expect(parseFormData(new FormData(), { schema })).toMatchObject({
+			success: true,
+			data: {},
 		});
 
-		const output = parseWithValibot(createFormData('age', ''), { schema });
+		const output = parseFormData(createFormData('age', ''), { schema });
 
 		expect(output).toMatchObject({
-			status: 'success',
-			value: { age: undefined },
+			success: true,
+			data: { age: undefined },
 		});
 		expect(
-			parseWithValibot(createFormData('age', '20'), { schema }),
+			parseFormData(createFormData('age', '20'), { schema }),
 		).toMatchObject({
-			status: 'success',
-			value: { age: [20] },
+			success: true,
+			data: { age: [20] },
 		});
 		expect(
-			parseWithValibot(createFormData('age', 'non number'), { schema }),
+			parseFormData(createFormData('age', 'non number'), { schema }),
 		).toMatchObject({
 			error: { 'age[0]': expect.anything() },
 		});

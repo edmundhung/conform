@@ -3,7 +3,7 @@ import {
 	report,
 	type FormError,
 	useForm,
-} from '@conform-to/react/future';
+} from '@conform-to/react';
 import { createFileRoute, redirect, useHydrated } from '@tanstack/react-router';
 import { createServerFn, useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
