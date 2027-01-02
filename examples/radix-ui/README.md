@@ -2,7 +2,7 @@
 
 [Radix UI](https://www.radix-ui.com/) provides accessible, unstyled React primitives for building application and design-system interfaces.
 
-This Vite React project demonstrates how to use Radix UI 1.6 components with Conform and Zod 4 validation through `@conform-to/zod/v4/future`. It covers Checkbox, RadioGroup, Select, Slider, Switch, and ToggleGroup through the `radix-ui` package.
+This Vite React project demonstrates how to use Radix UI 1.6 components with Conform and Zod 4 validation through `@conform-to/zod`. It covers Checkbox, RadioGroup, Select, Slider, Switch, and ToggleGroup through the `radix-ui` package.
 
 ## Integration
 

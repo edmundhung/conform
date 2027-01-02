@@ -1,6 +1,6 @@
 # shadcn/ui with Radix
 
-[shadcn/ui](https://ui.shadcn.com/) provides component source code that applications can adapt directly. This Vite React project uses its current [Radix UI](https://www.radix-ui.com/) registry with React 19, Tailwind CSS 4, Conform, and Zod 4 validation through `@conform-to/zod/v4/future`. It is the direct counterpart to the Base UI-based [`shadcn-base-ui`](../shadcn-base-ui) example.
+[shadcn/ui](https://ui.shadcn.com/) provides component source code that applications can adapt directly. This Vite React project uses its current [Radix UI](https://www.radix-ui.com/) registry with React 19, Tailwind CSS 4, Conform, and Zod 4 validation through `@conform-to/zod`. It is the direct counterpart to the Base UI-based [`shadcn-base-ui`](../shadcn-base-ui) example.
 
 For a lower-level integration with Radix primitives, see the [`radix-ui`](../radix-ui) example. This example focuses on the generated shadcn/ui component layer, including Field, InputGroup, DatePicker, toggle groups, InputOTP, and TeamMemberSelect composition.
 

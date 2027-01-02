@@ -4,7 +4,7 @@ import {
 	report,
 	useForm,
 } from '@conform-to/react/future';
-import { coerceFormValue } from '@conform-to/zod/v4/future';
+import { coerceFormValue } from '@conform-to/zod';
 import { createFileRoute, redirect, useHydrated } from '@tanstack/react-router';
 import { createServerFn, useServerFn } from '@tanstack/react-start';
 import { useMemo, useState } from 'react';

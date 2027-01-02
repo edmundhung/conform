@@ -1,5 +1,5 @@
 import { configureForms } from '@conform-to/react/future';
-import { getConstraints } from '@conform-to/zod/v4/future';
+import { getConstraints } from '@conform-to/zod';
 import type { InputProps, SelectProps, TextareaProps } from '@headlessui/react';
 import type {
 	ExampleCheckbox,

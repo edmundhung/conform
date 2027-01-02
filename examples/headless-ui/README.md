@@ -2,7 +2,7 @@
 
 [Headless UI](https://headlessui.com/) provides accessible, unstyled React components designed to integrate with Tailwind CSS.
 
-This Vite React project demonstrates how to use Headless UI 2.2 components with Conform and Zod 4 validation through `@conform-to/zod/v4/future`. It covers native-style fields alongside Checkbox, Combobox, Listbox, RadioGroup, and Switch.
+This Vite React project demonstrates how to use Headless UI 2.2 components with Conform and Zod 4 validation through `@conform-to/zod`. It covers native-style fields alongside Checkbox, Combobox, Listbox, RadioGroup, and Switch.
 
 ## Integration
 

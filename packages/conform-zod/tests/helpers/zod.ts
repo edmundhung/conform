@@ -1,5 +1,5 @@
 import type { util } from 'zod/v4/core';
-import { formatPaths } from '@conform-to/dom';
+import { formatPath } from '@conform-to/dom/future';
 import { SafeParseReturnType } from 'zod';
 
 export function getResult<Output>(
@@ -14,7 +14,7 @@ export function getResult<Output>(
 	const error: Record<string, string[]> = {};
 
 	for (const issue of result.error.issues) {
-		const name = formatPaths(
+		const name = formatPath(
 			issue.path.map((path) => {
 				if (typeof path === 'symbol') {
 					throw new Error(
