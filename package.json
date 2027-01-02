@@ -6,12 +6,8 @@
 		"build": "pnpm run --filter \"./packages/*\" build",
 		"dev": "pnpm run \"/^dev:.*/\"",
 		"dev:packages": "pnpm run --filter \"./packages/*\" \"/^dev:.*/\"",
-		"dev:playground": "pnpm --filter ./playground run dev",
 		"guide": "pnpm --filter ./guide run dev ",
-		"test": "pnpm run \"/^test:.*/\"",
-		"test:future": "pnpm --filter \"./packages/*\" run --if-present test",
-		"test:api": "vitest --project=browser --project=node",
-		"test:e2e": "playwright test",
+		"test": "pnpm --filter \"./packages/*\" run --if-present test",
 		"version": "changeset version && pnpm install --lockfile-only && .github/version.sh",
 		"lint": "oxlint .",
 		"format": "oxfmt .",
@@ -19,11 +15,6 @@
 	},
 	"devDependencies": {
 		"@changesets/cli": "^3.2.0",
-		"@conform-to/dom": "workspace:*",
-		"@conform-to/react": "workspace:*",
-		"@conform-to/validitystate": "workspace:*",
-		"@conform-to/yup": "workspace:*",
-		"@conform-to/zod": "workspace:*",
 		"@playwright/test": "^1.66.1",
 		"@types/node": "^20.19.0",
 		"@types/react": "^18.3.23",
@@ -36,8 +27,7 @@
 		"oxfmt": "^0.84.0",
 		"pkg-pr-new": "^0.0.96",
 		"typescript": "^5.8.3",
-		"vitest": "^5.1.2",
-		"yup": "^0.32.11"
+		"vitest": "^5.1.2"
 	},
 	"packageManager": "pnpm@11.1.2+sha512.415a1cc25974731e75455c1468371be74c5aa5fb7621b50d4056d222451609f11412f23fd602e6169f1e060466641f798597e1be961a10688836a67b16569499",
 	"lint-staged": {
