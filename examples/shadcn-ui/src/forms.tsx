@@ -11,7 +11,7 @@ import {
 	configureForms,
 	useControl,
 } from '@conform-to/react/future';
-import { coerceStructure, getConstraints } from '@conform-to/zod/v4/future';
+import { coerceStructure, getConstraints } from '@conform-to/zod';
 import { z } from 'zod/v4';
 import { Button } from './components/ui/button';
 import { Calendar } from './components/ui/calendar';

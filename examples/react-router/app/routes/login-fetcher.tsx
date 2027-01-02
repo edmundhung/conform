@@ -1,5 +1,5 @@
 import { useForm, parseSubmission, report } from '@conform-to/react/future';
-import { coerceFormValue } from '@conform-to/zod/v4/future';
+import { coerceFormValue } from '@conform-to/zod';
 import { redirect, useFetcher } from 'react-router';
 import { z } from 'zod';
 import type { Route } from './+types/login-fetcher';

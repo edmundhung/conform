@@ -1,6 +1,10 @@
-import type { Constraint } from '@conform-to/dom';
-import { getPaths, formatPaths, getRelativePath } from '@conform-to/dom';
-import { serializeHtmlPattern } from '@conform-to/dom/future';
+import {
+	type ValidationAttributes,
+	formatPath,
+	getRelativePath,
+	parsePath,
+	serializeHtmlPattern,
+} from '@conform-to/dom/future';
 import type {
 	ZodTypeAny,
 	ZodFirstPartySchemaTypes,
@@ -9,7 +13,7 @@ import type {
 	ZodStringCheck,
 } from 'zod/v3';
 
-const keys: Array<keyof Constraint> = [
+const keys: Array<keyof ValidationAttributes> = [
 	'required',
 	'minLength',
 	'maxLength',
@@ -22,28 +26,26 @@ const keys: Array<keyof Constraint> = [
 
 export function getZodConstraint(
 	schema: ZodTypeAny,
-	options: { preserveBranchSpecificRequired?: boolean } = {},
-): Record<string, Constraint> {
-	const { preserveBranchSpecificRequired = true } = options;
+): Record<string, ValidationAttributes> {
 	const processingPaths = new Map<ZodTypeAny, string>();
 	const aliases: Array<{
 		from: Array<string | number>;
 		to: Array<string | number>;
 	}> = [];
-	const result: Record<string, Constraint> = {};
-	const cache: Record<string, Constraint | undefined> = {};
+	const result: Record<string, ValidationAttributes> = {};
+	const cache: Record<string, ValidationAttributes | undefined> = {};
 
 	function updateConstraint(
 		schema: ZodTypeAny,
-		data: Record<string, Constraint>,
+		data: Record<string, ValidationAttributes>,
 		name = '',
 	): void {
 		const processingPath = processingPaths.get(schema);
 
 		if (typeof processingPath !== 'undefined') {
 			aliases.push({
-				from: getPaths(name),
-				to: getPaths(processingPath),
+				from: parsePath(name),
+				to: parsePath(processingPath),
 			});
 			return;
 		}
@@ -65,8 +67,8 @@ export function getZodConstraint(
 			// FIXME: What to do with .pipe()?
 			updateConstraint(def.out, data, name);
 		} else if (def.typeName === 'ZodIntersection') {
-			const leftResult: Record<string, Constraint> = {};
-			const rightResult: Record<string, Constraint> = {};
+			const leftResult: Record<string, ValidationAttributes> = {};
+			const rightResult: Record<string, ValidationAttributes> = {};
 
 			updateConstraint(def.left, leftResult, name);
 			updateConstraint(def.right, rightResult, name);
@@ -80,7 +82,7 @@ export function getZodConstraint(
 				data,
 				(def.options as ZodTypeAny[])
 					.map((option) => {
-						const result: Record<string, Constraint> = {};
+						const result: Record<string, ValidationAttributes> = {};
 
 						updateConstraint(option, result, name);
 
@@ -88,14 +90,14 @@ export function getZodConstraint(
 					})
 					.reduce((prev, next) => {
 						const list = new Set([...Object.keys(prev), ...Object.keys(next)]);
-						const result: Record<string, Constraint> = {};
+						const result: Record<string, ValidationAttributes> = {};
 
 						for (const name of list) {
 							const prevConstraint = prev[name];
 							const nextConstraint = next[name];
 
 							if (prevConstraint && nextConstraint) {
-								const constraint: Constraint = {};
+								const constraint: ValidationAttributes = {};
 
 								result[name] = constraint;
 
@@ -114,9 +116,6 @@ export function getZodConstraint(
 									...prevConstraint,
 									...nextConstraint,
 								};
-								if (!preserveBranchSpecificRequired) {
-									result[name].required = false;
-								}
 							}
 						}
 
@@ -184,11 +183,11 @@ export function getZodConstraint(
 
 	function resolve(
 		nameOrSegments: string | Array<string | number>,
-	): Constraint | undefined {
+	): ValidationAttributes | undefined {
 		const name =
 			typeof nameOrSegments === 'string'
 				? nameOrSegments
-				: formatPaths(nameOrSegments);
+				: formatPath(nameOrSegments);
 
 		if (name in result) {
 			return result[name];
@@ -196,7 +195,7 @@ export function getZodConstraint(
 
 		const segments =
 			typeof nameOrSegments === 'string'
-				? getPaths(nameOrSegments)
+				? parsePath(nameOrSegments)
 				: nameOrSegments;
 
 		for (const alias of aliases) {

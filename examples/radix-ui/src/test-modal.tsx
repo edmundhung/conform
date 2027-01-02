@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { coerceFormValue } from '@conform-to/zod/v4/future';
+import { coerceFormValue } from '@conform-to/zod';
 import { Dialog as RadixDialog } from 'radix-ui';
 import { useForm } from './forms';
 

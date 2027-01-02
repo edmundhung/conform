@@ -5,7 +5,7 @@ import {
 	useForm,
 	useFormData,
 } from '@conform-to/react/future';
-import { coerceFormValue } from '@conform-to/zod/v4/future';
+import { coerceFormValue } from '@conform-to/zod';
 import { createFileRoute } from '@tanstack/react-router';
 import { createServerFn, useServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';

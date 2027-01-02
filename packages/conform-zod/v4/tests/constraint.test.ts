@@ -1,9 +1,8 @@
 import { describe, test, expect } from 'vitest';
-import { getZodConstraint } from '../index';
-import { getConstraints } from '../future';
+import { getConstraints } from '../index';
 import { z } from 'zod-v4';
 
-describe('getZodConstraint', () => {
+describe('getConstraints', () => {
 	test('prefault', () => {
 		const schema = z.object({
 			text: z.string().min(2).prefault('default'),
@@ -11,7 +10,7 @@ describe('getZodConstraint', () => {
 			nested: z.object({ key: z.string().prefault('key') }).prefault({}),
 		});
 
-		expect(getZodConstraint(schema)).toEqual({
+		expect(getConstraints(schema)).toEqual({
 			text: { required: false, minLength: 2 },
 			number: { required: false, min: 1 },
 			nested: { required: false },
@@ -93,7 +92,7 @@ describe('getZodConstraint', () => {
 			})
 			.refine(() => false, 'refine');
 
-		expect(getZodConstraint(schema)).toEqual({
+		expect(getConstraints(schema)).toEqual({
 			text: {
 				required: true,
 				minLength: 10,
@@ -198,30 +197,30 @@ describe('getZodConstraint', () => {
 			]),
 			files: z.array(z.file().mime(['image/*', 'video/*'])),
 		});
-		const constraint = getZodConstraint(schema);
+		const constraint = getConstraints(schema);
 
-		expect(constraint['options[0]']).toEqual({
+		expect(constraint?.['options[0]']).toEqual({
 			required: true,
 			pattern: 'a|b|c',
 		});
-		expect(constraint['list[0]']).toEqual({ required: true });
-		expect(constraint['list[0].key']).toEqual({ required: true });
-		expect(constraint['list[5].key']).toEqual({ required: true });
-		expect(constraint['tuple[0]']).toEqual({ required: true, minLength: 3 });
-		expect(constraint['tuple[1]']).toEqual({ required: false, max: 100 });
-		expect(constraint['files[2]']).toEqual({
+		expect(constraint?.['list[0]']).toEqual({ required: true });
+		expect(constraint?.['list[0].key']).toEqual({ required: true });
+		expect(constraint?.['list[5].key']).toEqual({ required: true });
+		expect(constraint?.['tuple[0]']).toEqual({ required: true, minLength: 3 });
+		expect(constraint?.['tuple[1]']).toEqual({ required: false, max: 100 });
+		expect(constraint?.['files[2]']).toEqual({
 			required: true,
 			accept: 'image/*,video/*',
 		});
 
 		// No match returns undefined
-		expect(constraint['nonexistent']).toBeUndefined();
-		expect(constraint['list[0].missing']).toBeUndefined();
+		expect(constraint?.['nonexistent']).toBeUndefined();
+		expect(constraint?.['list[0].missing']).toBeUndefined();
 	});
 
 	test('non-object schemas', () => {
-		expect(() => getZodConstraint(z.string())).toThrow();
-		expect(() => getZodConstraint(z.array(z.string()))).toThrow();
+		expect(() => getConstraints(z.string())).toThrow();
+		expect(() => getConstraints(z.array(z.string()))).toThrow();
 	});
 
 	test('readonly', () => {
@@ -234,7 +233,7 @@ describe('getZodConstraint', () => {
 			})
 			.readonly();
 
-		expect(getZodConstraint(schema)).toEqual({
+		expect(getConstraints(schema)).toEqual({
 			text: { required: true, minLength: 1, maxLength: 100 },
 			number: { required: true, min: 1 },
 			optionalText: { required: false, minLength: 1 },
@@ -250,7 +249,7 @@ describe('getZodConstraint', () => {
 		});
 
 		expect(
-			getZodConstraint(
+			getConstraints(
 				schema.extend({ text: z.string().optional(), something: z.string() }),
 			),
 		).toEqual({
@@ -276,14 +275,6 @@ describe('getZodConstraint', () => {
 				baz: z.string().min(1, 'min').optional(),
 			}),
 		]);
-
-		expect(getZodConstraint(schema)).toEqual({
-			type: { required: true },
-			foo: { required: false, minLength: 1 },
-			bar: { required: false, minLength: 1 },
-			baz: { minLength: 1 },
-			qux: { required: true, minLength: 1 },
-		});
 
 		expect(getConstraints(schema)).toEqual({
 			type: { required: true },
@@ -311,14 +302,6 @@ describe('getZodConstraint', () => {
 			}),
 		]);
 
-		expect(getZodConstraint(schema)).toEqual({
-			type: { required: true },
-			foo: { required: false, minLength: 1 },
-			bar: { required: false, minLength: 1 },
-			baz: { minLength: 1 },
-			qux: { required: true, minLength: 1 },
-		});
-
 		expect(getConstraints(schema)).toEqual({
 			type: { required: true },
 			foo: { required: true, minLength: 1 },
@@ -340,7 +323,7 @@ describe('getZodConstraint', () => {
 			},
 		});
 
-		const constraint = getZodConstraint(z.object({ root: TreeNode }));
+		const constraint = getConstraints(z.object({ root: TreeNode }));
 
 		// Static keys — left and right are optional recursive fields,
 		// so only the root-level entries are materialized
@@ -352,37 +335,37 @@ describe('getZodConstraint', () => {
 		});
 
 		// Recursive resolution via left
-		expect(constraint['root.left.value']).toEqual({
+		expect(constraint?.['root.left.value']).toEqual({
 			required: true,
 			minLength: 1,
 		});
-		expect(constraint['root.left.left']).toEqual({ required: false });
-		expect(constraint['root.left.right']).toEqual({ required: false });
+		expect(constraint?.['root.left.left']).toEqual({ required: false });
+		expect(constraint?.['root.left.right']).toEqual({ required: false });
 
 		// Recursive resolution via right
-		expect(constraint['root.right.value']).toEqual({
+		expect(constraint?.['root.right.value']).toEqual({
 			required: true,
 			minLength: 1,
 		});
 
 		// Cross-branch recursion
-		expect(constraint['root.left.right.value']).toEqual({
+		expect(constraint?.['root.left.right.value']).toEqual({
 			required: true,
 			minLength: 1,
 		});
-		expect(constraint['root.right.left.value']).toEqual({
+		expect(constraint?.['root.right.left.value']).toEqual({
 			required: true,
 			minLength: 1,
 		});
 
 		// Multiple levels of recursion across both branches
-		expect(constraint['root.left.left.right.right.value']).toEqual({
+		expect(constraint?.['root.left.left.right.right.value']).toEqual({
 			required: true,
 			minLength: 1,
 		});
 
 		// No match
-		expect(constraint['root.nonexistent']).toBeUndefined();
+		expect(constraint?.['root.nonexistent']).toBeUndefined();
 	});
 
 	test('z.lazy() based recursive schema', () => {
@@ -398,7 +381,7 @@ describe('getZodConstraint', () => {
 			subcategories: z.lazy(() => categorySchema.array()),
 		});
 
-		const constraint = getZodConstraint(categorySchema);
+		const constraint = getConstraints(categorySchema);
 
 		// Static keys
 		expect(constraint).toEqual({
@@ -407,16 +390,16 @@ describe('getZodConstraint', () => {
 		});
 
 		// Recursive alias collapse
-		expect(constraint['subcategories[0].name']).toEqual({ required: true });
-		expect(constraint['subcategories[0].subcategories']).toEqual({
+		expect(constraint?.['subcategories[0].name']).toEqual({ required: true });
+		expect(constraint?.['subcategories[0].subcategories']).toEqual({
 			required: true,
 			multiple: true,
 		});
-		expect(constraint['subcategories[0].subcategories[1].name']).toEqual({
+		expect(constraint?.['subcategories[0].subcategories[1].name']).toEqual({
 			required: true,
 		});
 		expect(
-			constraint['subcategories[0].subcategories[1].subcategories[2].name'],
+			constraint?.['subcategories[0].subcategories[1].subcategories[2].name'],
 		).toEqual({ required: true });
 	});
 
@@ -440,7 +423,7 @@ describe('getZodConstraint', () => {
 			conditions: ConditionSchema.array(),
 		});
 
-		const constraint = getZodConstraint(FilterSchema);
+		const constraint = getConstraints(FilterSchema);
 
 		// Static keys — both union options are traversed; recursion is
 		// caught when z.lazy() re-encounters ConditionSchema.
@@ -449,34 +432,23 @@ describe('getZodConstraint', () => {
 			conditions: { required: true, multiple: true },
 			'conditions[]': { required: true },
 			'conditions[].type': { required: true },
-			'conditions[].conditions': { required: false, multiple: true },
+			'conditions[].conditions': { required: true, multiple: true },
 		});
 
 		// Index normalization
-		expect(constraint['conditions[0].type']).toEqual({ required: true });
-		expect(constraint['conditions[0].conditions']).toEqual({
-			required: false,
+		expect(constraint?.['conditions[0].type']).toEqual({ required: true });
+		expect(constraint?.['conditions[0].conditions']).toEqual({
+			required: true,
 			multiple: true,
 		});
 
 		// Recursive alias collapse
-		expect(constraint['conditions[0].conditions[1].type']).toEqual({
+		expect(constraint?.['conditions[0].conditions[1].type']).toEqual({
 			required: true,
 		});
 		expect(
-			constraint['conditions[0].conditions[1].conditions[2].type'],
+			constraint?.['conditions[0].conditions[1].conditions[2].type'],
 		).toEqual({ required: true });
-
-		const fixedConstraint = getConstraints(FilterSchema);
-
-		expect(fixedConstraint?.['conditions[].conditions']).toEqual({
-			required: true,
-			multiple: true,
-		});
-		expect(fixedConstraint?.['conditions[0].conditions']).toEqual({
-			required: true,
-			multiple: true,
-		});
 	});
 
 	test('tuple with recursive element', () => {
@@ -487,7 +459,7 @@ describe('getZodConstraint', () => {
 			},
 		});
 
-		const constraint = getZodConstraint(z.object({ root: TreeNode }));
+		const constraint = getConstraints(z.object({ root: TreeNode }));
 
 		// Static keys — branch[0] is the recursive TreeNode (no static entry),
 		// branch[1] is a plain string
@@ -499,16 +471,16 @@ describe('getZodConstraint', () => {
 		});
 
 		// Alias collapse through tuple index
-		expect(constraint['root.branch[0].value']).toEqual({ required: true });
-		expect(constraint['root.branch[0].branch[1]']).toEqual({
+		expect(constraint?.['root.branch[0].value']).toEqual({ required: true });
+		expect(constraint?.['root.branch[0].branch[1]']).toEqual({
 			required: true,
 		});
 
 		// Deeper recursion through tuple
-		expect(constraint['root.branch[0].branch[0].value']).toEqual({
+		expect(constraint?.['root.branch[0].branch[0].value']).toEqual({
 			required: true,
 		});
-		expect(constraint['root.branch[0].branch[0].branch[0].value']).toEqual({
+		expect(constraint?.['root.branch[0].branch[0].branch[0].value']).toEqual({
 			required: true,
 		});
 	});
@@ -520,7 +492,7 @@ describe('getZodConstraint', () => {
 			multiple: z.string().regex(/[A-Z]/, 'uppercase').regex(/[0-9]/, 'digit'),
 		});
 
-		expect(getZodConstraint(schema)).toEqual({
+		expect(getConstraints(schema)).toEqual({
 			empty: {
 				required: true,
 			},
@@ -546,7 +518,7 @@ describe('getZodConstraint', () => {
 			exclusive: z.number().gt(1).lt(10),
 		});
 
-		expect(getZodConstraint(schema)).toEqual({
+		expect(getConstraints(schema)).toEqual({
 			ascendingMin: { required: true, minLength: 8 },
 			descendingMin: { required: true, minLength: 8 },
 			ascendingMax: { required: true, maxLength: 3 },
@@ -565,7 +537,7 @@ describe('getZodConstraint', () => {
 			boundedInt: z.number().min(1).int(),
 		});
 
-		expect(getZodConstraint(schema)).toEqual({
+		expect(getConstraints(schema)).toEqual({
 			int: {
 				required: true,
 				min: Number.MIN_SAFE_INTEGER,
@@ -587,7 +559,7 @@ describe('getZodConstraint', () => {
 			combined: z.string().regex(/[A-Z]/).endsWith('!'),
 		});
 
-		expect(getZodConstraint(schema)).toEqual({
+		expect(getConstraints(schema)).toEqual({
 			prefix: { required: true, pattern: '^(?=.*(?:^abc.*)).*$' },
 			combined: {
 				required: true,
@@ -615,7 +587,7 @@ describe('getZodConstraint', () => {
 			escaped: z.enum({ Range: 'a-b', Either: 'a|b' }),
 		});
 
-		expect(getZodConstraint(schema)).toEqual({
+		expect(getConstraints(schema)).toEqual({
 			array: { required: true, pattern: 'red|green' },
 			object: { required: true, pattern: 'red|green' },
 			stringEnum: { required: true, pattern: 'red|green' },
@@ -636,7 +608,7 @@ describe('getZodConstraint', () => {
 			disjoint: z.file().mime(['image/png']).mime(['image/gif']),
 		});
 
-		expect(getZodConstraint(schema)).toEqual({
+		expect(getConstraints(schema)).toEqual({
 			image: { required: true, accept: 'image/png,image/jpeg' },
 			narrowed: { required: true, accept: 'image/png' },
 			disjoint: { required: true },
@@ -651,7 +623,7 @@ describe('getZodConstraint', () => {
 		Object.assign(text._zod.bag, { minimum: 2, maximum: 5 });
 		Object.assign(number._zod.bag, { minimum: 1 });
 
-		expect(getZodConstraint(z.object({ text, number }))).toEqual({
+		expect(getConstraints(z.object({ text, number }))).toEqual({
 			text: { required: true, minLength: 2, maxLength: 5 },
 			number: { required: true, min: 1 },
 		});
@@ -664,7 +636,7 @@ describe('getZodConstraint', () => {
 		Object.assign(text._zod.bag, { minimum: '2', patterns: ['[a-z]'] });
 		Object.assign(file._zod.bag, { mime: 'image/png' });
 
-		expect(getZodConstraint(z.object({ text, file }))).toEqual({
+		expect(getConstraints(z.object({ text, file }))).toEqual({
 			text: { required: true },
 			file: { required: true },
 		});

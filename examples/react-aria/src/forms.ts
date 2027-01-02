@@ -8,7 +8,7 @@ import {
 	type InferCustomFieldMetadata,
 	type InferCustomFormMetadata,
 } from '@conform-to/react/future';
-import { getConstraints } from '@conform-to/zod/v4/future';
+import { getConstraints } from '@conform-to/zod';
 import type { TextField } from './components/TextField';
 import type { NumberField } from './components/NumberField';
 import type { RadioGroup } from './components/RadioGroup';

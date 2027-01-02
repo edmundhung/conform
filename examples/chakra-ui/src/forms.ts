@@ -7,7 +7,7 @@ import {
 	type InferCustomFieldMetadata,
 	type InferCustomFormMetadata,
 } from '@conform-to/react/future';
-import { getConstraints } from '@conform-to/zod/v4/future';
+import { getConstraints } from '@conform-to/zod';
 import type { Input, NativeSelect, Textarea } from '@chakra-ui/react';
 import type {
 	ExampleCheckbox,

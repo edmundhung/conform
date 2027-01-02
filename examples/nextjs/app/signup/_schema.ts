@@ -1,4 +1,4 @@
-import { coerceFormValue } from '@conform-to/zod/v4/future';
+import { coerceFormValue } from '@conform-to/zod';
 import { memoize } from '@conform-to/react/future';
 import { z } from 'zod';
 

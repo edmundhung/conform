@@ -14,11 +14,8 @@ function configurePackage() {
 			return !id.startsWith('.') && !path.isAbsolute(id);
 		},
 		input: [
-			`${sourceDir}/default/index.ts`,
 			`${sourceDir}/v3/index.ts`,
-			`${sourceDir}/v3/future.ts`,
 			`${sourceDir}/v4/index.ts`,
-			`${sourceDir}/v4/future.ts`,
 		],
 		output: {
 			dir: outputDir,
@@ -65,11 +62,8 @@ function configurePackage() {
 			return !id.startsWith('.') && !path.isAbsolute(id);
 		},
 		input: [
-			`${sourceDir}/default/index.ts`,
 			`${sourceDir}/v3/index.ts`,
-			`${sourceDir}/v3/future.ts`,
 			`${sourceDir}/v4/index.ts`,
-			`${sourceDir}/v4/future.ts`,
 		],
 		output: {
 			dir: outputDir,

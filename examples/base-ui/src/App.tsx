@@ -2,7 +2,7 @@ import { Checkbox } from '@base-ui/react/checkbox';
 import { Field } from '@base-ui/react/field';
 import { Input } from '@base-ui/react/input';
 import { Radio } from '@base-ui/react/radio';
-import { coerceFormValue } from '@conform-to/zod/v4/future';
+import { coerceFormValue } from '@conform-to/zod';
 import { useState } from 'react';
 import { z } from 'zod';
 import {

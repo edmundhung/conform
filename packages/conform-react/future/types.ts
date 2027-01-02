@@ -243,7 +243,7 @@ export type FormAction<
  * **Example:**
  * ```ts
  * import type { ZodTypeAny, input, output } from 'zod';
- * import type { ZodSchemaOptions } from '@conform-to/zod/v3/future';
+ * import type { ZodSchemaOptions } from '@conform-to/zod/v3';
  *
  * declare module '@conform-to/react/future' {
  *   interface CustomSchemaTypes<Schema> {
@@ -397,7 +397,7 @@ export type FormsConfig<
 	 *   isSchema,
 	 *   validateSchema,
 	 *   getConstraints,
-	 * } from '@conform-to/zod/v3/future';
+	 * } from '@conform-to/zod/v3';
 	 *
 	 * const { useForm } = configureForms({
 	 *   isSchema,
@@ -794,10 +794,10 @@ export type IntentDispatcher<
 	FormShape extends Record<string, any>,
 	CustomIntentHandlers extends Record<string, IntentHandler<any, any>> = {},
 > = {
-	[Type in keyof (DefaultIntentHandlers &
-		([CustomIntentHandlers] extends [never]
-			? {}
-			: CustomIntentHandlers))]: (DefaultIntentHandlers &
+	[
+		Type in keyof (DefaultIntentHandlers &
+			([CustomIntentHandlers] extends [never] ? {} : CustomIntentHandlers))
+	]: (DefaultIntentHandlers &
 		([CustomIntentHandlers] extends [never]
 			? {}
 			: CustomIntentHandlers))[Type] extends IntentHandler<infer Dispatch, any>
@@ -893,7 +893,9 @@ type CustomStateDefinition<
 	CustomStateHandlers extends Record<string, CustomStateHandler<any, any, any>>,
 	IntentHandlers extends Record<string, IntentHandler<any, any>>,
 > = {
-	[Key in keyof CustomStateHandlers]: CustomStateHandlers[Key] extends CustomStateHandler<
+	[
+		Key in keyof CustomStateHandlers
+	]: CustomStateHandlers[Key] extends CustomStateHandler<
 		any,
 		infer RequiredIntents,
 		any
