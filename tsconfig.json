@@ -4,8 +4,7 @@
 		{ "path": "./packages/conform-yup" },
 		{ "path": "./packages/conform-zod" },
 		{ "path": "./packages/conform-react" },
-		{ "path": "./packages/conform-validitystate" },
-		{ "path": "./playground" }
+		{ "path": "./packages/conform-validitystate" }
 	],
 	"files": []
 }
