@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import { DEFAULT_INTENT_NAME } from '@conform-to/dom/future';
-import { useForm as useFormDefault, configureForms } from '../future';
+import { DEFAULT_INTENT_NAME } from '@conform-to/dom';
+import { useForm as useFormDefault, configureForms } from '../index';
 import { createResult, serverRenderHook } from './helpers';
-import { serializeIntent } from '../future/intent';
+import { serializeIntent } from '../intent';
 
 const configured = configureForms();
 
@@ -11,7 +11,7 @@ const testCases: Array<{ name: string; useForm: typeof useFormDefault }> = [
 	{ name: 'configureForms', useForm: configured.useForm },
 ];
 
-describe.each(testCases)('future export: useForm - $name', ({ useForm }) => {
+describe.each(testCases)('useForm - $name', ({ useForm }) => {
 	test('default state', () => {
 		const { form, fields } = serverRenderHook(() =>
 			useForm<{ title: string; description: string }, string[]>({

@@ -4,7 +4,7 @@ import {
 	getRelativePath,
 	parsePath,
 	serializeHtmlPattern,
-} from '@conform-to/dom/future';
+} from '@conform-to/dom';
 import type { $ZodChecks, $ZodType, $ZodTypes } from 'zod/v4/core';
 
 const keys: Array<keyof ValidationAttributes> = [

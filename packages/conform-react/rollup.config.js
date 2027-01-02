@@ -12,10 +12,10 @@ function configurePackage() {
 		name: 'use-client',
 		writeBundle() {
 			const filesToModify = [
-				'future/hooks.mjs',
-				'future/hooks.js',
-				'future/forms.mjs',
-				'future/forms.js'
+				'hooks.mjs',
+				'hooks.js',
+				'forms.mjs',
+				'forms.js'
 			];
 			
 			filesToModify.forEach(file => {
@@ -40,7 +40,7 @@ function configurePackage() {
 		external(id) {
 			return !id.startsWith('.') && !path.isAbsolute(id);
 		},
-		input: [`${sourceDir}/index.ts`, `${sourceDir}/future/index.ts`],
+		input: [`${sourceDir}/index.ts`],
 		output: {
 			dir: outputDir,
 			format: 'esm',
@@ -87,7 +87,7 @@ function configurePackage() {
 		external(id) {
 			return !id.startsWith('.') && !path.isAbsolute(id);
 		},
-		input: [`${sourceDir}/index.ts`, `${sourceDir}/future/index.ts`],
+		input: [`${sourceDir}/index.ts`],
 		output: {
 			dir: outputDir,
 			format: 'cjs',

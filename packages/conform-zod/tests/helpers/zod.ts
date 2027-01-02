@@ -1,5 +1,5 @@
 import type { util } from 'zod/v4/core';
-import { formatPath } from '@conform-to/dom/future';
+import { formatPath } from '@conform-to/dom';
 import { SafeParseReturnType } from 'zod';
 
 export function getResult<Output>(

@@ -1,7 +1,7 @@
 'use client';
 
 import { useActionState, useMemo } from 'react';
-import { useForm, memoize } from '@conform-to/react/future';
+import { useForm, memoize } from '@conform-to/react';
 import { signup } from './_action';
 import { signupSchema } from './_schema';
 

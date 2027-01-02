@@ -1,5 +1,5 @@
 import { coerceFormValue } from '@conform-to/zod';
-import { memoize } from '@conform-to/react/future';
+import { memoize } from '@conform-to/react';
 import { z } from 'zod';
 
 // Basic signup schema (without async validation)

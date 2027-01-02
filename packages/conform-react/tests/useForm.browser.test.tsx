@@ -3,10 +3,8 @@ import { describe, test, expect, vi } from 'vitest';
 import { type RenderResult, render } from 'vitest-browser-react';
 import { Locator, userEvent, server } from 'vitest/browser';
 import { createPortal } from 'react-dom';
-import { startTransition, useState } from 'react';
+import { useState } from 'react';
 import type { FormEvent, FormEventHandler, ReactNode } from 'react';
-import { parse } from '@conform-to/dom';
-import { useForm as useLegacyForm } from '../index';
 import {
 	type FormValue,
 	type FormError,
@@ -19,10 +17,10 @@ import {
 	parseSubmission,
 	isDirty,
 	configureForms,
-} from '../future';
+} from '../index';
 import { expectErrorMessage, expectNoErrorMessages } from './helpers';
 import { isGlobalInstance } from '@conform-to/dom';
-import { getPathArray, updatePathIndex, updatePathValue } from '../future/util';
+import { getPathArray, updatePathIndex, updatePathValue } from '../util';
 
 type MockSchema<Shape = any> = {
 	__brand: 'mockSchema';
@@ -32,7 +30,7 @@ type MockSchema<Shape = any> = {
 	>;
 };
 
-declare module '../future' {
+declare module '../index' {
 	interface CustomSchemaTypes<Schema> {
 		input: Schema extends MockSchema<infer Input> ? Input : never;
 		output: Schema extends MockSchema<infer Output> ? Output : never;
@@ -52,7 +50,7 @@ const testCases: Array<{ name: string; useForm: typeof useFormDefault }> = [
 	{ name: 'configureForms', useForm: configured.useForm },
 ];
 
-describe.each(testCases)('future export: $name', ({ useForm }) => {
+describe.each(testCases)('useForm - $name', ({ useForm }) => {
 	type Schema = {
 		title: string;
 		category?: string;
@@ -2379,7 +2377,7 @@ describe('submit handlers that throw', () => {
 		</>
 	);
 
-	function FutureForm() {
+	function Form() {
 		const { form } = useFormDefault({
 			onValidate() {
 				return { error: null };
@@ -2391,26 +2389,7 @@ describe('submit handlers that throw', () => {
 		return <form {...form.props}>{fields}</form>;
 	}
 
-	function StableForm() {
-		const [form] = useLegacyForm({
-			onValidate({ formData }) {
-				return parse(formData, { resolve: (value) => ({ value }) });
-			},
-		});
-
-		handleSubmit = form.onSubmit;
-
-		return (
-			<form id={form.id} onSubmit={form.onSubmit} noValidate>
-				{fields}
-			</form>
-		);
-	}
-
-	test.each([
-		['future', FutureForm],
-		['stable', StableForm],
-	])('%s export stops the native submission', async (_, Form) => {
+	test('stops the native submission', async () => {
 		const screen = await render(<Form />);
 		const formElement = screen.container.querySelector('form')!;
 		let defaultPrevented = false;
@@ -2427,121 +2406,5 @@ describe('submit handlers that throw', () => {
 
 		expect(() => handleSubmit?.(event)).toThrowError('"answers[1]" is missing');
 		expect(defaultPrevented).toBe(true);
-	});
-});
-
-describe('subscription', () => {
-	// An input event can land between the render of the component calling
-	// `useForm` and the render of its children during a transition render
-	test.each([
-		['on the first transition render', false],
-		['after an input event without changes', true],
-	])(
-		'keeps fields subscribed when the store changes mid-render %s',
-		async (_, inputFirst) => {
-			let shouldInput = false;
-			let rerender = () => {};
-
-			function input(value: string) {
-				const element = document.querySelector('input')!;
-				element.value = value;
-				element.dispatchEvent(new Event('input', { bubbles: true }));
-			}
-
-			function InputBetweenRenders() {
-				if (shouldInput) {
-					shouldInput = false;
-					input('3');
-				}
-
-				return null;
-			}
-
-			function Errors({ errors }: { errors: () => string[] | undefined }) {
-				return <output>{errors() ?? 'none'}</output>;
-			}
-
-			function Form() {
-				const [count, setCount] = useState(0);
-				const [form, fields] = useLegacyForm<{ name: string }>({
-					onValidate({ formData }) {
-						return parse(formData, {
-							resolve: () => ({ error: { name: ['invalid'] } }),
-						});
-					},
-				});
-
-				rerender = () => startTransition(() => setCount((value) => value + 1));
-
-				return (
-					<form
-						id={form.id}
-						onSubmit={form.onSubmit}
-						data-count={count}
-						noValidate
-					>
-						<input name="name" defaultValue="1" />
-						<InputBetweenRenders />
-						<Errors errors={() => fields.name.errors} />
-						<button>Submit</button>
-					</form>
-				);
-			}
-
-			const screen = await render(<Form />);
-			const form = screen.container.querySelector('form')!;
-
-			if (inputFirst) {
-				input('2');
-				rerender();
-				await expect.poll(() => form.dataset.count).toBe('1');
-				input('2');
-			}
-
-			const count = Number(form.dataset.count);
-			shouldInput = true;
-			rerender();
-			await expect.poll(() => form.dataset.count).toBe(`${count + 1}`);
-			await userEvent.click(screen.getByRole('button'));
-
-			await expect
-				.element(screen.getByRole('status'))
-				.toHaveTextContent('invalid');
-		},
-	);
-});
-
-describe('stable export focus management', () => {
-	test('does not focus an input without a name on a form error', async () => {
-		function Form() {
-			const [form] = useLegacyForm({
-				onValidate({ formData }) {
-					return parse(formData, {
-						resolve: () => ({ error: { '': ['Form error'] } }),
-					});
-				},
-			});
-
-			return (
-				<form id={form.id} onSubmit={form.onSubmit} noValidate>
-					<input aria-label="Search" />
-					<input aria-label="Title" name="title" />
-					<button>Submit</button>
-					<p>{form.errors}</p>
-				</form>
-			);
-		}
-
-		const screen = await render(<Form />);
-		const button = screen.getByRole('button', { name: 'Submit' });
-
-		await userEvent.click(button);
-
-		await expect.element(screen.getByText('Form error')).toBeVisible();
-		// WebKit on macOS does not focus a button on click, so check the
-		// unnamed input instead of the button.
-		await expect
-			.element(screen.getByRole('textbox', { name: 'Search' }))
-			.not.toHaveFocus();
 	});
 });

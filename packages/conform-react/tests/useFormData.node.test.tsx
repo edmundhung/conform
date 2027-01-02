@@ -1,8 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
-import { useFormData } from '../future';
+import { useFormData } from '../index';
 import { serverRenderHook } from './helpers';
 
-describe('future export: useFormData', () => {
+describe('useFormData', () => {
 	it('returns undefined on the server when form is not available', () => {
 		const selector = vi.fn((formData: URLSearchParams) => {
 			return formData.get('example') || 'fallback value';

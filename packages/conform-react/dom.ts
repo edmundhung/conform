@@ -8,7 +8,7 @@ import {
 	Serialize,
 	setPathValue,
 	updateField,
-} from '@conform-to/dom/future';
+} from '@conform-to/dom';
 import type {
 	ControlOptions,
 	ErrorContext,

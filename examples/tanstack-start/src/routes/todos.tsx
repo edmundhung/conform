@@ -4,7 +4,7 @@ import {
 	report,
 	useForm,
 	useFormData,
-} from '@conform-to/react/future';
+} from '@conform-to/react';
 import { coerceFormValue } from '@conform-to/zod';
 import { createFileRoute } from '@tanstack/react-router';
 import { createServerFn, useServerFn } from '@tanstack/react-start';

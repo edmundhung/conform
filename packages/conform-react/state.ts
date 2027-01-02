@@ -11,7 +11,7 @@ import {
 	FormError,
 	isPlainObject,
 	type SubmissionResult,
-} from '@conform-to/dom/future';
+} from '@conform-to/dom';
 import type {
 	FieldMetadata,
 	Fieldset,
@@ -28,7 +28,7 @@ import type {
 	CustomStateHandler,
 	FormCustomState,
 } from './types';
-import { getErrorKeys } from '../errors';
+import { getErrorKeys } from './errors';
 import { generateUniqueKey, getPathArray, merge, when } from './util';
 
 export function initializeState<

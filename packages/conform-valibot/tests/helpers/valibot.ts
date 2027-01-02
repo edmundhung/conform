@@ -7,7 +7,7 @@ import {
 	safeParse,
 	safeParseAsync,
 } from 'valibot';
-import { formatPath, parseSubmission } from '@conform-to/dom/future';
+import { formatPath, parseSubmission } from '@conform-to/dom';
 import { coerceFormValue } from '../../coercion';
 
 export function getResult<Output>(

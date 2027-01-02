@@ -3,7 +3,7 @@ import {
 	parseSubmission,
 	report,
 	useForm,
-} from '@conform-to/react/future';
+} from '@conform-to/react';
 import { Form, redirect } from 'react-router';
 import type { Route } from './+types/login';
 

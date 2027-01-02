@@ -8,7 +8,7 @@ import type {
 	Submission,
 	SubmissionResult,
 	ValidationAttributes,
-} from '@conform-to/dom/future';
+} from '@conform-to/dom';
 import type { StandardSchemaV1 } from './standard-schema';
 
 export type Prettify<T> = {
@@ -245,7 +245,7 @@ export type FormAction<
  * import type { ZodTypeAny, input, output } from 'zod';
  * import type { ZodSchemaOptions } from '@conform-to/zod/v3';
  *
- * declare module '@conform-to/react/future' {
+ * declare module '@conform-to/react' {
  *   interface CustomSchemaTypes<Schema> {
  *     input: Schema extends ZodTypeAny ? input<Schema> : never;
  *     output: Schema extends ZodTypeAny ? output<Schema> : never;
@@ -392,7 +392,7 @@ export type FormsConfig<
 	 *
 	 * **Example:**
 	 * ```ts
-	 * import { configureForms } from '@conform-to/react/future';
+	 * import { configureForms } from '@conform-to/react';
 	 * import {
 	 *   isSchema,
 	 *   validateSchema,

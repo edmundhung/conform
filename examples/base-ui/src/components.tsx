@@ -6,7 +6,7 @@ import { RadioGroup } from '@base-ui/react/radio-group';
 import { Select } from '@base-ui/react/select';
 import { Slider } from '@base-ui/react/slider';
 import { Switch } from '@base-ui/react/switch';
-import { BaseControl, useControl } from '@conform-to/react/future';
+import { BaseControl, useControl } from '@conform-to/react';
 import { useRef, type FocusEvent, type ReactNode } from 'react';
 
 function isFocusLeaving(event: FocusEvent<HTMLElement>) {

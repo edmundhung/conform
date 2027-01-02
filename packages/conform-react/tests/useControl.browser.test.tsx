@@ -2,14 +2,14 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { Locator, userEvent } from 'vitest/browser';
-import { BaseControl, useControl, useForm, useFormData } from '../future';
+import { BaseControl, useControl, useForm, useFormData } from '../index';
 import { createFileList } from '@conform-to/dom';
-import type { FormValue, SubmissionResult } from '@conform-to/dom/future';
-import { parseSubmission, report } from '@conform-to/dom/future';
+import type { FormValue, SubmissionResult } from '@conform-to/dom';
+import { parseSubmission, report } from '@conform-to/dom';
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
-describe('future export: useControl', () => {
+describe('useControl', () => {
 	function Form(props: { id?: string; children: React.ReactNode }) {
 		return (
 			<form id={props.id} onSubmit={(event) => event.preventDefault()}>

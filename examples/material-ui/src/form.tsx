@@ -1,4 +1,4 @@
-import { BaseControl, useControl } from '@conform-to/react/future';
+import { BaseControl, useControl } from '@conform-to/react';
 import { NumberField as BaseNumberField } from '@base-ui/react/number-field';
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
 import KeyboardArrowUpIcon from '@mui/icons-material/KeyboardArrowUp';

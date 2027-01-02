@@ -5,7 +5,7 @@ import type {
 	InferOutput,
 	SafeParseResult,
 } from 'valibot';
-import { appendPath, type FormError } from '@conform-to/dom/future';
+import { appendPath, type FormError } from '@conform-to/dom';
 
 export function formatResult<Schema extends GenericSchema | GenericSchemaAsync>(
 	result: SafeParseResult<Schema>,

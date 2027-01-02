@@ -7,7 +7,7 @@ import {
 	type InferBaseErrorShape,
 	type InferCustomFieldMetadata,
 	type InferCustomFormMetadata,
-} from '@conform-to/react/future';
+} from '@conform-to/react';
 import { getConstraints } from '@conform-to/zod';
 import type { TextField, Checkbox, RadioGroup, Switch } from '@mui/material';
 import type { Autocomplete, NumberField, Rating, Slider } from './form';

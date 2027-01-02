@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest';
-import type { IntentHandler } from '../future';
-import { isParseError, resolveSubmission } from '../future';
-import { serializeIntent } from '../future/intent';
+import type { IntentHandler } from '../index';
+import { isParseError, resolveSubmission } from '../index';
+import { serializeIntent } from '../intent';
 
 test('resolveSubmission', () => {
 	const customHandlers = {
