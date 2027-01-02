@@ -11,14 +11,14 @@ import {
 	union,
 } from 'valibot';
 import { describe, expect, test } from 'vitest';
-import { parseWithValibot } from '../../../parse';
+import { parseFormData } from '../../helpers/valibot';
 import { createFormData } from '../../helpers/FormData';
 
 describe('wrap', () => {
 	test('should pass also undefined', () => {
 		const schema = object({ name: optional(nullable(string()), null) });
-		const output = parseWithValibot(createFormData('name', ''), { schema });
-		expect(output).toMatchObject({ status: 'success', value: { name: null } });
+		const output = parseFormData(createFormData('name', ''), { schema });
+		expect(output).toMatchObject({ success: true, data: { name: null } });
 	});
 
 	test('should pass with nested pipe object', () => {
@@ -37,13 +37,13 @@ describe('wrap', () => {
 		const input = createFormData('key1', 'valid');
 		input.append('key2.date', '');
 
-		const output = parseWithValibot(input, {
+		const output = parseFormData(input, {
 			schema,
 		});
 
 		expect(output).toMatchObject({
-			status: 'success',
-			value: { key1: 'valid', key2: {} },
+			success: true,
+			data: { key1: 'valid', key2: {} },
 		});
 	});
 
@@ -58,15 +58,15 @@ describe('wrap', () => {
 			check(({ key }) => key % 2 === 0, 'key is not even'),
 		);
 
-		const output = parseWithValibot(createFormData('key', '2'), {
+		const output = parseFormData(createFormData('key', '2'), {
 			schema,
 		});
 		expect(output).toMatchObject({
-			status: 'success',
-			value: { key: 2 },
+			success: true,
+			data: { key: 2 },
 		});
 
-		const errorOutput1 = parseWithValibot(createFormData('key', '-2'), {
+		const errorOutput1 = parseFormData(createFormData('key', '-2'), {
 			schema,
 		});
 		expect(errorOutput1).toMatchObject({
@@ -75,7 +75,7 @@ describe('wrap', () => {
 			},
 		});
 
-		const errorOutput2 = parseWithValibot(createFormData('key', '1'), {
+		const errorOutput2 = parseFormData(createFormData('key', '1'), {
 			schema,
 		});
 		expect(errorOutput2).toMatchObject({
@@ -90,12 +90,12 @@ describe('wrap', () => {
 			nested: optional(object({ num: number() })),
 		});
 
-		const output = parseWithValibot(createFormData('nested.num', '42'), {
+		const output = parseFormData(createFormData('nested.num', '42'), {
 			schema,
 		});
 		expect(output).toMatchObject({
-			status: 'success',
-			value: { nested: { num: 42 } },
+			success: true,
+			data: { nested: { num: 42 } },
 		});
 	});
 
@@ -104,27 +104,26 @@ describe('wrap', () => {
 			union: optional(union([number(), literal('test')])),
 		});
 
-		const output1 = parseWithValibot(createFormData('union', '30'), { schema });
-		expect(output1).toMatchObject({ status: 'success', value: { union: 30 } });
+		const output1 = parseFormData(createFormData('union', '30'), { schema });
+		expect(output1).toMatchObject({ success: true, data: { union: 30 } });
 
-		const output2 = parseWithValibot(createFormData('union', 'test'), {
+		const output2 = parseFormData(createFormData('union', 'test'), {
 			schema,
 		});
 		expect(output2).toMatchObject({
-			status: 'success',
-			value: { union: 'test' },
+			success: true,
+			data: { union: 'test' },
 		});
 
-		const output3 = parseWithValibot(createFormData('union', ''), { schema });
+		const output3 = parseFormData(createFormData('union', ''), { schema });
 		expect(output3).toMatchObject({
-			status: 'success',
-			value: { union: undefined },
+			success: true,
+			data: { union: undefined },
 		});
 
-		const errorOutput = parseWithValibot(
-			createFormData('union', 'non number'),
-			{ schema },
-		);
+		const errorOutput = parseFormData(createFormData('union', 'non number'), {
+			schema,
+		});
 		expect(errorOutput).toMatchObject({
 			error: {
 				union: expect.anything(),

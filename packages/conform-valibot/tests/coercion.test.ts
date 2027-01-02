@@ -5,7 +5,6 @@ import {
 	coerceStructure,
 	configureCoercion,
 } from '../coercion';
-import * as future from '../future';
 import { getResult } from './helpers/valibot';
 
 describe('coercion', () => {
@@ -554,16 +553,16 @@ describe('coercion', () => {
 	});
 });
 
-describe('future export: coercion', () => {
+describe('date coercion', () => {
 	test('coerceFormValue parses timezone-less datetime as UTC by default', () => {
-		const schema = future.coerceFormValue(v.date());
+		const schema = coerceFormValue(v.date());
 		const date = v.parse(schema, '2026-01-01T12:00:00.000');
 
 		expect(date.toISOString()).toBe('2026-01-01T12:00:00.000Z');
 	});
 
 	test('coerceFormValue preserves explicit timezone offsets', () => {
-		const schema = future.coerceFormValue(v.date());
+		const schema = coerceFormValue(v.date());
 		const date = v.parse(schema, '2026-01-01T12:00:00+08:00');
 
 		expect(date.toISOString()).toBe('2026-01-01T04:00:00.000Z');
@@ -583,7 +582,7 @@ describe('future export: coercion', () => {
 			const value = new FormData(form).get('startsAt');
 
 			expect(value).toBe('2026-01-01T12:34');
-			expect(v.parse(future.coerceFormValue(v.date()), value)).toEqual(
+			expect(v.parse(coerceFormValue(v.date()), value)).toEqual(
 				new Date('2026-01-01T12:34:00.000Z'),
 			);
 		},
@@ -591,7 +590,7 @@ describe('future export: coercion', () => {
 
 	test('configureCoercion supports overriding date coercion', () => {
 		const fixedDate = new Date('2020-01-02T03:04:05.006Z');
-		const { coerceFormValue, coerceStructure } = future.configureCoercion({
+		const { coerceFormValue, coerceStructure } = configureCoercion({
 			type: {
 				date: () => fixedDate,
 			},

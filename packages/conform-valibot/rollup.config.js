@@ -15,7 +15,6 @@ function configurePackage() {
 		},
 		input: [
 			`${sourceDir}/index.ts`,
-			`${sourceDir}/future.ts`,
 		],
 		output: {
 			dir: outputDir,
@@ -63,7 +62,6 @@ function configurePackage() {
 		},
 		input: [
 			`${sourceDir}/index.ts`,
-			`${sourceDir}/future.ts`,
 		],
 		output: {
 			dir: outputDir,

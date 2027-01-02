@@ -7,7 +7,7 @@ import {
 	string,
 } from 'valibot';
 import { describe, expect, test } from 'vitest';
-import { parseWithValibot } from '../../../parse';
+import { parseFormData } from '../../helpers/valibot';
 import { createFormData } from '../../helpers/FormData';
 
 describe('looseObjectAsync', () => {
@@ -15,17 +15,17 @@ describe('looseObjectAsync', () => {
 		const schema1 = looseObjectAsync({ key1: string(), key2: number() });
 		const input1 = createFormData('key1', 'test');
 		input1.append('key2', '123');
-		const output1 = await parseWithValibot(input1, { schema: schema1 });
+		const output1 = await parseFormData(input1, { schema: schema1 });
 		expect(output1).toMatchObject({
-			status: 'success',
-			value: { key1: 'test', key2: 123 },
+			success: true,
+			data: { key1: 'test', key2: 123 },
 		});
 
 		input1.append('key3', '');
-		const output2 = await parseWithValibot(input1, { schema: schema1 });
-		expect(output2.status).toBe('success');
+		const output2 = await parseFormData(input1, { schema: schema1 });
+		expect(output2.success).toBe(true);
 		// @ts-expect-error
-		expect(output2.value).toStrictEqual({
+		expect(output2.data).toStrictEqual({
 			key1: 'test',
 			key2: 123,
 			key3: '',
@@ -33,7 +33,7 @@ describe('looseObjectAsync', () => {
 
 		const input2 = createFormData('key1', '');
 		input2.append('key2', '123');
-		const output3 = await parseWithValibot(input2, { schema: schema1 });
+		const output3 = await parseFormData(input2, { schema: schema1 });
 		expect(output3).toMatchObject({
 			error: {
 				key1: expect.anything(),
@@ -42,7 +42,7 @@ describe('looseObjectAsync', () => {
 
 		const input3 = createFormData('key1', 'string');
 		input3.set('key2', 'non number');
-		const output4 = await parseWithValibot(input3, { schema: schema1 });
+		const output4 = await parseFormData(input3, { schema: schema1 });
 		expect(output4).toMatchObject({
 			error: {
 				key2: expect.anything(),
@@ -53,7 +53,7 @@ describe('looseObjectAsync', () => {
 			nest: schema1,
 		});
 		const input4 = new FormData();
-		const output5 = await parseWithValibot(input4, { schema: schema2 });
+		const output5 = await parseFormData(input4, { schema: schema2 });
 		expect(output5).toMatchObject({
 			error: {
 				'nest.key1': expect.anything(),
@@ -73,15 +73,15 @@ describe('looseObjectAsync', () => {
 			),
 		);
 
-		const output = await parseWithValibot(createFormData('key', 'valid'), {
+		const output = await parseFormData(createFormData('key', 'valid'), {
 			schema,
 		});
 		expect(output).toMatchObject({
-			status: 'success',
-			value: { key: 'valid' },
+			success: true,
+			data: { key: 'valid' },
 		});
 
-		const errorOutput = await parseWithValibot(
+		const errorOutput = await parseFormData(
 			createFormData('key', 'error name'),
 			{
 				schema,

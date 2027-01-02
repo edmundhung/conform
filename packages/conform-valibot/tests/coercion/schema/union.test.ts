@@ -9,23 +9,23 @@ import {
 	union,
 } from 'valibot';
 import { describe, expect, test } from 'vitest';
-import { parseWithValibot } from '../../../parse';
+import { parseFormData } from '../../helpers/valibot';
 import { createFormData } from '../../helpers/FormData';
 
 describe('union', () => {
 	test('should pass only union values', () => {
 		const schema = object({ age: union([number(), undefined_()]) });
-		const output1 = parseWithValibot(createFormData('age', '30'), { schema });
-		expect(output1).toMatchObject({ status: 'success', value: { age: 30 } });
+		const output1 = parseFormData(createFormData('age', '30'), { schema });
+		expect(output1).toMatchObject({ success: true, data: { age: 30 } });
 
-		const output2 = parseWithValibot(createFormData('age', ''), { schema });
+		const output2 = parseFormData(createFormData('age', ''), { schema });
 		expect(output2).toMatchObject({
-			status: 'success',
-			value: { age: undefined },
+			success: true,
+			data: { age: undefined },
 		});
 
 		expect(
-			parseWithValibot(createFormData('age', 'non number'), { schema }),
+			parseFormData(createFormData('age', 'non number'), { schema }),
 		).toMatchObject({
 			error: {
 				age: expect.anything(),
@@ -44,16 +44,16 @@ describe('union', () => {
 			),
 		});
 
-		const output1 = parseWithValibot(createFormData('age', '30'), { schema });
-		expect(output1).toMatchObject({ status: 'success', value: { age: 30 } });
+		const output1 = parseFormData(createFormData('age', '30'), { schema });
+		expect(output1).toMatchObject({ success: true, data: { age: 30 } });
 
-		const output2 = parseWithValibot(createFormData('age', ''), { schema });
+		const output2 = parseFormData(createFormData('age', ''), { schema });
 		expect(output2).toMatchObject({
-			status: 'success',
-			value: { age: undefined },
+			success: true,
+			data: { age: undefined },
 		});
 
-		const errorOutput1 = parseWithValibot(createFormData('age', 'non number'), {
+		const errorOutput1 = parseFormData(createFormData('age', 'non number'), {
 			schema,
 		});
 		expect(errorOutput1).toMatchObject({
@@ -62,7 +62,7 @@ describe('union', () => {
 			},
 		});
 
-		const errorOutput2 = parseWithValibot(createFormData('age', '0'), {
+		const errorOutput2 = parseFormData(createFormData('age', '0'), {
 			schema,
 		});
 		expect(errorOutput2).toMatchObject({
@@ -75,25 +75,25 @@ describe('union', () => {
 			age: nullish(union([number(), date()])),
 		});
 
-		expect(parseWithValibot(new FormData(), { schema })).toMatchObject({
-			status: 'success',
-			value: {},
+		expect(parseFormData(new FormData(), { schema })).toMatchObject({
+			success: true,
+			data: {},
 		});
 
-		const output = parseWithValibot(createFormData('age', ''), { schema });
+		const output = parseFormData(createFormData('age', ''), { schema });
 
 		expect(output).toMatchObject({
-			status: 'success',
-			value: { age: undefined },
+			success: true,
+			data: { age: undefined },
 		});
 		expect(
-			parseWithValibot(createFormData('age', '20'), { schema }),
+			parseFormData(createFormData('age', '20'), { schema }),
 		).toMatchObject({
-			status: 'success',
-			value: { age: 20 },
+			success: true,
+			data: { age: 20 },
 		});
 		expect(
-			parseWithValibot(createFormData('age', 'non number'), { schema }),
+			parseFormData(createFormData('age', 'non number'), { schema }),
 		).toMatchObject({
 			error: { age: expect.anything() },
 		});
