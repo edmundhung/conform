@@ -1,6 +1,6 @@
 import * as v from 'valibot';
 import { describe, expect, test, vi } from 'vitest';
-import { parseWithValibot } from '../../../parse';
+import { parseFormData } from '../../helpers/valibot';
 import { configureCoercion } from '../../../coercion';
 import { createFormData } from '../../helpers/FormData';
 
@@ -28,14 +28,14 @@ describe.each([
 			]) {
 				const schema = v.objectAsync({ notes: wrap(inner, defaultValue) });
 				for (const formData of [new FormData(), createFormData('notes', '')]) {
-					expect(await parseWithValibot(formData, { schema })).toMatchObject({
-						status: 'success',
-						value: { notes: '' },
+					expect(await parseFormData(formData, { schema })).toMatchObject({
+						success: true,
+						data: { notes: '' },
 					});
 				}
 				expect(
-					await parseWithValibot(createFormData('notes', 'hello'), { schema }),
-				).toMatchObject({ status: 'success', value: { notes: 'hello' } });
+					await parseFormData(createFormData('notes', 'hello'), { schema }),
+				).toMatchObject({ success: true, data: { notes: 'hello' } });
 			}
 		});
 
@@ -44,20 +44,20 @@ describe.each([
 				notes: wrap(v.pipe(v.string(), v.trim(), v.maxLength(10)), ''),
 			});
 			expect(
-				await parseWithValibot(createFormData('notes', ' hello '), { schema }),
-			).toMatchObject({ status: 'success', value: { notes: 'hello' } });
+				await parseFormData(createFormData('notes', ' hello '), { schema }),
+			).toMatchObject({ success: true, data: { notes: 'hello' } });
 			expect(
-				await parseWithValibot(createFormData('notes', 'too long a value'), {
+				await parseFormData(createFormData('notes', 'too long a value'), {
 					schema,
 				}),
-			).toMatchObject({ status: 'error', error: { notes: expect.any(Array) } });
+			).toMatchObject({ success: false, error: { notes: expect.any(Array) } });
 			const required = v.objectAsync({
 				notes: wrap(v.pipe(v.string(), v.minLength(1, 'Required')), ''),
 			});
 			expect(
-				await parseWithValibot(new FormData(), { schema: required }),
+				await parseFormData(new FormData(), { schema: required }),
 			).toMatchObject({
-				status: 'error',
+				success: false,
 				error: { notes: ['Required'] },
 			});
 		});
@@ -73,9 +73,9 @@ describe.each([
 				),
 			});
 			for (const formData of [new FormData(), createFormData('notes', '')]) {
-				expect(await parseWithValibot(formData, { schema })).toMatchObject({
-					status: 'success',
-					value: { notes: 'empty' },
+				expect(await parseFormData(formData, { schema })).toMatchObject({
+					success: true,
+					data: { notes: 'empty' },
 				});
 			}
 		});
@@ -84,16 +84,14 @@ describe.each([
 			const defaultValue = vi.fn(() => '');
 			const schema = v.objectAsync({ notes: wrap(v.string(), defaultValue) });
 			expect(
-				await parseWithValibot(createFormData('notes', 'hello'), { schema }),
-			).toMatchObject({ status: 'success', value: { notes: 'hello' } });
+				await parseFormData(createFormData('notes', 'hello'), { schema }),
+			).toMatchObject({ success: true, data: { notes: 'hello' } });
 			expect(defaultValue).not.toHaveBeenCalled();
 			for (const value of ['default', '']) {
 				defaultValue.mockReturnValue(value);
-				expect(
-					await parseWithValibot(new FormData(), { schema }),
-				).toMatchObject({
-					status: 'success',
-					value: { notes: value },
+				expect(await parseFormData(new FormData(), { schema })).toMatchObject({
+					success: true,
+					data: { notes: value },
 				});
 			}
 		});
@@ -109,9 +107,9 @@ test('should preserve empty-string defaults in synchronous forms', () => {
 		new FormData(),
 		new URLSearchParams({ optional: '', nullish: '' }),
 	]) {
-		expect(parseWithValibot(formData, { schema })).toMatchObject({
-			status: 'success',
-			value: { optional: '', nullish: '' },
+		expect(parseFormData(formData, { schema })).toMatchObject({
+			success: true,
+			data: { optional: '', nullish: '' },
 		});
 	}
 });
@@ -134,9 +132,9 @@ test('should preserve other default values', () => {
 			nullable: '',
 		}),
 	]) {
-		expect(parseWithValibot(formData, { schema })).toMatchObject({
-			status: 'success',
-			value: {
+		expect(parseFormData(formData, { schema })).toMatchObject({
+			success: true,
+			data: {
 				text: 'default',
 				number: 0,
 				boolean: false,
@@ -162,9 +160,9 @@ test.each([v.optionalAsync, v.nullishAsync])(
 			),
 		});
 		for (const formData of [new FormData(), createFormData('notes', '')]) {
-			expect(await parseWithValibot(formData, { schema })).toMatchObject({
-				status: 'success',
-				value: { notes: '' },
+			expect(await parseFormData(formData, { schema })).toMatchObject({
+				success: true,
+				data: { notes: '' },
 			});
 		}
 	},
@@ -174,12 +172,13 @@ test('should preserve empty-string defaults in undefinedable schemas', () => {
 	const schema = v.object({
 		notes: v.undefinedable(v.pipe(v.string(), v.trim()), ''),
 	});
+	expect(parseFormData(createFormData('notes', ''), { schema })).toMatchObject({
+		success: true,
+		data: { notes: '' },
+	});
 	expect(
-		parseWithValibot(createFormData('notes', ''), { schema }),
-	).toMatchObject({ status: 'success', value: { notes: '' } });
-	expect(
-		parseWithValibot(createFormData('notes', ' hello '), { schema }),
-	).toMatchObject({ status: 'success', value: { notes: 'hello' } });
+		parseFormData(createFormData('notes', ' hello '), { schema }),
+	).toMatchObject({ success: true, data: { notes: 'hello' } });
 });
 
 test.each([v.exactOptional, v.exactOptionalAsync])(
@@ -194,19 +193,19 @@ test.each([v.exactOptional, v.exactOptionalAsync])(
 			const schema = v.objectAsync({
 				notes: wrap(v.string('Expected string'), defaultValue),
 			});
-			expect(await parseWithValibot(new FormData(), { schema })).toMatchObject({
-				status: 'success',
-				value: { notes: 'fallback' },
+			expect(await parseFormData(new FormData(), { schema })).toMatchObject({
+				success: true,
+				data: { notes: 'fallback' },
 			});
 			expect(
-				await parseWithValibot(createFormData('notes', ''), { schema }),
+				await parseFormData(createFormData('notes', ''), { schema }),
 			).toMatchObject({
-				status: 'error',
+				success: false,
 				error: { notes: ['Expected string'] },
 			});
 			expect(
-				await parseWithValibot(createFormData('notes', 'hello'), { schema }),
-			).toMatchObject({ status: 'success', value: { notes: 'hello' } });
+				await parseFormData(createFormData('notes', 'hello'), { schema }),
+			).toMatchObject({ success: true, data: { notes: 'hello' } });
 		}
 	},
 );
@@ -224,14 +223,14 @@ test.each([v.exactOptional, v.exactOptionalAsync])(
 				notes: wrap(v.pipe(v.string(), v.maxLength(10)), defaultValue),
 			});
 			for (const formData of [new FormData(), createFormData('notes', '')]) {
-				expect(await parseWithValibot(formData, { schema })).toMatchObject({
-					status: 'success',
-					value: { notes: '' },
+				expect(await parseFormData(formData, { schema })).toMatchObject({
+					success: true,
+					data: { notes: '' },
 				});
 			}
 			expect(
-				await parseWithValibot(createFormData('notes', 'hello'), { schema }),
-			).toMatchObject({ status: 'success', value: { notes: 'hello' } });
+				await parseFormData(createFormData('notes', 'hello'), { schema }),
+			).toMatchObject({ success: true, data: { notes: 'hello' } });
 		}
 	},
 );
@@ -278,18 +277,18 @@ describe.each([v.exactOptional, v.exactOptionalAsync])(
 			const defaultValue = vi.fn(() => '');
 			const schema = v.objectAsync({ notes: wrap(v.string(), defaultValue) });
 			expect(
-				await parseWithValibot(createFormData('notes', 'hello'), { schema }),
-			).toMatchObject({ status: 'success', value: { notes: 'hello' } });
+				await parseFormData(createFormData('notes', 'hello'), { schema }),
+			).toMatchObject({ success: true, data: { notes: 'hello' } });
 			expect(defaultValue).not.toHaveBeenCalled();
 			for (const value of ['', 'fallback', '']) {
 				defaultValue.mockReturnValue(value);
-				const result = await parseWithValibot(createFormData('notes', ''), {
+				const result = await parseFormData(createFormData('notes', ''), {
 					schema,
 				});
 				expect(result).toMatchObject(
 					value === ''
-						? { status: 'success', value: { notes: '' } }
-						: { status: 'error', error: { notes: expect.any(Array) } },
+						? { success: true, data: { notes: '' } }
+						: { success: false, error: { notes: expect.any(Array) } },
 				);
 			}
 		});
@@ -305,21 +304,21 @@ test('should resolve async exact optional defaults for empty values', async () =
 		),
 	});
 	expect(
-		await parseWithValibot(createFormData('notes', ' hello '), { schema }),
-	).toMatchObject({ status: 'success', value: { notes: 'hello' } });
+		await parseFormData(createFormData('notes', ' hello '), { schema }),
+	).toMatchObject({ success: true, data: { notes: 'hello' } });
 	expect(defaultValue).not.toHaveBeenCalled();
 	for (const value of ['', 'fallback', '']) {
 		defaultValue.mockResolvedValue(value);
-		expect(await parseWithValibot(new FormData(), { schema })).toMatchObject({
-			status: 'success',
-			value: { notes: value },
+		expect(await parseFormData(new FormData(), { schema })).toMatchObject({
+			success: true,
+			data: { notes: value },
 		});
 		expect(
-			await parseWithValibot(createFormData('notes', ''), { schema }),
+			await parseFormData(createFormData('notes', ''), { schema }),
 		).toMatchObject(
 			value === ''
-				? { status: 'success', value: { notes: '' } }
-				: { status: 'error', error: { notes: expect.any(Array) } },
+				? { success: true, data: { notes: '' } }
+				: { success: false, error: { notes: expect.any(Array) } },
 		);
 	}
 });

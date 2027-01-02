@@ -1,7 +1,7 @@
-export type { Submission, SubmissionResult } from '@conform-to/dom';
-export { getValibotConstraint } from './constraint';
-export { conformValibotMessage, parseWithValibot } from './parse';
 export {
-	coerceFormValue as unstable_coerceFormValue,
-	type CoercionFunction,
+	configureCoercion,
+	coerceFormValue,
+	coerceStructure,
 } from './coercion';
+export { formatResult } from './format';
+export { isSchema, getConstraints } from './schema';

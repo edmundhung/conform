@@ -8,20 +8,20 @@ import {
 	string,
 } from 'valibot';
 import { describe, expect, test } from 'vitest';
-import { parseWithValibot } from '../../../parse';
+import { parseFormData } from '../../helpers/valibot';
 import { createFormData } from '../../helpers/FormData';
 
 describe('nullable', () => {
 	test('should pass also undefined', () => {
 		const schema = object({ age: nullable(number()) });
-		const output = parseWithValibot(createFormData('age', '20'), { schema });
+		const output = parseFormData(createFormData('age', '20'), { schema });
 
 		expect(output).toMatchObject({
-			status: 'success',
-			value: { age: 20 },
+			success: true,
+			data: { age: 20 },
 		});
 		expect(
-			parseWithValibot(createFormData('age', 'non number'), { schema }),
+			parseFormData(createFormData('age', 'non number'), { schema }),
 		).toMatchObject({
 			error: { age: expect.anything() },
 		});
@@ -38,13 +38,13 @@ describe('nullable', () => {
 			),
 		});
 
-		const output2 = parseWithValibot(createFormData('age', '20'), { schema });
+		const output2 = parseFormData(createFormData('age', '20'), { schema });
 		expect(output2).toMatchObject({
-			status: 'success',
-			value: { age: 20 },
+			success: true,
+			data: { age: 20 },
 		});
 
-		const errorOutput = parseWithValibot(createFormData('age', '0'), {
+		const errorOutput = parseFormData(createFormData('age', '0'), {
 			schema,
 		});
 		expect(errorOutput).toMatchObject({
@@ -58,12 +58,12 @@ describe('nullable', () => {
 		const schema1 = object({
 			name: optional(nullable(string(), default_), null),
 		});
-		const output1 = parseWithValibot(createFormData('name', ''), {
+		const output1 = parseFormData(createFormData('name', ''), {
 			schema: schema1,
 		});
 		expect(output1).toMatchObject({
-			status: 'success',
-			value: { name: 'default' },
+			success: true,
+			data: { name: 'default' },
 		});
 
 		const schema2 = object({
@@ -72,12 +72,12 @@ describe('nullable', () => {
 				null,
 			),
 		});
-		const output2 = parseWithValibot(createFormData('name', ''), {
+		const output2 = parseFormData(createFormData('name', ''), {
 			schema: schema2,
 		});
 		expect(output2).toMatchObject({
-			status: 'success',
-			value: { name: 'default' },
+			success: true,
+			data: { name: 'default' },
 		});
 	});
 });

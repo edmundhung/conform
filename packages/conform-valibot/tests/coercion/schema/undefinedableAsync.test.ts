@@ -1,6 +1,6 @@
 import { number, objectAsync, string, undefinedableAsync } from 'valibot';
 import { describe, expect, test } from 'vitest';
-import { parseWithValibot } from '../../../parse';
+import { parseFormData } from '../../helpers/valibot';
 import { createFormData } from '../../helpers/FormData';
 
 describe('undefinedableAsync', () => {
@@ -11,20 +11,20 @@ describe('undefinedableAsync', () => {
 		});
 		const formData1 = createFormData('name', 'Jane');
 		formData1.append('age', '');
-		expect(await parseWithValibot(formData1, { schema })).toMatchObject({
-			status: 'success',
-			value: { name: 'Jane', age: undefined },
+		expect(await parseFormData(formData1, { schema })).toMatchObject({
+			success: true,
+			data: { name: 'Jane', age: undefined },
 		});
 
 		const formData2 = createFormData('name', 'Jane');
-		expect(await parseWithValibot(formData2, { schema })).toMatchObject({
+		expect(await parseFormData(formData2, { schema })).toMatchObject({
 			error: { age: expect.anything() },
 		});
 
 		formData2.append('age', '20');
-		expect(await parseWithValibot(formData2, { schema })).toMatchObject({
-			status: 'success',
-			value: { name: 'Jane', age: 20 },
+		expect(await parseFormData(formData2, { schema })).toMatchObject({
+			success: true,
+			data: { name: 'Jane', age: 20 },
 		});
 	});
 });
