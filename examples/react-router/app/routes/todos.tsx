@@ -4,7 +4,7 @@ import {
 	isDirty,
 	useForm,
 	useFormData,
-} from '@conform-to/react/future';
+} from '@conform-to/react';
 import { coerceFormValue } from '@conform-to/zod';
 import { Form } from 'react-router';
 import { z } from 'zod';

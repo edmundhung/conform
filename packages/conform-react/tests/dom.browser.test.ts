@@ -9,7 +9,7 @@ import {
 	createIntentDispatcher,
 	preserveInputs,
 	cleanupPreservedInputs,
-} from '../future/dom';
+} from '../dom';
 
 test('getFormElement', () => {
 	// Test with string ID

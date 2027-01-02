@@ -1,6 +1,6 @@
 import type { ZodType } from 'zod/v4';
 import type { ZodMiniType } from 'zod/v4/mini';
-import type { ValidationAttributes } from '@conform-to/dom/future';
+import type { ValidationAttributes } from '@conform-to/dom';
 import { getZodConstraint } from './constraint';
 
 /**

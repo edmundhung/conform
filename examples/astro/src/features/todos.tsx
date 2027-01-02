@@ -5,7 +5,7 @@ import {
 	useForm,
 	useFormData,
 	type SubmissionResult,
-} from '@conform-to/react/future';
+} from '@conform-to/react';
 import { coerceFormValue } from '@conform-to/zod';
 import { z } from 'zod';
 

@@ -1,5 +1,5 @@
 import type { ZodTypeAny } from 'zod';
-import type { ValidationAttributes } from '@conform-to/dom/future';
+import type { ValidationAttributes } from '@conform-to/dom';
 import { getZodConstraint } from './constraint';
 
 /**

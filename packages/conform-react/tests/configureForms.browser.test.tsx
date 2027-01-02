@@ -2,10 +2,10 @@
 import { describe, test, expect, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { userEvent } from 'vitest/browser';
-import { configureForms, defineIntent, defineCustomState } from '../future';
+import { configureForms, defineIntent, defineCustomState } from '../index';
 import { expectErrorMessage, expectNoErrorMessages } from './helpers';
 import { useRef } from 'react';
-import { getPathArray, updatePathIndex, updatePathValue } from '../future/util';
+import { getPathArray, updatePathIndex, updatePathValue } from '../util';
 
 type MockSchema<Shape = any> = {
 	__brand: 'mockSchema';

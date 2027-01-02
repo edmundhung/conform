@@ -32,47 +32,6 @@ export const MAX_PATH_DEPTH = 32;
 export const MAX_NAME_LENGTH = 1024;
 
 /**
- * Throws if a path in the value, e.g. `tasks[0].title` in `{ tasks: [{ title: '' }] }`,
- * is deeper than `MAX_PATH_DEPTH` or longer than `MAX_NAME_LENGTH`, or has a
- * `__proto__` key, which no field name could have. Used to check values sent by the
- * client, e.g. in an intent, before they reach code that walks them or builds field
- * names from them.
- */
-export function checkValuePaths(value: unknown, depth = 0, length = 0): void {
-	// Checks any object, as `isPlainObject` is false for one with its own `constructor` key
-	if (typeof value !== 'object' || value === null) {
-		return;
-	}
-
-	if (depth === MAX_PATH_DEPTH) {
-		throw new Error(
-			`Invalid value: exceeds the maximum depth of ${MAX_PATH_DEPTH}`,
-		);
-	}
-
-	for (const [key, item] of Object.entries(value)) {
-		// JSON keeps `__proto__` as a key, but copying it to another object would
-		// change that object's prototype instead
-		if (key === '__proto__') {
-			throw new Error('Invalid value: "__proto__" is not a valid key');
-		}
-
-		// Counted like `formatPath` writes it, e.g. `[0]` or `.title`
-		const itemLength = Array.isArray(value)
-			? length + key.length + 2
-			: length + key.length + (length > 0 ? 1 : 0);
-
-		if (itemLength > MAX_NAME_LENGTH) {
-			throw new Error(
-				`Invalid value: exceeds the maximum length of ${MAX_NAME_LENGTH}`,
-			);
-		}
-
-		checkValuePaths(item, depth + 1, itemLength);
-	}
-}
-
-/**
  * Returns whether an error payload contains a meaningful value.
  * Empty strings and empty arrays are treated as no error.
  */

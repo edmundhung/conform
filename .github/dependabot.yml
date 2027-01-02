@@ -141,9 +141,6 @@ updates:
       valibot:
         patterns:
           - 'valibot'
-      yup:
-        patterns:
-          - 'yup'
       chakra-ui:
         patterns:
           - '@chakra-ui/*'

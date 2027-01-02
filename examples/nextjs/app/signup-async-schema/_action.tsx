@@ -1,7 +1,7 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { parseSubmission, report } from '@conform-to/react/future';
+import { parseSubmission, report } from '@conform-to/react';
 import { createSignupSchema } from '../signup/_schema';
 
 export async function signupAsyncSchema(_: unknown, formData: FormData) {

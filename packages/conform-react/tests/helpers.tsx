@@ -5,7 +5,7 @@ import {
 	parseSubmission,
 	report,
 	SubmissionResult,
-} from '@conform-to/dom/future';
+} from '@conform-to/dom';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
 	applyIntent,
@@ -13,14 +13,14 @@ import {
 	mergeIntentHandlers,
 	parseIntent,
 	resolveIntent,
-} from '../future/intent';
+} from '../intent';
 import {
 	CustomStateHandler,
 	FormAction,
 	FormCustomState,
 	IntentHandler,
-} from '../future/types';
-import { getApplyStatus, initializeState } from '../future/state';
+} from '../types';
+import { getApplyStatus, initializeState } from '../state';
 import { expect } from 'vitest';
 import { Locator } from 'vitest/browser';
 

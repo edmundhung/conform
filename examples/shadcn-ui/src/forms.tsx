@@ -6,11 +6,7 @@ import {
 	X as XIcon,
 } from 'lucide-react';
 import { useRef, useState, type ComponentProps } from 'react';
-import {
-	BaseControl,
-	configureForms,
-	useControl,
-} from '@conform-to/react/future';
+import { BaseControl, configureForms, useControl } from '@conform-to/react';
 import { coerceStructure, getConstraints } from '@conform-to/zod';
 import { z } from 'zod/v4';
 import { Button } from './components/ui/button';

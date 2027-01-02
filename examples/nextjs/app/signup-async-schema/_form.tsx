@@ -2,7 +2,7 @@
 
 import { useActionState, useMemo } from 'react';
 import { signupAsyncSchema } from './_action';
-import { useForm } from '@conform-to/react/future';
+import { useForm } from '@conform-to/react';
 import { createSignupSchema } from '../signup/_schema';
 
 export function SignupAsyncSchemaForm() {

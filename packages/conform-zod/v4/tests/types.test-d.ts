@@ -1,4 +1,4 @@
-import type { FormError, ValidationAttributes } from '@conform-to/dom/future';
+import type { FormError, ValidationAttributes } from '@conform-to/dom';
 import { expectTypeOf, test } from 'vitest';
 import { z } from 'zod';
 import { object as miniObject, string as miniString } from 'zod/v4/mini';

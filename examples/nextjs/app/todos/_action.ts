@@ -1,6 +1,6 @@
 'use server';
 
-import { parseSubmission, report } from '@conform-to/react/future';
+import { parseSubmission, report } from '@conform-to/react';
 import { revalidatePath } from 'next/cache';
 import { updateTodos } from '@/app/todos/_store';
 import { schema } from './_schema';

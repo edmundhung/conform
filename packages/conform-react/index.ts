@@ -1,29 +1,57 @@
-export {
-	type Submission,
-	type SubmissionResult,
-	type DefaultValue,
-	type Intent,
-	type FormId,
-	type FieldName,
-	parse,
+export type {
+	FieldName,
+	ParseError,
+	FormError,
+	FormValue,
+	Submission,
+	SubmissionResult,
 } from '@conform-to/dom';
 export {
-	type FieldMetadata,
-	type FormMetadata,
+	getFieldValue,
+	parseSubmission,
+	report,
+	isDirty,
+	isParseError,
+} from '@conform-to/dom';
+export type {
+	Control,
+	ControlOptions,
+	BaseControlProps,
+	DefaultValue,
+	BaseFieldMetadata,
+	CustomSchemaTypes,
+	CustomStateHandler,
+	FormsConfig,
+	FormContext,
+	FormHandle,
+	FormMetadata,
+	FormOptions,
+	FormRef,
+	FieldMetadata,
+	Fieldset,
+	FormIntent,
+	IntentHandler,
+	IntentDispatcher,
+	InferBaseErrorShape,
+	InferCustomFormMetadata,
+	InferCustomFieldMetadata,
+	InferCustomState,
+} from './types';
+export {
+	configureForms,
 	FormProvider,
-	FormStateInput,
-} from './context';
-export { useForm, useFormMetadata, useField } from './hooks';
+	useForm,
+	useFormMetadata,
+	useField,
+	useIntent,
+} from './forms';
+export { defineIntent, resolveSubmission } from './intent';
+export { defineCustomState } from './state';
 export {
-	Control as unstable_Control,
-	useControl as unstable_useControl,
-	useInputControl,
-} from './integrations';
-export {
-	getFormProps,
-	getFieldsetProps,
-	getInputProps,
-	getSelectProps,
-	getTextareaProps,
-	getCollectionProps,
-} from './helpers';
+	BaseControl,
+	PreserveBoundary,
+	useControl,
+	useFormData,
+} from './hooks';
+export { shape } from './util';
+export { memoize } from './memoize';

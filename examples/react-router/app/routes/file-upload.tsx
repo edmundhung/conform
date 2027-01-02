@@ -1,4 +1,4 @@
-import { parseSubmission, report, useForm } from '@conform-to/react/future';
+import { parseSubmission, report, useForm } from '@conform-to/react';
 import { z } from 'zod';
 import { Form, redirect } from 'react-router';
 import type { Route } from './+types/file-upload';

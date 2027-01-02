@@ -1,4 +1,4 @@
-import { useForm, parseSubmission, report } from '@conform-to/react/future';
+import { useForm, parseSubmission, report } from '@conform-to/react';
 import { coerceFormValue } from '@conform-to/zod';
 import { redirect, useFetcher } from 'react-router';
 import { z } from 'zod';

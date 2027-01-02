@@ -18,7 +18,7 @@ import {
 	isPlainObject,
 	isGlobalInstance,
 	dispatchInternalUpdateEvent,
-} from '@conform-to/dom/future';
+} from '@conform-to/dom';
 import {
 	useEffect,
 	useRef,

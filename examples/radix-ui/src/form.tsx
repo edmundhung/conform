@@ -1,4 +1,4 @@
-import { useControl } from '@conform-to/react/future';
+import { useControl } from '@conform-to/react';
 import {
 	CheckIcon,
 	ChevronDownIcon,

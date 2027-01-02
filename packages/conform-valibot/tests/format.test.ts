@@ -1,7 +1,7 @@
 import { describe, test, expect } from 'vitest';
 import { formatResult } from '../format';
 import * as v from 'valibot';
-import { formatIssues } from '@conform-to/dom/future';
+import { formatIssues } from '@conform-to/dom';
 
 describe('formatResult', () => {
 	test('returns the parsed value for successful validation', () => {

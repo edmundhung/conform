@@ -5,7 +5,7 @@ import {
 	useField as useFieldDefault,
 	useForm as useFormDefault,
 	configureForms,
-} from '../future';
+} from '../index';
 import { type RenderResult, render } from 'vitest-browser-react';
 import { expectErrorMessage, expectNoErrorMessages } from './helpers';
 import { userEvent } from 'vitest/browser';
@@ -33,7 +33,7 @@ const testCases: Array<{
 ];
 
 describe.each(testCases)(
-	'future export: useField - $name',
+	'useField - $name',
 	({ useForm, useField, FormProvider }) => {
 		type Schema = {
 			title: string;

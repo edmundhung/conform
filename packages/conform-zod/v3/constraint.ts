@@ -4,7 +4,7 @@ import {
 	getRelativePath,
 	parsePath,
 	serializeHtmlPattern,
-} from '@conform-to/dom/future';
+} from '@conform-to/dom';
 import type {
 	ZodTypeAny,
 	ZodFirstPartySchemaTypes,

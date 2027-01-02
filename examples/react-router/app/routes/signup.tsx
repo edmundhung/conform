@@ -1,9 +1,4 @@
-import {
-	useForm,
-	parseSubmission,
-	memoize,
-	report,
-} from '@conform-to/react/future';
+import { useForm, parseSubmission, memoize, report } from '@conform-to/react';
 import { coerceFormValue } from '@conform-to/zod';
 import { useMemo } from 'react';
 import { Form, redirect } from 'react-router';

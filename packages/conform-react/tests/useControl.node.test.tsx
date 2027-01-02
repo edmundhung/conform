@@ -1,8 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
-import { useControl } from '../future';
+import { useControl } from '../index';
 import { serverRenderHook } from './helpers';
 
-describe('future export: useControl', () => {
+describe('useControl', () => {
 	const defaultResult = {
 		value: undefined,
 		options: undefined,

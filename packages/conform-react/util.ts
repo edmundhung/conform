@@ -4,7 +4,7 @@ import type {
 	FormError,
 	FormValue,
 	Serialize,
-} from '@conform-to/dom/future';
+} from '@conform-to/dom';
 import {
 	formatIssues,
 	formatPath,
@@ -15,7 +15,7 @@ import {
 	parseSubmission,
 	setPathValue,
 	normalizeFormError,
-} from '@conform-to/dom/future';
+} from '@conform-to/dom';
 import type { StandardSchemaV1 } from './standard-schema';
 import {
 	ValidateHandler,

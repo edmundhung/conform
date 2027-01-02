@@ -1,6 +1,5 @@
 import type { ZodSafeParseResult, core } from 'zod/v4';
-import type { FormError } from '@conform-to/dom/future';
-import { appendPath } from '@conform-to/dom/future';
+import { appendPath, type FormError } from '@conform-to/dom';
 
 /**
  * Transforms Zod validation results into Conform's error format.

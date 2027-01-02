@@ -1,5 +1,5 @@
 import type { GenericSchema, GenericSchemaAsync } from 'valibot';
-import type { ValidationAttributes } from '@conform-to/dom/future';
+import type { ValidationAttributes } from '@conform-to/dom';
 import { getValibotConstraint } from './constraint';
 
 type ValibotSchema = GenericSchema | GenericSchemaAsync;

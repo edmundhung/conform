@@ -1,4 +1,4 @@
-import { configureForms } from '@conform-to/react/future';
+import { configureForms } from '@conform-to/react';
 import { getConstraints } from '@conform-to/zod';
 import type { InputProps, SelectProps, TextareaProps } from '@headlessui/react';
 import type {
